@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "134eee3491cb09572520f7c9bd6486558c0f3577",
+    "base_sha": "e8e47d4e183b190cb5dd62c0ce02f5a61e82924a",
     "branch": "main",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "698bef82a709fd3596f7c3973bb11051b3af56c23534aa95001b5f72796ff7e1"
+    "tree_sha256": "4ed31c26a72b804e08fcd0f74101246bbc59d47ed5287cd17312acb38c5af843"
   },
-  "canonical_onboarding_commit": "134eee3491cb09572520f7c9bd6486558c0f3577",
+  "canonical_onboarding_commit": "e8e47d4e183b190cb5dd62c0ce02f5a61e82924a",
   "exclusions": [
     "__pycache__/",
     "*.pyc"
@@ -2792,8 +2792,8 @@
     },
     "music_styles/recipes/acoustic-pop.json": {
       "canonical_sha256": "fbdb6fc0aaed0310c3337fc5117e49136151d8b94f59fe6ef191e0bc2144ddbd",
-      "match": true,
-      "packaged_sha256": "fbdb6fc0aaed0310c3337fc5117e49136151d8b94f59fe6ef191e0bc2144ddbd"
+      "match": false,
+      "packaged_sha256": "158782128451c4497ec2ecd46ab8b2771e1dff1b4ee14a636b759a8e3a68225d"
     },
     "music_styles/recipes/afro-soul.json": {
       "canonical_sha256": "e442c67e1cd3936cdfe2fb7ee77174e420ea878658207abc814de9d46abc18d8",
@@ -2822,8 +2822,8 @@
     },
     "music_styles/recipes_s75_t22.py": {
       "canonical_sha256": "3576e38d769a550fc3f12626f3810c3749d132f543efe59e44f397cf2d64e250",
-      "match": true,
-      "packaged_sha256": "3576e38d769a550fc3f12626f3810c3749d132f543efe59e44f397cf2d64e250"
+      "match": false,
+      "packaged_sha256": "8307843cd43e2c100313c0e6260c055693787c58347c1a7303f2a447d3f7079f"
     },
     "music_styles/style_targets.py": {
       "canonical_sha256": "652458e5c309e3f06ac69e564e80eb0211800e63bf84ccbda7fea95e28842789",
@@ -4857,8 +4857,8 @@
     },
     "suno_recipe/test_recipes_instruction_payload.py": {
       "canonical_sha256": "719f1b99ab94e24f9f2776bc49196d3200935e419a46c516cbcd70b070266711",
-      "match": true,
-      "packaged_sha256": "719f1b99ab94e24f9f2776bc49196d3200935e419a46c516cbcd70b070266711"
+      "match": false,
+      "packaged_sha256": "b1d0e68dfad27183f8bbb382932266c0e18470856067b6ff681029885012237c"
     },
     "suno_recipe/test_suno_recipe.py": {
       "canonical_sha256": "b1a2254d5d51e739dafcf6831b57ed53e8cd0feefbe1ea01682e598e8abf60d3",
@@ -5236,19 +5236,19 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "python3 .claude/skills/drama-song-ad-factory/tests/test_twin_sync_fingerprints.py --write --canonical 75-drama-song-ad-factory/scripts/core --canonical-sha 4b127e35d2ee3c1ba649cfc82761327276e1efea --packaged-sha 8e92d6f583ace1d960e16254dde891b08ae910b8",
+  "generated_by": "python3 scripts regen (adopted wave 1 layout): fingerprints over scripts/core, canonical onboarding e8e47d4e1 vs 999-setup base b73f65d16",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
-    ".claude/skills/drama-song-ad-factory/shared-bridge": "symlink -> ../drama-studio; the canonical core's choice_card/intake_card/channel_send.py studio channel resolves `approvals_bridge` and `studio_bridge` at `<skill root>/shared-bridge` (the onboarding layout). 999 mirrors scripts/core only (parity-contract.md) and has no shared-bridge tree, so without an alias the two canonical tests that exercise the studio channel's key lookup die with ModuleNotFoundError in this distribution - same shape and reason as the 68-kie-audio alias above. The alias points the canonical path at the 999 bridge copy in .claude/skills/drama-studio/, which W3-twin-sync-U2 refreshes byte-for-byte from the same canonical tree. No bytes are duplicated and scripts/core stays byte-identical."
+    "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "8e92d6f583ace1d960e16254dde891b08ae910b8",
+    "base_sha": "b73f65d16a50706bb0bab2a10ebb300e0e579cae",
     "branch": "main",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "129ad1908fc4022e025cd94cf64e8dded67132bf4688c32e043a3b82c203d9a7"
+    "tree_sha256": "37ef7ac9a15a9ea14447b69e2676b68d132e91413d3d851118b0b7df27ff26f0"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
@@ -5994,9 +5994,9 @@
     "why": "The Option-3 runner (`.claude/skills/drama-studio/option3_runner.py`) puts `<skill root>/studio_bridge.py` in its scoped command, and with CLAUDE_PLUGIN_ROOT / DRAMA_STUDIO_SKILL_ROOT unset the skill root is the drama-studio folder itself. The bridge is the U5 shared studio bridge whose canonical home is onboarding skill 75's `shared-bridge/`; studio_bridge.py imports its sibling studio_claim.py, so both must be present. A 999 install must receive the actual bridge bytes, never a bare reference."
   },
   "summary": {
-    "differ": 0,
-    "in_scope_files": 1037,
-    "match": 1037,
+    "differ": 3,
+    "in_scope_files": 1044,
+    "match": 1034,
     "only_canonical": 0,
     "only_packaged": 7
   },

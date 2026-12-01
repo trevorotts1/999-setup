@@ -7,6 +7,14 @@
 This page is the human-readable summary of `sync-manifest.json`. It is for the operator: the box
 roll reads the JSON, nobody reads this file at run time.
 
+> **Adopted wave 1 layout restamp (2026-12-01).** The counts and tables below describe the October cut and are
+> kept as history. The live record is `sync-manifest.json`, regenerated against onboarding `main` `e8e47d4e1`
+> and 999-setup `b73f65d16`: `shared-bridge/` is a real directory identical on both sides; neither side ships
+> `VERSION`, `adapters/` or `assets/`. `scripts/core/` differs in 10 files (the 999 side carries the W4 proof-run
+> fixes that onboarding PR 3930 will bring canonical), and the live JSON counts are 1,389 packaged files,
+> 1,360 identical, 2 canonical-wins version lines, 21 packaged-ahead, 6 packaged-only (the two twin-sync records
+> and the four packaged tests).
+
 ## Sources measured
 
 | side | repo | path | `origin/main` sha | head commit date |
