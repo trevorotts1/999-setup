@@ -1622,3 +1622,103 @@ exit 2 (resolve failure) on this tree. It stays onboarding-only.
 `tests/test_launcher_plain_claude.py`. Each asserts a Claude-Nine / Claude Code property (one
 config root, launcher form, twin fingerprints against a local onboarding checkout, studio-bridge
 twin home) that has no meaning on the onboarding side. They stay in 999 and are not ported back.
+
+# TWIN-SYNC receipt — S75-CLIENT-FINAL-U3 (the client's word is final, v2.9.211, 2026-12-01)
+
+Unit U3 mirrors the two onboarding branches `fix/s75-client-final-u1-20261201` (head
+`1ab9ec806`, the code that records the client's word and the one approval sender) and
+`fix/s75-client-final-u2-20261201` (head `93b468926`, the docs, client messages and the other
+senders; skill version v2.9.211) into this copy. The two branches both touch `scripts/core/approval_send.py` and
+`storyboard_director/test_selective_revision.py`;
+they were merged in a scratch tree first. U2's repair commit carries its own earlier copy of
+`scripts/core/approval_send.py`, so that file conflicted add/add and U1's version (the owner of
+that module) was taken. That merged tree is the
+canonical side below.
+
+## What was compared
+
+| Side | Tree | Commit |
+|---|---|---|
+| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 (U2 rebased onto U1) | U1 `1ab9ec806`, U2 `93b468926` |
+| Packaged | this repo `.claude/skills/drama-song-ad-factory/` | base `b73f65d1` (999-setup `main`) |
+
+Before the change, all 53 files the two branches modify were byte-identical to onboarding main,
+so each was replaced with the merged result and the new files were added (71 paths in all). Nothing
+in the 999-only set was touched: music recipes (`acoustic-pop.json`, `recipes_s75_t22.py`),
+`beat_sheet/*`, `retake_manager/*`, `suno_recipe/test_recipes_instruction_payload.py`,
+`proof_run/run_proof.py`, the install-gate tests, `timer-artifacts/keepalive-cron-prompt.txt`.
+None of those paths is touched by U1 or U2, so no hand port of a conflicting change was needed.
+
+## Ported by hand (the only differences from the merged onboarding tree besides the extras above)
+
+- `scripts/core/script_approval/test_stage_u2.py`: U2's test reads the attached script as UTF-8
+  text. U1's approval step now builds a real script PDF at approval time (`creative/script-for-approval.pdf`),
+  and `stage.script_media` correctly prefers it, so the test failed on the merged tree (it passes on
+  U2 alone). The test (`..._on_the_clients_channel`) now accepts either the PDF (checks the `%PDF` header) or the text copy.
+  The same edit is needed in the onboarding tree when U1 and U2 are merged there.
+- `CHANGELOG.md`: one added bullet about this copy inside the v2.9.211 entry (per-repo document).
+- `.claude/skills/drama-studio/SKILL.md`: new section "Approvals happen in the chat" and the
+  first-approval-stop step rewritten, so approvals go to the client in the chat with the item
+  attached (pictures shown, songs and script as files, video as a link), the studio page only
+  mirrors, and the client never has to go there. The Option-3 enablement gate (an operator setting)
+  was left as it was, and a sentence says it is not a client approval gate.
+
+Not changed on purpose: `drama-studio/approvals_bridge.py` and `studio_bridge.py` are byte twins
+of onboarding `shared-bridge/`; editing their comments here would split the twin, so the page-side
+wording is carried by SKILL.md and a comment-only change can ride with the next onboarding
+shared-bridge change.
+
+## Fingerprints
+
+`references/twin-sync-fingerprints.json` was re-stamped (rows, summary, both tree digests, unit,
+`generated_by`) with the same row layout and tree digest as the retired generator. The old file
+recorded `differ 0, in_scope 1037`; it was stale (the 999-only recipe files already differed).
+New summary: `differ 7, in_scope_files 1061, match 1047, only_canonical 0, only_packaged 7`.
+The 7 differing rows are `music_styles/recipes/acoustic-pop.json`, `music_styles/recipes_s75_t22.py`,
+`suno_recipe/test_recipes_instruction_payload.py` (all 999-only, pre-existing),
+`script_approval/test_stage_u2.py` (the port above) and the three repair-round test ports below.
+`generated_by` and `canonical.base_sha` now both name U1 `a92defb8f` and U2 `9501e6373`, and
+`canonical_onboarding_commit` is onboarding main `420a2811f`.
+
+## Repair round (CI fixes, 2026-12-01)
+
+Three stale tests were ported by hand (they print a failure and exit 1 when run as a script, but their
+`check()` helper only records it, so pytest reported them green). Both fail the same way on the
+onboarding U1 and U2 branches, so the same edit is needed there:
+
+- `scripts/core/storyboard_director/test_selective_revision.py` (`test_per_shot_fields_in_order`):
+  expected the old card labels (`Line:`, `Emotional purpose:`, `Action:`, `Character:`, `Timing:`) and
+  the still path inside the card text. U2 made the card plain (`Shot N (time)`, `How it feels:`,
+  `Who:`, `Words:`) with no file path. The test now checks the plain labels and that no path is shown.
+- `scripts/core/storyboard_director/test_approval_package.py`: expected the still path inside the
+  message text. The message now carries the plain card and the picture rides as its own image, so
+  the test checks the card is in the message and the path is not.
+- `scripts/core/music_qc/test_wwfix_u1.py` (WW-21 offer check): expected one message sent even with no
+  chat recorded for the run. U1 no longer guesses Telegram, so nothing is sent and the message waits
+  in `send_pending` with every song attached. The test now checks the songs are presented for
+  listening, none is offered, nothing was sent, and `send_pending` holds the attachments.
+
+`CONTROL/bundle-digests.json` was restamped with `installer-registration/bundle_adapter.py
+--write-digests` (digests only), so `bundle_adapter.py --check` is green again on a clean extract.
+
+## Repair round 2 (Opus QC fixes, 2026-12-01)
+
+The onboarding branches were repaired after the second quality check, U2 was rebased onto the new
+U1 head, and this copy took the same changes. After this round every mirrored file is byte for byte
+the onboarding file; the only differences from onboarding are the 999-only extras, and the
+`CHANGELOG.md` bullet about this copy.
+
+- Money: a chat reply counts as the production Go only with an explicit go or start word
+  ("thanks", "ok", "fine" and "I love it" never do), and the Go is refused when the recap was never
+  sent to the client's chat or no client chat is recorded (`final_recap.py`).
+- A keep that names no version while several songs were sent asks one question (WHICH_ONE) and never
+  guesses the one failed take (`song_choices.py`, `factory.py`).
+- The waiver: the client's recorded chat acceptance is accepted by the real assembler override and
+  the motion-gate waiver through `never_again.check_waiver_for_run`, only when tied to a message
+  recorded from the run's own chat (new `client_acceptance.py`). The Trevor-signed path stays.
+- Tests: the raw rows of `client-messages.md` are checked for jargon; the name guard no longer
+  carries a client name; `test_selective_revision.py` runs with a temporary home folder; the
+  three tests that failed only when run as scripts are fixed upstream, so the earlier hand ports
+  in this copy are gone (`test_wwfix_u1.py`, `test_selective_revision.py`,
+  `test_approval_package.py`, `test_stage_u2.py` are now identical to onboarding).
+- Fingerprints and bundle digests were restamped again (see the table above for the method).
