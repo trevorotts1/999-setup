@@ -18,7 +18,10 @@ named anywhere.
   (`record_client_kept`). "Until Trevor approves" and the Trevor-signed waiver
   are gone from client-path rules: regeneration waits until the client asks, and
   the client's recorded chat acceptance is the waiver for their own run
-  (`approval_runner.check_waiver_receipt`). A new QC line checks that a recorded
+  (`never_again.check_waiver_for_run`, now used by the real assembler override and
+  motion-gate waiver as well as `approval_runner.check_waiver_receipt`; the words
+  must first be recorded from the run's own chat with `client_acceptance.py`, and
+  a bare "accepted_by client" note is never believed). A new QC line checks that a recorded
   client approval was never refused or overridden.
 - **MEDIA IN THE CHAT (binding).** Every approval ask carries the thing being
   approved in the same chat message, in the client's own channel: images inline,
@@ -67,12 +70,9 @@ named anywhere.
   messages. The 999-only extras are kept (music recipes, beat sheet, retake
   manager, extra tests). `drama-studio/SKILL.md` now says every approval goes to
   the client in the chat with the item attached, and that the studio page only
-  mirrors it. One 999 test port: `script_approval/test_stage_u2.py` accepts the
-  script PDF that the approval step now builds, as well as a text copy.
-  Three more test ports in this copy, so the standalone test run is green:
-  `storyboard_director/test_selective_revision.py` and `storyboard_director/test_approval_package.py` check the new plain shot card
-  (no file path), and `music_qc/test_wwfix_u1.py` checks that with no chat recorded
-  the songs wait in `send_pending` instead of going to a guessed channel.
+  mirrors it. The onboarding tests that failed when run as plain scripts (the
+  script PDF, the plain shot card, no guessed channel) are fixed upstream, so
+  every mirrored file is byte for byte the onboarding file.
   `CONTROL/bundle-digests.json` was restamped (digests only).
 
 ## Unreleased - 2026-11-23 - docs: frame rate, H3 text, six looks, gate inventory

@@ -87,13 +87,10 @@ def test_the_script_rides_in_the_chat_as_an_attached_file_on_the_clients_channel
     assert ATS.val(argv, "--channel") == "whatsapp" and ATS.val(argv, "--target") == "c-77"
     files = ATS.media(argv)
     assert len(files) == 1 and os.path.isfile(files[0])
-    # The attached file is the script PDF (U1 builds it at approval time) or,
-    # when no PDF writer is installed, a plain text copy of the same words.
-    raw = open(files[0], "rb").read()
-    if files[0].endswith(".pdf"):
-        assert raw.startswith(b"%PDF") and len(raw) > 200
-    else:
-        assert "One closed door." in raw.decode("utf-8")
+    with open(files[0], "rb") as fh:
+        blob = fh.read()
+    # a real script PDF (U1 builds one) or, on a tree without it, the text file
+    assert blob.startswith(b"%PDF-") or b"One closed door." in blob
     assert run not in ATS.text(argv)
     assert chat == []                                  # one message, with the file
 

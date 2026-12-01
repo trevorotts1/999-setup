@@ -2,12 +2,12 @@
  "algorithm": "sha256",
  "artifact": "twin-sync-fingerprints",
  "canonical": {
-  "base_sha": "a92defb8f+9501e6373 (onboarding fix/s75-client-final-u1 + u2, merged)",
+  "base_sha": "1ab9ec806+26c08a1d0 (onboarding fix/s75-client-final-u1 + u2, merged)",
   "branch": "main",
   "label": "ONBOARDING_CANONICAL",
   "repo": "trevorotts1/openclaw-onboarding",
   "tree": "75-drama-song-ad-factory/scripts/core/",
-  "tree_sha256": "c44340163c66dd0beb18930406263159a99f0db41211c4182403bec44aa2a6e3"
+  "tree_sha256": "8b9bb99b0e795e1fe10cffc53c74d6e6f2ace19dcc2dc07266c4bf0efc1d3d5a"
  },
  "canonical_onboarding_commit": "420a2811f17da9f10a3eb927475e406236cb8614",
  "exclusions": [
@@ -1115,6 +1115,11 @@
    "match": true,
    "packaged_sha256": "4bc8901af4a5da02a6a1bba6f446a7e6ec0cde782e8f7dc12192f4e60647b300"
   },
+  "client_acceptance.py": {
+   "canonical_sha256": "67fe60562763070971fdbe1a9c73236fadbebdbd55e7711f4602b164baa73943",
+   "match": true,
+   "packaged_sha256": "67fe60562763070971fdbe1a9c73236fadbebdbd55e7711f4602b164baa73943"
+  },
   "clip_checks/__init__.py": {
    "canonical_sha256": "dae0911ff0e77962776ae42195a3dcf0dbe728281bb052bf1d4d4060104c9d94",
    "match": true,
@@ -1631,9 +1636,9 @@
    "packaged_sha256": "549f663decf05727276c17e1fa6ea99472e24fe08c674ebd830eb9d0da04a51f"
   },
   "final_assembler/assembler.py": {
-   "canonical_sha256": "e393c1c5847802aa0b125ba3ed77a4d6096a3305307d11d9ff3eb471902e042c",
+   "canonical_sha256": "2d299c2d8b5632995a26a4c5601b0da34c13545920889f0f6dc8b453f5cc13ca",
    "match": true,
-   "packaged_sha256": "e393c1c5847802aa0b125ba3ed77a4d6096a3305307d11d9ff3eb471902e042c"
+   "packaged_sha256": "2d299c2d8b5632995a26a4c5601b0da34c13545920889f0f6dc8b453f5cc13ca"
   },
   "final_assembler/captions_burn.py": {
    "canonical_sha256": "b451966470568cc4e510b680e5aa864858800207995f464bcfdf741c34517808",
@@ -1821,9 +1826,9 @@
    "packaged_sha256": "816f894635590efc6caa3ad9399117d00e073af679efc9ae1f6395875ccb6db5"
   },
   "final_recap.py": {
-   "canonical_sha256": "ed738696c6b7ca34133817150a43697c8ec406b61ed7df1edf56b301300e7d55",
+   "canonical_sha256": "ffa78a16f997a9f585fb1b45a878c9924387fcd301517a92cce7284d185c2292",
    "match": true,
-   "packaged_sha256": "ed738696c6b7ca34133817150a43697c8ec406b61ed7df1edf56b301300e7d55"
+   "packaged_sha256": "ffa78a16f997a9f585fb1b45a878c9924387fcd301517a92cce7284d185c2292"
   },
   "fixtures/rich_script.json": {
    "canonical_sha256": "d749c3b28464d25e92caa68e5dc9be9fc69c27d0f46374915c116e9fcdc083ed",
@@ -1911,9 +1916,9 @@
    "packaged_sha256": "736475757a49d0c2de5daf86f8617008cffc0138764fb0244b558144b75d6d2c"
   },
   "intake_preflight/factory.py": {
-   "canonical_sha256": "8318150e391a93f5565b6b34a443dfa1b09ecddde063ac430d2eaecb7001c589",
+   "canonical_sha256": "0643adf47df4394b54f58e388eeb00721c9c71fc7ceecfb01c977929b1d6e15b",
    "match": true,
-   "packaged_sha256": "8318150e391a93f5565b6b34a443dfa1b09ecddde063ac430d2eaecb7001c589"
+   "packaged_sha256": "0643adf47df4394b54f58e388eeb00721c9c71fc7ceecfb01c977929b1d6e15b"
   },
   "intake_preflight/intake.py": {
    "canonical_sha256": "9ec06f6185b62f33c5d0640656add0fc1df2fb23714d45d2ee56cbf75e65e2d3",
@@ -2001,9 +2006,9 @@
    "packaged_sha256": "8b86eba35aa54417bc9fc37708114b5392ec34d6744042ecbe2b24fc1150a115"
   },
   "intake_preflight/test_factory_client_final_u1.py": {
-   "canonical_sha256": "e87a0331ed9c3577157434b1b7b73eaa70fd4d0d639d0d02a4bd87267b6f7293",
+   "canonical_sha256": "c62f28f1cd4b369ff8429d0e55fcd9d0a03f6aee5d51f546b2ecdd74307a0974",
    "match": true,
-   "packaged_sha256": "e87a0331ed9c3577157434b1b7b73eaa70fd4d0d639d0d02a4bd87267b6f7293"
+   "packaged_sha256": "c62f28f1cd4b369ff8429d0e55fcd9d0a03f6aee5d51f546b2ecdd74307a0974"
   },
   "intake_preflight/test_factory_event_run_identity_f14.py": {
    "canonical_sha256": "3e694eafdbecdedf980390e36a681211c3ef495c9cf7d53e716b2e88c5b04458",
@@ -2036,9 +2041,9 @@
    "packaged_sha256": "451613fa16e82e1115932e177662107c6d7e8719abc39ca659497395cab39734"
   },
   "intake_preflight/test_factory_studio.py": {
-   "canonical_sha256": "7737f659b914b826816db2017458108a017cc6c8013c50a7416d85d46cf78023",
+   "canonical_sha256": "08cd5b51c2e5cf133596602c95132eb9f9c87bd3a2f060abb8693a7037921c90",
    "match": true,
-   "packaged_sha256": "7737f659b914b826816db2017458108a017cc6c8013c50a7416d85d46cf78023"
+   "packaged_sha256": "08cd5b51c2e5cf133596602c95132eb9f9c87bd3a2f060abb8693a7037921c90"
   },
   "intake_preflight/test_final_recap_b7.py": {
    "canonical_sha256": "dfface22d958b72cf09c914646152b496c391726c51fb4d008cdb4781a64cb95",
@@ -2791,8 +2796,8 @@
    "packaged_sha256": "a7606301a2a63c64e737b0ccad3726f88368468ae8786d0f700055495f8806a8"
   },
   "music_qc/test_wwfix_u1.py": {
-   "canonical_sha256": "7c91eb51e67c1766b6b82a1aa4871bfdda712ee2a7044184f1e413e665bae35c",
-   "match": false,
+   "canonical_sha256": "87a80c38a49b06e34fffeee92f1bf05acf7f765e3311a4293df1208a8110c13d",
+   "match": true,
    "packaged_sha256": "87a80c38a49b06e34fffeee92f1bf05acf7f765e3311a4293df1208a8110c13d"
   },
   "music_styles/__init__.py": {
@@ -2926,9 +2931,9 @@
    "packaged_sha256": "c475ee9f345b63ab90fac458e8d3ba44091f6ddadd3bfb20f2080dc3101d5526"
   },
   "never_again.py": {
-   "canonical_sha256": "74cd52ab861d155e696c9430b56736726c39085d7e81627fd4c0872659ae18cd",
+   "canonical_sha256": "5958674b91f6b59a6ac8e0efb20fe39b37f587cf6801d02a02e3550e4423eb62",
    "match": true,
-   "packaged_sha256": "74cd52ab861d155e696c9430b56736726c39085d7e81627fd4c0872659ae18cd"
+   "packaged_sha256": "5958674b91f6b59a6ac8e0efb20fe39b37f587cf6801d02a02e3550e4423eb62"
   },
   "no_blur_fill/__init__.py": {
    "canonical_sha256": "87fc4aa64ba77f29330f063d7e858ef7da2c81679b711b55e7e85ca7f5fbe7e4",
@@ -3476,9 +3481,9 @@
    "packaged_sha256": "b624bf37cd8f748aa00d8f1e0f05b138c9260288f4e558de7ea258072503aa33"
   },
   "script_approval/test_stage_u2.py": {
-   "canonical_sha256": "f3d25c57e556d3dd3c4450138016927f0685bfe8475cd6d7efe0344d506e6f64",
-   "match": false,
-   "packaged_sha256": "15f8f8264375412a4ee955af78e5867bf7b420abcbe9988dd52beabc73051144"
+   "canonical_sha256": "aa53f68a5c1ded20cc74ecd0f17203da502019175c8226eabe8cc02cd9be3857",
+   "match": true,
+   "packaged_sha256": "aa53f68a5c1ded20cc74ecd0f17203da502019175c8226eabe8cc02cd9be3857"
   },
   "script_approval/test_word_digest_u1.py": {
    "canonical_sha256": "cd649aa3173739637671ab0d9124610b6f6cb358b253ded7f0dd299591917dd0",
@@ -3521,9 +3526,9 @@
    "packaged_sha256": "312d093c6fc98adc6baf337b66fadb46576b65115d18a2ee0b410d924260502b"
   },
   "shot_planner/motion_score.py": {
-   "canonical_sha256": "f301ed68c2ad706c438ff04096d7698aae1e0dc5ec1a2e2912897507c23778b4",
+   "canonical_sha256": "e607df4f3090dc202c1d28e9a3d582c552915fbe3897b5ef467d8c11c25ee8c9",
    "match": true,
-   "packaged_sha256": "f301ed68c2ad706c438ff04096d7698aae1e0dc5ec1a2e2912897507c23778b4"
+   "packaged_sha256": "e607df4f3090dc202c1d28e9a3d582c552915fbe3897b5ef467d8c11c25ee8c9"
   },
   "shot_planner/opening_scene.py": {
    "canonical_sha256": "fb8bedd9dbe23a7b18a923715c6b7f0426a4dd661e47b399ace67a4a0854ebae",
@@ -3956,9 +3961,9 @@
    "packaged_sha256": "26a24100b4c841de441833277bdcb9b369a84223460b767178e87e4d90a63549"
   },
   "song_choices/song_choices.py": {
-   "canonical_sha256": "64d6621b4599c57fb4479960b4429a1f3f7bc6adc1657fc1e1bb154c5896afc5",
+   "canonical_sha256": "31c5873097f66a1708e71bc209e07c3eee6ba063cc0efe256d184fe843e4b381",
    "match": true,
-   "packaged_sha256": "64d6621b4599c57fb4479960b4429a1f3f7bc6adc1657fc1e1bb154c5896afc5"
+   "packaged_sha256": "31c5873097f66a1708e71bc209e07c3eee6ba063cc0efe256d184fe843e4b381"
   },
   "song_choices/test_acceptance_real_takes_s75_052.py": {
    "canonical_sha256": "dec557d2f463eb11c9f592f31fe2cbded851cc2f907ce04d43d9326761babc51",
@@ -3971,9 +3976,9 @@
    "packaged_sha256": "6ab811ebb01be8da775d9c3a7738822af7b327d85331197feba04081dc7eeda7"
   },
   "song_choices/test_client_final_u1.py": {
-   "canonical_sha256": "dfcbc400ed8f82a9d7ff93de31c39ceb7bcbdffd1f61afdc96d286070be6fc3b",
+   "canonical_sha256": "d7745043bc1c1ca24484b2a7adb732702e222fb51950af8a2ea2b5bfa38254ec",
    "match": true,
-   "packaged_sha256": "dfcbc400ed8f82a9d7ff93de31c39ceb7bcbdffd1f61afdc96d286070be6fc3b"
+   "packaged_sha256": "d7745043bc1c1ca24484b2a7adb732702e222fb51950af8a2ea2b5bfa38254ec"
   },
   "song_choices/test_gen317_spoken_band_claim.py": {
    "canonical_sha256": "95205ede9aabfb1e092efa02a1ddedfb07c3d7bbf41eb829bdab6a4dbe5284e9",
@@ -4591,9 +4596,9 @@
    "packaged_sha256": "50addd8fd781ecdb338f8668d1a520f4678aabb7d3d148bcb9f84b9e6f0cba28"
   },
   "storyboard_director/approval_runner.py": {
-   "canonical_sha256": "b851606b4a50dcf5d5508f68ae55bed28ee23bd2a5189536eb41594c04781e2f",
+   "canonical_sha256": "87a922d637b0502369f1c47716f9a2dbeb846d33c506a984ee92e3d307aeb445",
    "match": true,
-   "packaged_sha256": "b851606b4a50dcf5d5508f68ae55bed28ee23bd2a5189536eb41594c04781e2f"
+   "packaged_sha256": "87a922d637b0502369f1c47716f9a2dbeb846d33c506a984ee92e3d307aeb445"
   },
   "storyboard_director/approve_once.py": {
    "canonical_sha256": "2863f817d359424b7f36a15a405414f8bb9c7217890d60595438c6ef0c60b5ce",
@@ -4616,8 +4621,8 @@
    "packaged_sha256": "93d3cf7280340d91e3eb063fbb4a103adbb950918d07b2c3a0adb20698017d00"
   },
   "storyboard_director/test_approval_package.py": {
-   "canonical_sha256": "d6a3527735cf9e6228343284809dc1fe85d7a6021dec263b5cd351ba82aa9300",
-   "match": false,
+   "canonical_sha256": "c1da556d71354129b624ec28de02ab15e41fe5aebee6b0ea81c8172d17eff456",
+   "match": true,
    "packaged_sha256": "c1da556d71354129b624ec28de02ab15e41fe5aebee6b0ea81c8172d17eff456"
   },
   "storyboard_director/test_approval_runner.py": {
@@ -4626,9 +4631,9 @@
    "packaged_sha256": "030e8430d955512e1cbf85af76da173e1a3c4112843f1dfd3ef1bdddf18a9ef5"
   },
   "storyboard_director/test_approval_runner_u2.py": {
-   "canonical_sha256": "98de7184ba241eb65aa36861a73b7d9425c39f865bf3fd900a5a1f2b45603664",
+   "canonical_sha256": "8fadc5785e1a899b519505105aa416de1ccc4c54f5daa9819e3dec0daf604525",
    "match": true,
-   "packaged_sha256": "98de7184ba241eb65aa36861a73b7d9425c39f865bf3fd900a5a1f2b45603664"
+   "packaged_sha256": "8fadc5785e1a899b519505105aa416de1ccc4c54f5daa9819e3dec0daf604525"
   },
   "storyboard_director/test_approve_once_n17.py": {
    "canonical_sha256": "3803d04267ebc8352173d195164a87a60d8a07befc5847a99d83aad1d31dcaea",
@@ -4651,9 +4656,9 @@
    "packaged_sha256": "5f6c39df2ae6ed207926603439b733907e1b7dc2cb1f7c248e970ae17e7109e4"
   },
   "storyboard_director/test_selective_revision.py": {
-   "canonical_sha256": "09f02b2ce1940d15215fdb4c33b970d24d2ba22551564e05b0d448b80795e75d",
-   "match": false,
-   "packaged_sha256": "3bafd596915ff146e80b90f1a67d1c46af175ecbf8db50b604c859a71d11be32"
+   "canonical_sha256": "07add39b8d500d9e2216540c13e4bdb0f300bd5996c0b7f271afc6a309884c5a",
+   "match": true,
+   "packaged_sha256": "07add39b8d500d9e2216540c13e4bdb0f300bd5996c0b7f271afc6a309884c5a"
   },
   "storyboard_director/test_set_consistency_fset1.py": {
    "canonical_sha256": "58244857ffe82e96d75b008b6eb572556025d010df4c47fec687fc146bf9853c",
@@ -5025,6 +5030,11 @@
    "match": true,
    "packaged_sha256": "bdd5f331c285700ba76b7ddb43c2bc9bf5d76b68a0b2bcd686b229a909938b6b"
   },
+  "test_client_acceptance_u2.py": {
+   "canonical_sha256": "34b08eb10a6d5772930fabcb82d72b17534ec61546171c05a8156191426083db",
+   "match": true,
+   "packaged_sha256": "34b08eb10a6d5772930fabcb82d72b17534ec61546171c05a8156191426083db"
+  },
   "test_delivery_gate_paths.py": {
    "canonical_sha256": "79fd7fd904feb7bc9be96fc9fcd0c89011bd77854b9f36cb8f0a8281de7b89a6",
    "match": true,
@@ -5191,9 +5201,9 @@
    "packaged_sha256": "b90b8be1b42a564c9a9d5c17b392521163b3a3c3259543e07ee6b4f5036472c8"
   },
   "test_stop_explanations_s75.py": {
-   "canonical_sha256": "e63fbfd06444e5f76a099fc77ba1f769f9944e86d70f4fa978263ab86e6f7335",
+   "canonical_sha256": "6295d9b0faf11d2d5ba2fcdf24054a7d29e74c89dc86904ec9ddaf19af5e7770",
    "match": true,
-   "packaged_sha256": "e63fbfd06444e5f76a099fc77ba1f769f9944e86d70f4fa978263ab86e6f7335"
+   "packaged_sha256": "6295d9b0faf11d2d5ba2fcdf24054a7d29e74c89dc86904ec9ddaf19af5e7770"
   },
   "test_story_first_contracts.py": {
    "canonical_sha256": "43ef2c30d1d05f98f3190227cb73e6a489c9c10ea2f448623a5719ee20455435",
@@ -5321,7 +5331,7 @@
    "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
   }
  },
- "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (a92defb8f) + U2 (9501e6373) merged, packaged = 999-setup U3 branch on main b73f65d16",
+ "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (1ab9ec806) + U2 (26c08a1d0) merged, packaged = 999-setup U3 branch on main b73f65d16",
  "layout_alias_added": {
   ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
   ".claude/skills/drama-song-ad-factory/shared-bridge": "symlink -> ../drama-studio; the canonical core's choice_card/intake_card/channel_send.py studio channel resolves `approvals_bridge` and `studio_bridge` at `<skill root>/shared-bridge` (the onboarding layout). 999 mirrors scripts/core only (parity-contract.md) and has no shared-bridge tree, so without an alias the two canonical tests that exercise the studio channel's key lookup die with ModuleNotFoundError in this distribution - same shape and reason as the 68-kie-audio alias above. The alias points the canonical path at the 999 bridge copy in .claude/skills/drama-studio/, which W3-twin-sync-U2 refreshes byte-for-byte from the same canonical tree. No bytes are duplicated and scripts/core stays byte-identical."
@@ -5333,7 +5343,7 @@
   "label": "999_PACKAGED",
   "repo": "trevorotts1/999-setup",
   "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-  "tree_sha256": "30c6456bd757b0dd2df4a4a558e8b4e900ff6404758e11957922ac88507c2889"
+  "tree_sha256": "a0242ca2a81930bf61670a9500e19fa87cef84b43afe64e7f873d64c7d5ada2a"
  },
  "pre_sync_999_main_divergence_from_canonical": {
   "cc_sync.py": {
@@ -6079,9 +6089,9 @@
   "why": "The Option-3 runner (`.claude/skills/drama-studio/option3_runner.py`) puts `<skill root>/studio_bridge.py` in its scoped command, and with CLAUDE_PLUGIN_ROOT / DRAMA_STUDIO_SKILL_ROOT unset the skill root is the drama-studio folder itself. The bridge is the U5 shared studio bridge whose canonical home is onboarding skill 75's `shared-bridge/`; studio_bridge.py imports its sibling studio_claim.py, so both must be present. A 999 install must receive the actual bridge bytes, never a bare reference."
  },
  "summary": {
-  "differ": 7,
-  "in_scope_files": 1061,
-  "match": 1047,
+  "differ": 3,
+  "in_scope_files": 1063,
+  "match": 1053,
   "only_canonical": 0,
   "only_packaged": 7
  },

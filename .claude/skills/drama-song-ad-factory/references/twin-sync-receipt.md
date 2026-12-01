@@ -1626,8 +1626,8 @@ twin home) that has no meaning on the onboarding side. They stay in 999 and are 
 # TWIN-SYNC receipt — S75-CLIENT-FINAL-U3 (the client's word is final, v2.9.210, 2026-12-01)
 
 Unit U3 mirrors the two onboarding branches `fix/s75-client-final-u1-20261201` (head
-`a92defb8f`, the code that records the client's word and the one approval sender) and
-`fix/s75-client-final-u2-20261201` (head `9501e6373`, the docs, client messages and the other
+`1ab9ec806`, the code that records the client's word and the one approval sender) and
+`fix/s75-client-final-u2-20261201` (head `26c08a1d0`, the docs, client messages and the other
 senders; skill version v2.9.210) into this copy. The two branches both touch `scripts/core/approval_send.py` and
 `storyboard_director/test_selective_revision.py`;
 they were merged in a scratch tree first. U2's repair commit carries its own earlier copy of
@@ -1639,7 +1639,7 @@ canonical side below.
 
 | Side | Tree | Commit |
 |---|---|---|
-| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 merged | U1 `a92defb8f`, U2 `9501e6373` |
+| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 (U2 rebased onto U1) | U1 `1ab9ec806`, U2 `26c08a1d0` |
 | Packaged | this repo `.claude/skills/drama-song-ad-factory/` | base `b73f65d1` (999-setup `main`) |
 
 Before the change, all 53 files the two branches modify were byte-identical to onboarding main,
@@ -1700,3 +1700,25 @@ onboarding U1 and U2 branches, so the same edit is needed there:
 
 `CONTROL/bundle-digests.json` was restamped with `installer-registration/bundle_adapter.py
 --write-digests` (digests only), so `bundle_adapter.py --check` is green again on a clean extract.
+
+## Repair round 2 (Opus QC fixes, 2026-12-01)
+
+The onboarding branches were repaired after the second quality check, U2 was rebased onto the new
+U1 head, and this copy took the same changes. After this round every mirrored file is byte for byte
+the onboarding file; the only differences from onboarding are the 999-only extras, and the
+`CHANGELOG.md` bullet about this copy.
+
+- Money: a chat reply counts as the production Go only with an explicit go or start word
+  ("thanks", "ok", "fine" and "I love it" never do), and the Go is refused when the recap was never
+  sent to the client's chat or no client chat is recorded (`final_recap.py`).
+- A keep that names no version while several songs were sent asks one question (WHICH_ONE) and never
+  guesses the one failed take (`song_choices.py`, `factory.py`).
+- The waiver: the client's recorded chat acceptance is accepted by the real assembler override and
+  the motion-gate waiver through `never_again.check_waiver_for_run`, only when tied to a message
+  recorded from the run's own chat (new `client_acceptance.py`). The Trevor-signed path stays.
+- Tests: the raw rows of `client-messages.md` are checked for jargon; the name guard no longer
+  carries a client name; `test_selective_revision.py` runs with a temporary home folder; the
+  three tests that failed only when run as scripts are fixed upstream, so the earlier hand ports
+  in this copy are gone (`test_wwfix_u1.py`, `test_selective_revision.py`,
+  `test_approval_package.py`, `test_stage_u2.py` are now identical to onboarding).
+- Fingerprints and bundle digests were restamped again (see the table above for the method).
