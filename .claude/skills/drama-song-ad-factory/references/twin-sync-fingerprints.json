@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "b07167acd00e623b25a8457aa007b24697adad5b",
+    "base_sha": "bd579e0776126e553990270ea6df7f92e08c1e94",
     "branch": "fix/s75-agnes-band-writers-20261201 (main + Skill 75 v2.9.216)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d34ddac945098d49b3ad1286181d52fa39de7cc1fda99c2a191d0a82b3df4f9e"
+    "tree_sha256": "389541a4547bef4b191cabe5f447bb6f0f35a409ab156086eb1c69434cbf6327"
   },
-  "canonical_onboarding_commit": "b07167acd00e623b25a8457aa007b24697adad5b",
+  "canonical_onboarding_commit": "bd579e0776126e553990270ea6df7f92e08c1e94",
   "exclusions": [
     "__pycache__/",
     "*.pyc"
@@ -4871,9 +4871,9 @@
       "packaged_sha256": "35e3f230a276a87e1c80112304890fc0a6953ec22ffa924d7b401071865fe364"
     },
     "style_defaults/test_card_gate_f15.py": {
-      "canonical_sha256": "8455233d5499ca09e1eaacd6e6056fb49b725e2a8b3467436ea7068000923238",
+      "canonical_sha256": "a2ca51c34ba75aef060dcb70207e49ae1efe761ab6a36603bc67eb14707d6066",
       "match": true,
-      "packaged_sha256": "8455233d5499ca09e1eaacd6e6056fb49b725e2a8b3467436ea7068000923238"
+      "packaged_sha256": "a2ca51c34ba75aef060dcb70207e49ae1efe761ab6a36603bc67eb14707d6066"
     },
     "style_defaults/test_look_lock_n29.py": {
       "canonical_sha256": "ddf782dfac640ef5c126932a2c2d6e0c352798c5493d0e7c34b4dbacd8f76efe",
@@ -5391,9 +5391,9 @@
       "packaged_sha256": "c7e3dacb7cfb28f8402861fe72e097b9c44443dc7235cb263d9a070b694e5802"
     },
     "world_bible/test_author_revision.py": {
-      "canonical_sha256": "ed5db5f3a71fbb56aaf7460a8abf368b8cddef88bb027fd1335ddc6502bf2e34",
+      "canonical_sha256": "6e2e2ef2423cb04de59af8957c181ec044222b34399004a87ffc816a39687b25",
       "match": true,
-      "packaged_sha256": "ed5db5f3a71fbb56aaf7460a8abf368b8cddef88bb027fd1335ddc6502bf2e34"
+      "packaged_sha256": "6e2e2ef2423cb04de59af8957c181ec044222b34399004a87ffc816a39687b25"
     },
     "world_bible/test_world_writer_s75_t08.py": {
       "canonical_sha256": "1615b4c8de46e56c6634ffea188b8303d8f246968b7c2553098aa6c034a4fdf7",
@@ -5421,19 +5421,19 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch head b07167acd, packaged = 999-setup working tree on origin/main 4a60792b1; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch head bd579e077, packaged = 999-setup working tree on origin/main dc0704514; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "4a60792b19b6b59c0b3510689d23090cf23f50e8",
+    "base_sha": "dc07045144f716ca77272056b756da768ad738d1",
     "branch": "main",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "e0ddbfb5fd899029010c9d4e583f4faf701f161a8bdf9d9d1cfb2cef41e305b8"
+    "tree_sha256": "9f025e7644bf0effdd0f1e6d74e16653e93c3edc3bb7e0b7708acabdfd9c16c3"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
