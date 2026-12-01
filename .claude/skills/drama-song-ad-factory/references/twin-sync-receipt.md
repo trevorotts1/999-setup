@@ -1673,16 +1673,16 @@ shared-bridge change.
 `references/twin-sync-fingerprints.json` was re-stamped (rows, summary, both tree digests, unit,
 `generated_by`) with the same row layout and tree digest as the retired generator. The old file
 recorded `differ 0, in_scope 1037`; it was stale (the 999-only recipe files already differed).
-New summary: `differ 6, in_scope_files 1061, match 1048, only_canonical 0, only_packaged 7`.
-The 6 differing rows are `music_styles/recipes/acoustic-pop.json`, `music_styles/recipes_s75_t22.py`,
+New summary: `differ 7, in_scope_files 1061, match 1047, only_canonical 0, only_packaged 7`.
+The 7 differing rows are `music_styles/recipes/acoustic-pop.json`, `music_styles/recipes_s75_t22.py`,
 `suno_recipe/test_recipes_instruction_payload.py` (all 999-only, pre-existing),
-`script_approval/test_stage_u2.py` (the port above) and the two repair-round test ports below.
+`script_approval/test_stage_u2.py` (the port above) and the three repair-round test ports below.
 `generated_by` and `canonical.base_sha` now both name U1 `a92defb8f` and U2 `9501e6373`, and
 `canonical_onboarding_commit` is onboarding main `420a2811f`.
 
 ## Repair round (CI fixes, 2026-12-01)
 
-Two stale tests were ported by hand (they print a failure and exit 1 when run as a script, but their
+Three stale tests were ported by hand (they print a failure and exit 1 when run as a script, but their
 `check()` helper only records it, so pytest reported them green). Both fail the same way on the
 onboarding U1 and U2 branches, so the same edit is needed there:
 
@@ -1690,6 +1690,9 @@ onboarding U1 and U2 branches, so the same edit is needed there:
   expected the old card labels (`Line:`, `Emotional purpose:`, `Action:`, `Character:`, `Timing:`) and
   the still path inside the card text. U2 made the card plain (`Shot N (time)`, `How it feels:`,
   `Who:`, `Words:`) with no file path. The test now checks the plain labels and that no path is shown.
+- `scripts/core/storyboard_director/test_approval_package.py`: expected the still path inside the
+  message text. The message now carries the plain card and the picture rides as its own image, so
+  the test checks the card is in the message and the path is not.
 - `scripts/core/music_qc/test_wwfix_u1.py` (WW-21 offer check): expected one message sent even with no
   chat recorded for the run. U1 no longer guesses Telegram, so nothing is sent and the message waits
   in `send_pending` with every song attached. The test now checks the songs are presented for

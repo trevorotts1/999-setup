@@ -69,8 +69,8 @@ named anywhere.
   the client in the chat with the item attached, and that the studio page only
   mirrors it. One 999 test port: `script_approval/test_stage_u2.py` accepts the
   script PDF that the approval step now builds, as well as a text copy.
-  Two more test ports in this copy, so the standalone test run is green:
-  `storyboard_director/test_selective_revision.py` checks the new plain shot card
+  Three more test ports in this copy, so the standalone test run is green:
+  `storyboard_director/test_selective_revision.py` and `storyboard_director/test_approval_package.py` check the new plain shot card
   (no file path), and `music_qc/test_wwfix_u1.py` checks that with no chat recorded
   the songs wait in `send_pending` instead of going to a guessed channel.
   `CONTROL/bundle-digests.json` was restamped (digests only).

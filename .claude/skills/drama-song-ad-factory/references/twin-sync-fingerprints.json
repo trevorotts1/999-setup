@@ -4617,8 +4617,8 @@
   },
   "storyboard_director/test_approval_package.py": {
    "canonical_sha256": "d6a3527735cf9e6228343284809dc1fe85d7a6021dec263b5cd351ba82aa9300",
-   "match": true,
-   "packaged_sha256": "d6a3527735cf9e6228343284809dc1fe85d7a6021dec263b5cd351ba82aa9300"
+   "match": false,
+   "packaged_sha256": "c1da556d71354129b624ec28de02ab15e41fe5aebee6b0ea81c8172d17eff456"
   },
   "storyboard_director/test_approval_runner.py": {
    "canonical_sha256": "030e8430d955512e1cbf85af76da173e1a3c4112843f1dfd3ef1bdddf18a9ef5",
@@ -5333,7 +5333,7 @@
   "label": "999_PACKAGED",
   "repo": "trevorotts1/999-setup",
   "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-  "tree_sha256": "3d4df799ad9827ac6910889bce977a16928ca508d226d99c2eba8270ffa3c6b7"
+  "tree_sha256": "30c6456bd757b0dd2df4a4a558e8b4e900ff6404758e11957922ac88507c2889"
  },
  "pre_sync_999_main_divergence_from_canonical": {
   "cc_sync.py": {
@@ -6079,9 +6079,9 @@
   "why": "The Option-3 runner (`.claude/skills/drama-studio/option3_runner.py`) puts `<skill root>/studio_bridge.py` in its scoped command, and with CLAUDE_PLUGIN_ROOT / DRAMA_STUDIO_SKILL_ROOT unset the skill root is the drama-studio folder itself. The bridge is the U5 shared studio bridge whose canonical home is onboarding skill 75's `shared-bridge/`; studio_bridge.py imports its sibling studio_claim.py, so both must be present. A 999 install must receive the actual bridge bytes, never a bare reference."
  },
  "summary": {
-  "differ": 6,
+  "differ": 7,
   "in_scope_files": 1061,
-  "match": 1048,
+  "match": 1047,
   "only_canonical": 0,
   "only_packaged": 7
  },
