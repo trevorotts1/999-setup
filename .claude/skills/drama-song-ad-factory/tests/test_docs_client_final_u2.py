@@ -82,8 +82,10 @@ def test_the_stage_3_stop_rule_sentences_are_separate():
 def test_version_files_agree():
     ver = read("skill-version.txt").strip()
     front = re.search(r"^version:\s*(\S+)", read("SKILL.md"), re.M).group(1)
-    assert ver == front == "v2.9.211", (ver, front)
+    assert ver == front, (ver, front)
+    assert ver >= "v2.9.211"
     assert "## v2.9.211" in read("CHANGELOG.md")
+    assert "## " + ver in read("CHANGELOG.md")
 
 
 # The guard must not carry the names it guards against, so it keeps only the
