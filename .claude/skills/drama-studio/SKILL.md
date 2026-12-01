@@ -61,11 +61,31 @@ and there is never a status report unless the client asks for one.
    order waiting".
 3. **An order waits → start it** (same as `start`, below).
 4. **No order waits → one line, then offer the questions:** "Tap **Order a new
-   video** on your studio page — or answer the questions here." If the client
+   video** on your studio page — or answer the questions here." (This is only how
+   an order is started. Approvals never need the studio page; see **Approvals
+   happen in the chat** below.) If the client
    chooses to answer here, run
    `python3 ${CLAUDE_PLUGIN_ROOT}/../drama-song-ad-factory/scripts/core/intake_preflight/factory.py card --step`
    one question at a time in the terminal, exactly as a Telegram client would
    answer, and lock the order in the same way.
+
+### Approvals happen in the chat
+
+This is binding for every client. Whenever the video work asks the client to
+approve something (the script, the songs, the pictures, the characters, the
+final video), the ask goes to the client in the chat they are already talking to
+the agent in, in the same message as the thing to approve:
+
+- Pictures are shown in the chat as pictures, never only a link or a file path.
+- Songs and the script (or any document) are attached as files.
+- A video is sent as a link the client can tap and watch right there.
+
+An ask with nothing attached, or one that sends the client to the studio page or
+the Command Center, is a defect. The studio page only mirrors what was sent in
+the chat. The client never has to open it to approve, and if the page is down or
+was never set up, the chat approval still works. When the client says "approved",
+"yes" or "keep number 2", that is the answer; record it and go on. The Option 3
+enablement below is an operator setting and is not an approval gate for the client.
 
 ### `/drama-studio link`
 
@@ -86,7 +106,11 @@ working immediately. Only do this when the client asks for a new link.
    JSON line with the order id, the run folder and the next command.
 2. Run the printed next command and continue the normal skill-75 stage loop with
    `factory.py next` until the first approval stop (script, song pick or
-   storyboard), which is published to the studio page for the client to answer.
+   storyboard). Every approval goes to the client right here in the chat, with
+   the thing to approve attached: pictures shown in the chat, songs and the
+   script as files, the video as a link they can tap and watch. The studio page
+   also shows it, but the client never has to go there. The client's reply in the
+   chat is the answer, and it is final.
 
 ### `/drama-studio pair CODE`
 
