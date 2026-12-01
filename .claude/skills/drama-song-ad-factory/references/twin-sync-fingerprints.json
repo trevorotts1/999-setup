@@ -9,7 +9,7 @@
   "tree": "75-drama-song-ad-factory/scripts/core/",
   "tree_sha256": "c44340163c66dd0beb18930406263159a99f0db41211c4182403bec44aa2a6e3"
  },
- "canonical_onboarding_commit": "134eee3491cb09572520f7c9bd6486558c0f3577",
+ "canonical_onboarding_commit": "420a2811f17da9f10a3eb927475e406236cb8614",
  "exclusions": [
   "__pycache__/",
   "*.pyc"
@@ -2792,8 +2792,8 @@
   },
   "music_qc/test_wwfix_u1.py": {
    "canonical_sha256": "7c91eb51e67c1766b6b82a1aa4871bfdda712ee2a7044184f1e413e665bae35c",
-   "match": true,
-   "packaged_sha256": "7c91eb51e67c1766b6b82a1aa4871bfdda712ee2a7044184f1e413e665bae35c"
+   "match": false,
+   "packaged_sha256": "87a80c38a49b06e34fffeee92f1bf05acf7f765e3311a4293df1208a8110c13d"
   },
   "music_styles/__init__.py": {
    "canonical_sha256": "0b42ac86b58500ebd8bf597341012a7f6b4c26b3fb58541a11b5dca50445a115",
@@ -4652,8 +4652,8 @@
   },
   "storyboard_director/test_selective_revision.py": {
    "canonical_sha256": "09f02b2ce1940d15215fdb4c33b970d24d2ba22551564e05b0d448b80795e75d",
-   "match": true,
-   "packaged_sha256": "09f02b2ce1940d15215fdb4c33b970d24d2ba22551564e05b0d448b80795e75d"
+   "match": false,
+   "packaged_sha256": "3bafd596915ff146e80b90f1a67d1c46af175ecbf8db50b604c859a71d11be32"
   },
   "storyboard_director/test_set_consistency_fset1.py": {
    "canonical_sha256": "58244857ffe82e96d75b008b6eb572556025d010df4c47fec687fc146bf9853c",
@@ -5321,19 +5321,19 @@
    "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
   }
  },
- "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (da35a1123) + U2 (a14b7e258) merged, packaged = 999-setup U3 branch on main b73f65d1",
+ "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (a92defb8f) + U2 (9501e6373) merged, packaged = 999-setup U3 branch on main b73f65d16",
  "layout_alias_added": {
   ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
   ".claude/skills/drama-song-ad-factory/shared-bridge": "symlink -> ../drama-studio; the canonical core's choice_card/intake_card/channel_send.py studio channel resolves `approvals_bridge` and `studio_bridge` at `<skill root>/shared-bridge` (the onboarding layout). 999 mirrors scripts/core only (parity-contract.md) and has no shared-bridge tree, so without an alias the two canonical tests that exercise the studio channel's key lookup die with ModuleNotFoundError in this distribution - same shape and reason as the 68-kie-audio alias above. The alias points the canonical path at the 999 bridge copy in .claude/skills/drama-studio/, which W3-twin-sync-U2 refreshes byte-for-byte from the same canonical tree. No bytes are duplicated and scripts/core stays byte-identical."
  },
  "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
  "packaged": {
-  "base_sha": "b73f65d1",
+  "base_sha": "b73f65d16a50706bb0bab2a10ebb300e0e579cae",
   "branch": "main",
   "label": "999_PACKAGED",
   "repo": "trevorotts1/999-setup",
   "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-  "tree_sha256": "61e34806decf26858134c1821c5d3955246c9f699c4e54a7ea0f70b28168e10f"
+  "tree_sha256": "3d4df799ad9827ac6910889bce977a16928ca508d226d99c2eba8270ffa3c6b7"
  },
  "pre_sync_999_main_divergence_from_canonical": {
   "cc_sync.py": {
@@ -6079,9 +6079,9 @@
   "why": "The Option-3 runner (`.claude/skills/drama-studio/option3_runner.py`) puts `<skill root>/studio_bridge.py` in its scoped command, and with CLAUDE_PLUGIN_ROOT / DRAMA_STUDIO_SKILL_ROOT unset the skill root is the drama-studio folder itself. The bridge is the U5 shared studio bridge whose canonical home is onboarding skill 75's `shared-bridge/`; studio_bridge.py imports its sibling studio_claim.py, so both must be present. A 999 install must receive the actual bridge bytes, never a bare reference."
  },
  "summary": {
-  "differ": 4,
+  "differ": 6,
   "in_scope_files": 1061,
-  "match": 1050,
+  "match": 1048,
   "only_canonical": 0,
   "only_packaged": 7
  },
