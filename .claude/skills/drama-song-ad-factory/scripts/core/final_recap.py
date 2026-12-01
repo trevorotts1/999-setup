@@ -473,3 +473,112 @@ def cli_go(run_dir, go_doc):
     """`factory.py production-go`: record the operator's Go."""
     out = record_go(run_dir, go_doc)
     return {"outcome": "ok", "path": go_path(str(run_dir)), "go": out}
+
+
+# -- the client's own chat: show the recap with its media, take "go" there ---
+
+#: Money safety: a go opens paid video spend, so only a SHORT reply made
+#: entirely of plain go words counts. A question, a change request or any word
+#: outside this list is not a go (the agent simply asks once, in plain words).
+_GO_WORDS = frozenset(
+    "go ahead yes yep yeah yup sure ok okay approve approved start do it looks "
+    "look good sounds make lets let s to perfect great thanks thank you please "
+    "and now all right ready fine i im love that is the video a its so "
+    "begin proceed totally absolutely definitely".split())
+_GO_FILLER = frozenset("a the to it is that i im so and you now all s let its".split())
+
+
+def is_go_reply(reply):
+    """True only when the whole reply is plain go words, such as "go", "yes
+    please" or "looks good, go ahead". Any question mark, extra topic or change
+    request ("ok but make it shorter") is NOT a go."""
+    raw = str(reply or "")
+    if "?" in raw:
+        return False
+    t = re.sub(r"[^a-z ]+", " ", raw.lower().replace("'", " "))
+    words = t.split()
+    if not words or len(words) > 8:
+        return False
+    return all(w in _GO_WORDS for w in words) and any(
+        w not in _GO_FILLER for w in words)
+
+
+def _money_words(cents, currency):
+    try:
+        v = int(cents) / 100.0
+    except (TypeError, ValueError):
+        return "a small amount"
+    sym = "$" if str(currency or "USD").upper() in ("USD", "US", "") else ""
+    return "about %s%.2f" % (sym, v) if v >= 0.005 else "nothing more"
+
+
+def client_text(doc):
+    """The recap in the client's words: what will be made, with what song, and
+    what it costs. No digest, no file name, no field name."""
+    m = (doc or {}).get("measured") or {}
+    sc, sp = m.get("scenes") or {}, m.get("spend") or {}
+    track = m.get("soundtrack") or {}
+    secs = int(round(float(sc.get("duration_s") or 0)))
+    left = _money_words(max(0, int(sp.get("estimated_cost") or 0)), sp.get("currency"))
+    return ("This is the last check before I make your video. It has %d scenes and runs "
+            "about %d seconds. Your song is version %s (attached). The pictures are on "
+            "the attached sheet. Making the video will cost %s more. Say go and I will "
+            "start, or tell me what to change."
+            % (int(sc.get("count") or 0), secs, track.get("pick", ""), left))
+
+
+def _recap_media(run_dir):
+    """The picked song and the storyboard sheet (or the first stills)."""
+    media = []
+    song = os.path.join(run_dir, "music", "picked-song.mp3")
+    if os.path.isfile(song):
+        media.append(song)
+    sb = os.path.join(run_dir, "storyboard")
+    imgs = []
+    for root in (sb, os.path.join(sb, "sheets"), os.path.join(sb, "contact-sheets")):
+        try:
+            for n in sorted(os.listdir(root)):
+                if n.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and \
+                        any(w in n.lower() for w in ("sheet", "contact", "grid")):
+                    imgs.append(os.path.join(root, n))
+        except OSError:
+            pass
+    if not imgs:
+        stills = _read(os.path.join(sb, "stills.json"), {}) or {}
+        for v in list(stills.values())[:6]:
+            p = v if os.path.isabs(str(v)) else os.path.join(run_dir, str(v))
+            if os.path.isfile(p):
+                imgs.append(p)
+    return media + imgs[:6]
+
+
+def send_recap(run_dir, target=None, runner=None):
+    """Send the final recap to the client's own chat with the picked song and
+    the storyboard sheet attached (A7). Builds the recap first when it is not
+    on disk. Raises approval_send.ApprovalSendError (nothing sent) when there
+    is no chat or nothing to attach."""
+    run_dir = str(run_dir)
+    import approval_send as _AS                                # noqa: PLC0415
+    doc = read_recap(run_dir) or build(run_dir)
+    return _AS.send_approval_request(run_dir, "recap", client_text(doc),
+                                     media=_recap_media(run_dir),
+                                     target=target, runner=runner)
+
+
+def record_chat_go(run_dir, reply, who=None):
+    """The client's "go" in chat records the production Go: operator is the
+    client's origin chat id, the digest is the recap they were just shown. A
+    reply that is not a go records nothing and returns None."""
+    run_dir = str(run_dir)
+    if not is_go_reply(reply):
+        return None
+    doc = read_recap(run_dir)
+    if doc is None:
+        raise RecapError(RECAP_MISSING, "no %s to approve; build it first" % RECAP_FILE)
+    import approval_send as _AS                                # noqa: PLC0415
+    import datetime as _dt
+    op = str(who or "").strip() or _AS.origin_id(run_dir) or "client"
+    return record_go(run_dir, {
+        "schema": GO_SCHEMA, "decision": "GO", "operator": op,
+        "at_utc": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "recap_digest": doc["recap_digest"], "client_words": str(reply)[:200]})

@@ -1622,3 +1622,58 @@ exit 2 (resolve failure) on this tree. It stays onboarding-only.
 `tests/test_launcher_plain_claude.py`. Each asserts a Claude-Nine / Claude Code property (one
 config root, launcher form, twin fingerprints against a local onboarding checkout, studio-bridge
 twin home) that has no meaning on the onboarding side. They stay in 999 and are not ported back.
+
+# TWIN-SYNC receipt — S75-CLIENT-FINAL-U3 (the client's word is final, v2.9.210, 2026-12-01)
+
+Unit U3 mirrors the two onboarding branches `fix/s75-client-final-u1-20261201` (head
+`a92defb8f`, the code that records the client's word and the one approval sender) and
+`fix/s75-client-final-u2-20261201` (head `9501e6373`, the docs, client messages and the other
+senders; skill version v2.9.210) into this copy. The two branches both touch `scripts/core/approval_send.py` and
+`storyboard_director/test_selective_revision.py`;
+they were merged in a scratch tree first. U2's repair commit carries its own earlier copy of
+`scripts/core/approval_send.py`, so that file conflicted add/add and U1's version (the owner of
+that module) was taken. That merged tree is the
+canonical side below.
+
+## What was compared
+
+| Side | Tree | Commit |
+|---|---|---|
+| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 merged | U1 `a92defb8f`, U2 `9501e6373` |
+| Packaged | this repo `.claude/skills/drama-song-ad-factory/` | base `b73f65d1` (999-setup `main`) |
+
+Before the change, all 53 files the two branches modify were byte-identical to onboarding main,
+so each was replaced with the merged result and the new files were added (71 paths in all). Nothing
+in the 999-only set was touched: music recipes (`acoustic-pop.json`, `recipes_s75_t22.py`),
+`beat_sheet/*`, `retake_manager/*`, `suno_recipe/test_recipes_instruction_payload.py`,
+`proof_run/run_proof.py`, the install-gate tests, `timer-artifacts/keepalive-cron-prompt.txt`.
+None of those paths is touched by U1 or U2, so no hand port of a conflicting change was needed.
+
+## Ported by hand (the only differences from the merged onboarding tree besides the extras above)
+
+- `scripts/core/script_approval/test_stage_u2.py`: U2's test reads the attached script as UTF-8
+  text. U1's approval step now builds a real script PDF at approval time (`creative/script-for-approval.pdf`),
+  and `stage.script_media` correctly prefers it, so the test failed on the merged tree (it passes on
+  U2 alone). The test (`..._on_the_clients_channel`) now accepts either the PDF (checks the `%PDF` header) or the text copy.
+  The same edit is needed in the onboarding tree when U1 and U2 are merged there.
+- `CHANGELOG.md`: one added bullet about this copy inside the v2.9.210 entry (per-repo document).
+- `.claude/skills/drama-studio/SKILL.md`: new section "Approvals happen in the chat" and the
+  first-approval-stop step rewritten, so approvals go to the client in the chat with the item
+  attached (pictures shown, songs and script as files, video as a link), the studio page only
+  mirrors, and the client never has to go there. The Option-3 enablement gate (an operator setting)
+  was left as it was, and a sentence says it is not a client approval gate.
+
+Not changed on purpose: `drama-studio/approvals_bridge.py` and `studio_bridge.py` are byte twins
+of onboarding `shared-bridge/`; editing their comments here would split the twin, so the page-side
+wording is carried by SKILL.md and a comment-only change can ride with the next onboarding
+shared-bridge change.
+
+## Fingerprints
+
+`references/twin-sync-fingerprints.json` was re-stamped (rows, summary, both tree digests, unit,
+`generated_by`) with the same row layout and tree digest as the retired generator. The old file
+recorded `differ 0, in_scope 1037`; it was stale (the 999-only recipe files already differed).
+New summary: `differ 4, in_scope_files 1061, match 1050, only_canonical 0, only_packaged 7`.
+The 4 differing rows are `music_styles/recipes/acoustic-pop.json`, `music_styles/recipes_s75_t22.py`,
+`suno_recipe/test_recipes_instruction_payload.py` (all 999-only, pre-existing) and
+`script_approval/test_stage_u2.py` (the port above).
