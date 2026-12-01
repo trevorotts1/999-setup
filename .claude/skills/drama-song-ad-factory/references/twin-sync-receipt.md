@@ -1623,12 +1623,12 @@ exit 2 (resolve failure) on this tree. It stays onboarding-only.
 config root, launcher form, twin fingerprints against a local onboarding checkout, studio-bridge
 twin home) that has no meaning on the onboarding side. They stay in 999 and are not ported back.
 
-# TWIN-SYNC receipt — S75-CLIENT-FINAL-U3 (the client's word is final, v2.9.210, 2026-12-01)
+# TWIN-SYNC receipt — S75-CLIENT-FINAL-U3 (the client's word is final, v2.9.211, 2026-12-01)
 
 Unit U3 mirrors the two onboarding branches `fix/s75-client-final-u1-20261201` (head
 `1ab9ec806`, the code that records the client's word and the one approval sender) and
 `fix/s75-client-final-u2-20261201` (head `93b468926`, the docs, client messages and the other
-senders; skill version v2.9.210) into this copy. The two branches both touch `scripts/core/approval_send.py` and
+senders; skill version v2.9.211) into this copy. The two branches both touch `scripts/core/approval_send.py` and
 `storyboard_director/test_selective_revision.py`;
 they were merged in a scratch tree first. U2's repair commit carries its own earlier copy of
 `scripts/core/approval_send.py`, so that file conflicted add/add and U1's version (the owner of
@@ -1656,7 +1656,7 @@ None of those paths is touched by U1 or U2, so no hand port of a conflicting cha
   and `stage.script_media` correctly prefers it, so the test failed on the merged tree (it passes on
   U2 alone). The test (`..._on_the_clients_channel`) now accepts either the PDF (checks the `%PDF` header) or the text copy.
   The same edit is needed in the onboarding tree when U1 and U2 are merged there.
-- `CHANGELOG.md`: one added bullet about this copy inside the v2.9.210 entry (per-repo document).
+- `CHANGELOG.md`: one added bullet about this copy inside the v2.9.211 entry (per-repo document).
 - `.claude/skills/drama-studio/SKILL.md`: new section "Approvals happen in the chat" and the
   first-approval-stop step rewritten, so approvals go to the client in the chat with the item
   attached (pictures shown, songs and script as files, video as a link), the studio page only
