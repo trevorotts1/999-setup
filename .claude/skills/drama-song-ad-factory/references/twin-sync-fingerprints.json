@@ -3056,9 +3056,9 @@
       "packaged_sha256": "396f8d10bc8ca01cc04e37bbb317a436da166c8c9b5bbfdb4fef9c536e77d033"
     },
     "prompt_templates/prompt_builder.py": {
-      "canonical_sha256": "abe2d0c07728c6b4f3d3aaf976d4989164e74b3b07bb55b8984fd7ff9237bf17",
+      "canonical_sha256": "00a1ead95f9ea099cceec0c838ce548968b877b4a0ad401c8eff766ca9616765",
       "match": true,
-      "packaged_sha256": "abe2d0c07728c6b4f3d3aaf976d4989164e74b3b07bb55b8984fd7ff9237bf17"
+      "packaged_sha256": "00a1ead95f9ea099cceec0c838ce548968b877b4a0ad401c8eff766ca9616765"
     },
     "prompt_templates/prompt_templates.py": {
       "canonical_sha256": "d5294817799702c61ebe3a2d31c051822c50b6258854b870edd820ed2ff0dfd8",
@@ -3391,9 +3391,9 @@
       "packaged_sha256": "c2955729b47a21ded080fbb56269772cdbbaa7f41b7e15fc79008e1331c0eed6"
     },
     "run_preflight/preflight_run.py": {
-      "canonical_sha256": "37b128ab869bffd32e55e5f318f37a06a1bff005518e7f7c4d3ff06cb398d26a",
+      "canonical_sha256": "e6d8e80cea180e29baccc43a274d9e837a7f9b14febff0bf0b2238fe5c459064",
       "match": true,
-      "packaged_sha256": "37b128ab869bffd32e55e5f318f37a06a1bff005518e7f7c4d3ff06cb398d26a"
+      "packaged_sha256": "e6d8e80cea180e29baccc43a274d9e837a7f9b14febff0bf0b2238fe5c459064"
     },
     "run_preflight/reaper.py": {
       "canonical_sha256": "c569491939b10e5e0e431e307fb5b99558823e8e59ff2cb492af9433a1c1a6a5",
@@ -3404,6 +3404,11 @@
       "canonical_sha256": "8ae3ff4c1a936886a61f2c5bc1289410bd3272b54da935a4a78ee4403444c560",
       "match": true,
       "packaged_sha256": "8ae3ff4c1a936886a61f2c5bc1289410bd3272b54da935a4a78ee4403444c560"
+    },
+    "run_preflight/test_preflight_picture_model.py": {
+      "canonical_sha256": "e9eb4c38839f58107f2ef26e8baee840190424ac62434ad3a7e089e5dd0beb4f",
+      "match": true,
+      "packaged_sha256": "e9eb4c38839f58107f2ef26e8baee840190424ac62434ad3a7e089e5dd0beb4f"
     },
     "sandbox_f10.sb": {
       "canonical_sha256": "0c211b239f4da017bcc7b5a3a95d2cea9165b90bb256f8380d30101542c81e71",
@@ -6090,8 +6095,8 @@
   },
   "summary": {
     "differ": 0,
-    "in_scope_files": 1063,
-    "match": 1063,
+    "in_scope_files": 1064,
+    "match": 1064,
     "only_canonical": 0,
     "only_packaged": 0
   },
