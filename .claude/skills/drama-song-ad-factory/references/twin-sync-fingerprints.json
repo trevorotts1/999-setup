@@ -2,7 +2,7 @@
  "algorithm": "sha256",
  "artifact": "twin-sync-fingerprints",
  "canonical": {
-  "base_sha": "5976e30d9bb3bf81aa61d30d25105a0033e6c297",
+  "base_sha": "e4568ac9ce5998c0a0f7f7ae31cc48fc2f869855",
   "branch": "main",
   "label": "ONBOARDING_CANONICAL",
   "repo": "trevorotts1/openclaw-onboarding",
@@ -5331,7 +5331,7 @@
    "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
   }
  },
- "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (905454b50) + U2 (5976e30d9) merged, packaged = 999-setup U3 branch on main b73f65d16",
+ "generated_by": "restamp of scripts/core rows (same row layout and tree digest as the retired KIE26-FP generator); canonical = onboarding U1 (958ceec74) + U2 (e4568ac9c) merged, packaged = 999-setup U3 branch on main b73f65d16",
  "layout_alias_added": {
   ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
   ".claude/skills/drama-song-ad-factory/shared-bridge": "symlink -> ../drama-studio; the canonical core's choice_card/intake_card/channel_send.py studio channel resolves `approvals_bridge` and `studio_bridge` at `<skill root>/shared-bridge` (the onboarding layout). 999 mirrors scripts/core only (parity-contract.md) and has no shared-bridge tree, so without an alias the two canonical tests that exercise the studio channel's key lookup die with ModuleNotFoundError in this distribution - same shape and reason as the 68-kie-audio alias above. The alias points the canonical path at the 999 bridge copy in .claude/skills/drama-studio/, which W3-twin-sync-U2 refreshes byte-for-byte from the same canonical tree. No bytes are duplicated and scripts/core stays byte-identical."
