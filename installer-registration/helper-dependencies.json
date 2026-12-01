@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-11-24T13:13:06Z",
+  "generatedAt": "2026-12-01T21:25:26Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -135,13 +135,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:00740d7d0896",
+      "version": "sha256:a968a8ca6132",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 156,
-      "sizeBytes": 1639382,
-      "treeSha256": "00740d7d08963a8e5c0854a2d00bab554518be0465464ebf1cc4b64ff4172f08",
+      "sizeBytes": 1639564,
+      "treeSha256": "a968a8ca61329e8052d0847df464a97b60b9f2c96221d7d0fdcbd57b0d292842",
       "skillMdSha256": null,
       "files": [
         {
@@ -247,12 +247,12 @@
         {
           "path": "kie_prompt_enforcer.py",
           "sourcePath": "shared-utils/kie_prompt_enforcer.py",
-          "sha256": "f3508fd5955db62ebe84fe37d6cd96da7ce39b4d05ef8f699b707685cc6c42bc"
+          "sha256": "acf352a14f124ecb23adf52b43f84f751f4b1f45339cc27b1ca5d16b5196d51d"
         },
         {
           "path": "kie_prompt_gates.json",
           "sourcePath": "shared-utils/kie_prompt_gates.json",
-          "sha256": "e404b84d0adb899c3b1c4aa12a891bf6e37f14816aaea4271f9d51dcb8783dd5"
+          "sha256": "31b99a0df5e0ea73d03682da9464f6356063ab73f06c24b1c6f64fe4edcbc6f5"
         },
         {
           "path": "prompt_policy.py",
