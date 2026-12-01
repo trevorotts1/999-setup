@@ -1627,7 +1627,7 @@ twin home) that has no meaning on the onboarding side. They stay in 999 and are 
 
 Unit U3 mirrors the two onboarding branches `fix/s75-client-final-u1-20261201` (head
 `1ab9ec806`, the code that records the client's word and the one approval sender) and
-`fix/s75-client-final-u2-20261201` (head `26c08a1d0`, the docs, client messages and the other
+`fix/s75-client-final-u2-20261201` (head `93b468926`, the docs, client messages and the other
 senders; skill version v2.9.210) into this copy. The two branches both touch `scripts/core/approval_send.py` and
 `storyboard_director/test_selective_revision.py`;
 they were merged in a scratch tree first. U2's repair commit carries its own earlier copy of
@@ -1639,7 +1639,7 @@ canonical side below.
 
 | Side | Tree | Commit |
 |---|---|---|
-| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 (U2 rebased onto U1) | U1 `1ab9ec806`, U2 `26c08a1d0` |
+| Canonical | onboarding `75-drama-song-ad-factory/` = `origin/main` `420a2811f` + U1 + U2 (U2 rebased onto U1) | U1 `1ab9ec806`, U2 `93b468926` |
 | Packaged | this repo `.claude/skills/drama-song-ad-factory/` | base `b73f65d1` (999-setup `main`) |
 
 Before the change, all 53 files the two branches modify were byte-identical to onboarding main,
