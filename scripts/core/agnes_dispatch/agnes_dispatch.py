@@ -170,7 +170,10 @@ def default_transport(method, url, key, body):
         data = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(url, data=data, method=send_method)
     if not is_download or _url_host(url) == API_HOST:
-        req.add_header("Authorization", "Bearer %s" % key)
+        # Unredirected: urllib copies ``add_header`` headers onto a redirect, so
+        # a redirect to another host would carry the key with it. These stay
+        # on this one request to the host we chose.
+        req.add_unredirected_header("Authorization", "Bearer %s" % key)
     if data is not None:
         req.add_header("Content-Type", "application/json")
     try:
@@ -1058,7 +1061,9 @@ def _entries(container):
     found = []
     if not isinstance(container, dict):
         return found
-    found.append(container)                        # keys at this very level
+    # ``data[0]`` and the rest of a ``data`` / ``images`` list come first: they
+    # are Agnes' own shape. The keys at the container's very level are the
+    # fallback for the flat shapes.
     for name in ("data", "images"):
         val = container.get(name)
         if isinstance(val, list):
@@ -1069,6 +1074,7 @@ def _entries(container):
                 sub = val.get(inner)
                 if isinstance(sub, list):
                     found.extend(sub)
+    found.append(container)                        # keys at this very level
     return found
 
 
