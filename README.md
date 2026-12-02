@@ -1,6 +1,6 @@
 # 999-setup
 
-> **Skill 75 v2.9.219 — in step with the onboarding canonical** (its music duration
+> **Skill 75 v2.9.220 — in step with the onboarding canonical** (its music duration
 > and lyric rules have matched canonical since v2.9.99). The
 > duration decision, its outcome and correction classification, the one constraint
 > policy and the one duration table are now in this distribution, so a take within
