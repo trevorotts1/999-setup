@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "991da5cabf4db3ba4a888bdc3b74abd75f4f1016",
+    "base_sha": "68cd8f0993a911eaa8ac8cc95ddf5b4e23301103",
     "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.219)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d1a38a0dd4715fd0a76f2e853c533f80d89fac5ab8458d1a0913a66b6aa22987"
+    "tree_sha256": "7cc7af8d6ad9a2fa3b6a5d15d0d021bad93d4cc3981f90db497b2dfe83fb883a"
   },
-  "canonical_onboarding_commit": "991da5cabf4db3ba4a888bdc3b74abd75f4f1016",
+  "canonical_onboarding_commit": "68cd8f0993a911eaa8ac8cc95ddf5b4e23301103",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
@@ -52,9 +52,9 @@
       "packaged_sha256": "4dd1600bbe35013839887619be8cc2f8d16f4b9ab107269adb412f4a95db1594"
     },
     "agnes_dispatch/test_agnes_dispatch.py": {
-      "canonical_sha256": "2acaf03cca21ad014ce761024477fcdb75a0bcc95c116c92a85961ad65a46c4a",
+      "canonical_sha256": "e7d6cf79493dab862391954371f249ac4200dbedef5c963be6eba271cfedeff6",
       "match": true,
-      "packaged_sha256": "2acaf03cca21ad014ce761024477fcdb75a0bcc95c116c92a85961ad65a46c4a"
+      "packaged_sha256": "e7d6cf79493dab862391954371f249ac4200dbedef5c963be6eba271cfedeff6"
     },
     "agnes_dispatch/test_quota_contract_s75_049.py": {
       "canonical_sha256": "60fd1ad18cbc8bcc5aa30f35b397593ff4d3ea96e4471b045e3212c76c2a6dc4",
@@ -1977,9 +1977,9 @@
       "packaged_sha256": "e4745f32d2159640b17d2340ec68ae6066d6a664084db2962c90194f53d2a219"
     },
     "intake_preflight/test_agnes_two_pictures.py": {
-      "canonical_sha256": "8bcb671f5e987f2d821fd12a3b4e2a80133278e8e98962906d33476ae7967a62",
+      "canonical_sha256": "e5fe833cef1e8a3dc5463aed0b6b3125db116c450cdb090965615e8ba71740b8",
       "match": true,
-      "packaged_sha256": "8bcb671f5e987f2d821fd12a3b4e2a80133278e8e98962906d33476ae7967a62"
+      "packaged_sha256": "e5fe833cef1e8a3dc5463aed0b6b3125db116c450cdb090965615e8ba71740b8"
     },
     "intake_preflight/test_asset_inputs_s75.py": {
       "canonical_sha256": "19b26bfb0b4fedb47e680f216e791ad5674a7f160224ddc9cbff9f629815fca7",
@@ -5427,7 +5427,7 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over the git trees of scripts/core (no working-tree caches), canonical = onboarding branch on main 991da5cab, packaged = 999-setup working tree on origin/main 947a771d8; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over the git trees of scripts/core (no working-tree caches), canonical = onboarding branch on main 68cd8f099, packaged = 999-setup working tree on origin/main 947a771d8; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
@@ -5439,7 +5439,7 @@
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "fc732aeaf81523c7fef8b82f424a983ece7955911d81a4e9d3da6af8ef80c212"
+    "tree_sha256": "92caddf90fb88066e0c67061aa9f3b007443ea6d99dc1768e1217b9cee97c57a"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
