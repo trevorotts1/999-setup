@@ -149,7 +149,7 @@
     ],
     "black-friday-launcher": [
       {
-        "version": "0.2.41",
+        "version": "0.2.42",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/black-friday-launcher",
@@ -167,7 +167,7 @@
     ],
     "convert-and-flow-operator": [
       {
-        "version": "v2.1.52",
+        "version": "v2.1.53",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/convert-and-flow-operator",
@@ -176,7 +176,7 @@
     ],
     "signature-funnel": [
       {
-        "version": "v2.1.67",
+        "version": "2.1.68",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-funnel",
@@ -194,7 +194,7 @@
     ],
     "signature-order-form": [
       {
-        "version": "0.1.11",
+        "version": "0.1.12",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-order-form",
