@@ -9,6 +9,19 @@ reach stdout, stderr, an envelope or a ledger. Nothing here talks to
 Run: python3 agnes_dispatch/test_agnes_dispatch.py
 """
 from __future__ import annotations
+# --- s75 test isolation: the one shared entry (tests/s75_isolation.py) ---
+import importlib.util as _s75u, os as _s75o
+_s75p = _s75o.path.abspath(__file__)
+while _s75p != _s75o.path.dirname(_s75p) and not _s75o.path.isfile(_s75o.path.join(_s75p, "tests", "s75_isolation.py")):
+    _s75p = _s75o.path.dirname(_s75p)
+_s75f = _s75o.path.join(_s75p, "tests", "s75_isolation.py")
+if _s75o.path.isfile(_s75f):
+    _s75s = _s75u.spec_from_file_location("s75_isolation_entry", _s75f)
+    _s75m = _s75u.module_from_spec(_s75s)
+    _s75s.loader.exec_module(_s75m)
+    _s75m.ensure_armed()
+del _s75u, _s75o
+# --- end s75 test isolation ---
 
 import contextlib
 import io
@@ -26,6 +39,9 @@ sys.path.insert(0, os.path.dirname(HERE))                 # core/
 import agnes_dispatch.agnes_dispatch as A   # noqa: E402 (module under test)
 import spend_ledger as L                     # noqa: E402 (same core/ tree)
 
+#: Every clip carries a START and an END picture link (Trevor 2026-12-01).
+START_URL = "https://cdn.example.invalid/start.png"
+END_URL = "https://cdn.example.invalid/end.png"
 FAKE_KEY = "cpk-FAKE-KEY-9f3a1bZZ-never-a-real-key"
 #: A prompt inside the decided 5,000-20,000 band.
 BIG_PROMPT = ("The character stands in the kitchen, breathing hard, hands flat "
@@ -129,8 +145,12 @@ class FakeQuota:
         return self.answer
 
     def state_path(self):
-        return self._state or os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                           "agnes-quota.sqlite3")
+        # never beside the test file: the door keeps its pacing stamp in the
+        # quota folder, and a test must not write into the checkout
+        if not self._state:
+            self._state = os.path.join(
+                tempfile.mkdtemp(prefix="agnes-fake-quota-"), "agnes-quota.sqlite3")
+        return self._state
 
 
 @contextlib.contextmanager
@@ -194,7 +214,8 @@ def video(run, **kw):
     """One video dispatch with every test seam injected."""
     args = dict(save_dir=run.save, ledger_db=run.ledger, run_id="run-t",
                 logical_key="seg-1", attempt_id="a1", prompt=BIG_PROMPT,
-                quota=FakeQuota(), key=FAKE_KEY, pool_dir=run.pool)
+                quota=FakeQuota(), key=FAKE_KEY, pool_dir=run.pool,
+                first_frame=START_URL, last_frame=END_URL)
     args.update(kw)
     return A.dispatch_video(request(), **args)
 
@@ -260,6 +281,7 @@ def test_video_create_polls_and_saves():
         body = fake.posts[0]
         check("video body is the decided keyframe body",
               body["model"] == A.VIDEO_MODEL and body["mode"] == "keyframe"
+              and body["last_frame"] == END_URL
               and body["seconds"] == "10" and body["size"] == "720P"
               and body["aspect_ratio"] == "9:16"
               and body["first_frame"] == "https://cdn.example.invalid/still.png"
@@ -282,6 +304,50 @@ def test_video_create_polls_and_saves():
               rec["logical_key"] == "seg-1" and rec["attempt_id"] == "a1"
               and rec["check"]["verdict"] == "PASS"
               and len(rec["prompt_sha256"]) == 64, repr(rec))
+
+
+def test_video_body_sends_first_and_last_frame():
+    with workdir() as d:
+        run = Run(d)
+        clock = FakeClock()
+        fake = FakeAgnes(now=clock, poll_answers=[
+            (200, {"status": "completed", "metadata": {"url": VIDEO_URL}})])
+        env = video(run, transport=fake, sleep=clock.sleep, clock=clock)
+        body = fake.posts[0]
+        check("both frames are sent together in keyframe mode",
+              env["outcome"] == "ok" and body["mode"] == "keyframe"
+              and body["first_frame"] == START_URL
+              and body["last_frame"] == END_URL, repr(body))
+        check("evidence records both frames",
+              env["evidence"]["first_frame_set"] is True
+              and env["evidence"]["last_frame_set"] is True)
+
+
+def test_video_refuses_missing_end_frame_before_reserve():
+    with workdir() as d:
+        run = Run(d)
+        clock = FakeClock()
+        fake = FakeAgnes(now=clock)
+        quota = FakeQuota()
+        env = video(run, transport=fake, sleep=clock.sleep, clock=clock,
+                    quota=quota, last_frame=None)
+        check("a clip with no end picture is refused by name",
+              env["outcome"] == "rejected"
+              and env["reason_code"] == "AGNES_END_FRAME_MISSING",
+              json.dumps(env))
+        check("no quota row, no ledger row and no transport call",
+              quota.calls == [] and jobs(run.ledger) == [] and not fake.posts,
+              repr((quota.calls, fake.posts)))
+        env = video(run, transport=fake, sleep=clock.sleep, clock=clock,
+                    quota=quota, first_frame=None)
+        check("a clip with no start picture is refused too",
+              env["reason_code"] == "AGNES_END_FRAME_MISSING")
+
+
+def test_cli_last_frame_flag():
+    ap_src = open(A.__file__, encoding="utf-8").read()
+    check("the command line carries --last-frame and passes it on",
+          '"--last-frame"' in ap_src and "last_frame=args.last_frame" in ap_src)
 
 
 def test_poll_s_under_fifteen_is_clamped():
@@ -652,7 +718,8 @@ def test_gates_are_imported_and_applied_in_order():
         real_lookup = A.resolve_key
         A.resolve_key = lambda key=None: None
         try:
-            env = A.dispatch_video(request(), save_dir=run.save,
+            env = A.dispatch_video(request(), first_frame=START_URL,
+                                   last_frame=END_URL, save_dir=run.save,
                                    ledger_db=run.ledger, run_id="run-t",
                                    logical_key="seg-1", attempt_id="a1",
                                    prompt=BIG_PROMPT, quota=FakeQuota(),
@@ -664,7 +731,8 @@ def test_gates_are_imported_and_applied_in_order():
               env["reason_code"] == "AGNES_KEY_MISSING", json.dumps(env))
     with workdir() as d:
         run = Run(d)
-        env = A.dispatch_video(request(), save_dir=run.save,
+        env = A.dispatch_video(request(), first_frame=START_URL,
+                               last_frame=END_URL, save_dir=run.save,
                                ledger_db=run.ledger, run_id="run-t",
                                logical_key="seg-1", attempt_id="a1",
                                prompt=BIG_PROMPT,
@@ -677,7 +745,8 @@ def test_gates_are_imported_and_applied_in_order():
               and env["outcome"] == "waiting", json.dumps(env))
     with workdir() as d:
         run = Run(d)
-        env = A.dispatch_video(request(), save_dir=run.save,
+        env = A.dispatch_video(request(), first_frame=START_URL,
+                               last_frame=END_URL, save_dir=run.save,
                                ledger_db=run.ledger, run_id="run-t",
                                logical_key="seg-1", attempt_id="a1",
                                prompt=BIG_PROMPT, quota=FakeQuota(NotImplementedError(
@@ -706,6 +775,11 @@ def test_unknown_after_timeout_is_polled_never_resubmitted():
 
 # ---------------------------------------------------------------------------
 
+def _picks_only_agnes_request():
+    return {"card_receipt": {"agnes": {"answer": "yes"},
+                             "storyboard_approval": True}}
+
+
 def _write_block(run_dir):
     os.makedirs(os.path.join(run_dir, "control"), exist_ok=True)
     with open(os.path.join(run_dir, "control", "card-receipt-block.json"), "w") as fh:
@@ -713,6 +787,31 @@ def _write_block(run_dir):
                                "audio_style": "Soul Rise", "length": 90,
                                "video_model": "MiniMax H3"},
                    "who": "client", "at": "2026-11-30T23:29:00Z"}, fh)
+
+
+def test_agnes_yes_with_minimax_h3_passes_the_card_gate_from_the_run_folder():
+    for kind in ("image", "video"):
+        with workdir() as d:
+            run = Run(d)
+            _write_block(d)
+            req = _picks_only_agnes_request()
+            if kind == "video":
+                req["storyboard"] = approved_storyboard()
+            ids = A._ids("run-t", "k", "a1")
+            refused = A.gate_chain(kind, req, BIG_PROMPT, run.save, d, ids)
+            check("%s: Agnes yes + MiniMax H3 opens every gate" % kind,
+                  refused is None, json.dumps(refused))
+
+
+def test_card_without_picks_and_without_block_still_waits():
+    with workdir() as d:
+        run = Run(d)
+        ids = A._ids("run-t", "k", "a1")
+        refused = A.gate_chain("image", _picks_only_agnes_request(), "p",
+                               run.save, d, ids)
+        check("no picks anywhere: CARD_UNANSWERED, waiting",
+              refused is not None and refused["reason_code"] == "CARD_UNANSWERED"
+              and refused["outcome"] == "waiting", json.dumps(refused))
 
 
 def _write_card_receipt(run_dir, agnes):
@@ -984,6 +1083,36 @@ def test_a_jpeg_is_saved_as_jpg():
     check("a jpeg is saved with the .jpg extension",
           env["outcome"] == "ok" and env["_saved"]
           and env["_saved"][0][0].endswith(".jpg"), json.dumps(env, default=str)[:300])
+
+
+def test_a_jpeg_keyframe_saved_by_dispatch_image_is_found_by_the_readers():
+    """The whole chain: a JPEG reply goes through dispatch_image into the clip's
+    folder under the keyframe's logical key; the file name it gets is the one
+    every reader looks for (frame_picture_path, the approved-picture binding)."""
+    from pathlib import Path
+    from frame_support import approved_frames as AF
+    with workdir() as d:
+        run = Run(d)
+        seg = os.path.join(d, "generation", "segments", "segment-2")
+        env = A.dispatch_image(request(video=False), save_dir=seg,
+                               ledger_db=run.ledger, run_id="run-t",
+                               logical_key="keyframe-seg-2-start", attempt_id="a1",
+                               prompt="A still.", quota=FakeQuota(), run_dir=d,
+                               key=FAKE_KEY,
+                               transport=ImageFake({"data": [{"url": PIC_URL}]},
+                                                   media=JPEG))
+        saved = (env["evidence"].get("saved_paths") or [None])[0]
+        check("the keyframe still is saved", env["outcome"] == "ok" and saved,
+              json.dumps(env, default=str)[:300])
+        check("the exact file name is keyframe-seg-2-start.jpg",
+              saved and os.path.basename(saved) == "keyframe-seg-2-start.jpg"
+              and os.path.dirname(saved) == seg, repr(saved))
+        found = A.frame_picture_path(d, 2, "start")
+        check("frame-urls' picture lookup finds the saved file",
+              saved and Path(found) == Path(saved), "%r vs %r" % (found, saved))
+        check("the approved-picture binding names the same file",
+              saved and Path(AF.segment_path(d, 2, "start")) == Path(saved),
+              repr(AF.segment_path(d, 2, "start")))
 
 
 def test_pending_task_is_polled_then_parsed_again():

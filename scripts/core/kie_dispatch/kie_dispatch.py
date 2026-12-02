@@ -965,7 +965,8 @@ def submit_all_ready(jobs, max_concurrency=None, *, ledger=None,
 
 def submit_burst(jobs, *, spend=None, estimate=None, balance=None,
                  ready_count=None, submitted_batches=1, ledger=None,
-                 runner=None, timeout=300, picture_gate_passed=None):
+                 runner=None, timeout=300, picture_gate_passed=None,
+                 max_concurrency=None):
     """F-SPD-1: the production run path for a burst. Never a drip.
 
     One call sends every ready job at once, slowest route first (N-97),
@@ -1058,8 +1059,8 @@ def submit_burst(jobs, *, spend=None, estimate=None, balance=None,
             return {"submitted": 0, "refusal": _link_hit, "envelopes": [],
                     "excluded": [{"logical_key": _link_hit.get("logical_key"),
                                   "reason": _link_hit.get("code")}]}
-    receipt = submit_all_ready(ordered, ledger=ledger, runner=runner,
-                               timeout=timeout)
+    receipt = submit_all_ready(ordered, max_concurrency=max_concurrency,
+                               ledger=ledger, runner=runner, timeout=timeout)
     receipt["paced_per_window"] = _pacer.max_at_once() if _pacer else 20
     # N-88: a failed/refused job costs 0 and comes back fast. Put the jobs to
     # send again at once in the receipt (same stage, up to twice); the run
@@ -1302,6 +1303,10 @@ def _bind_verified_request(args, request, request_digest, save_dir):
     except (ValueError, IndexError) as exc:
         raise DispatchError("PRODUCTION_REQUEST_UNREADABLE: no --request path") from exc
     blob = json.dumps(request, sort_keys=True, default=str).encode("utf-8")
+    if not save_dir:
+        # No save folder named: the snapshot sits beside the request it binds,
+        # never in whatever folder the process happens to be started from.
+        save_dir = os.path.dirname(os.path.abspath(str(args[index])))
     snap = os.path.join(save_dir, ".kie-verified-%s.json" % str(request_digest)[:16])
     partial = snap + ".partial"
     try:
@@ -1350,7 +1355,7 @@ def make_runner(timeout=300, *, process_context=None):
             # a concurrent writer can still change.
             args = _bind_verified_request(
                 args, current_request, process_context["request_digest"],
-                process_context["arguments"].get("save_dir") or ".")
+                process_context["arguments"].get("save_dir") or "")
         def once():
             # F-SPD-2: the tiered first read goes through the Skill 74 hint
             # the adapter already reads (poll0 = KIE_LIVE_POLL_INITIAL); the
@@ -1419,7 +1424,8 @@ def _prompt_budget_passed(b):
 
 
 def _settle(db, run_id, logical_key, attempt_id, owner, job_state, final,
-            actual_cost, task_id="", provider_ref="", evidence_ref=""):
+            actual_cost, task_id="", provider_ref="", evidence_ref="",
+            outcome_class=""):
     """reserved/submitted -> succeeded|failed -> reconciled. Zero on not-generated."""
     st = job_state
     if st == "reserved":
@@ -1439,7 +1445,7 @@ def _settle(db, run_id, logical_key, attempt_id, owner, job_state, final,
             return term
     return L.reconcile(db, run_id, logical_key, attempt_id, final, actual_cost,
                        provider_ref=provider_ref, evidence_ref=evidence_ref,
-                       owner=owner)
+                       owner=owner, outcome_class=outcome_class)
 
 
 def _hold_unknown(db, run_id, logical_key, attempt_id, owner, extra):
@@ -1723,10 +1729,28 @@ class ProviderFrameBindingError(ValueError):
         self.code = code
 
 
-def _frame_still(root, approved, shot_id):
-    """Only the authoritative current still map decides which bytes a shot uses."""
-    with open(approved["stills_path"], encoding="utf-8") as f:
-        value = json.load(f).get(shot_id)
+def _frame_still(root, approved, shot_id, role="start"):
+    """Only the authoritative current still map decides which bytes a shot uses.
+
+    ``role`` is "start" (``storyboard/stills.json``) or "end"
+    (``storyboard/end-stills.json``): a clip uses an approved START picture and
+    an approved END picture (Trevor 2026-12-01).
+    """
+    if role == "end":
+        end_path = approved.get("end_stills_path")
+        if not end_path:
+            raise ProviderFrameBindingError(
+                "PROVIDER_END_FRAME_NOT_APPROVED",
+                "The approved storyboard records no end pictures for this run.")
+        with open(end_path, encoding="utf-8") as f:
+            value = json.load(f).get(shot_id)
+        if not isinstance(value, str) or not value:
+            raise ProviderFrameBindingError(
+                "PROVIDER_END_FRAME_NOT_APPROVED",
+                "The approved shot has no approved end picture.")
+    else:
+        with open(approved["stills_path"], encoding="utf-8") as f:
+            value = json.load(f).get(shot_id)
     if not isinstance(value, str) or not value:
         raise ProviderFrameBindingError("PROVIDER_FRAME_STILL_MISSING", "The approved shot has no local still.")
     path = Path(value)
@@ -1774,8 +1798,11 @@ def _fresh_frame_upload(root, sha, now=None):
 
 
 def upload_storyboard_frame(run_dir, shot_id, *, stage="video-generation", run_id=None,
-                            uploader=None, adapter_path=None):
+                            uploader=None, adapter_path=None, role="start"):
     """Upload one current approved still; never generate a picture or video.
+
+    ``role`` is "start" or "end": the receipt carries ``frame_role`` so a
+    start link can never stand in for an end picture.
 
     The returned producer receipt goes under request.frame_bindings using the
     actual provider field (e.g. first_frame_url). The ordinary request builder
@@ -1797,7 +1824,9 @@ def upload_storyboard_frame(run_dir, shot_id, *, stage="video-generation", run_i
     revision = (approved.get("revisions") or {}).get(shot_id)
     if not revision:
         raise ProviderFrameBindingError("PROVIDER_FRAME_SHOT_MISMATCH", "The upload shot is not in the current approved storyboard.")
-    source = _frame_still(root, approved, shot_id)
+    if role not in ("start", "end"):
+        raise ProviderFrameBindingError("PROVIDER_FRAME_ROLE_UNKNOWN", "A frame role is start or end.")
+    source = _frame_still(root, approved, shot_id, role)
     sha = PG.sha256_file(str(source))
     # F-QM-7: a production link of these exact bytes younger than 23 hours is
     # reused, not uploaded twice; anything older (or an offline receipt) is
@@ -1833,7 +1862,8 @@ def upload_storyboard_frame(run_dir, shot_id, *, stage="video-generation", run_i
     record = {"produced_by": "kie_dispatch.upload_storyboard_frame", "run_id": authority["run_id"],
               "execution_mode": "offline" if uploader is not None else "production",
               "production_upload": uploader is None,
-              "shot_id": shot_id, "storyboard_revision": revision, "source_path": str(source),
+              "shot_id": shot_id, "frame_role": role,
+              "storyboard_revision": revision, "source_path": str(source),
               "sha256": sha, "url": url, "uploaded_at": uploaded_at,
               "reused": reused is not None}
     key = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
@@ -1853,28 +1883,52 @@ def upload_storyboard_frame(run_dir, shot_id, *, stage="video-generation", run_i
     return dict(record, receipt_dir=str(directory), upload_receipt_path=str(path))
 
 
+#: Request fields that carry an END picture, beyond video_router's list: the
+#: Hailuo and Kling 2.5 spellings (Trevor 2026-12-01).
+_END_ONLY_FIELDS = frozenset({"end_image_url", "tail_image_url"})
+_START_ONLY_FIELDS = frozenset({"image_url", "start_image_url"})
+
+
 def provider_frame_refusal(model, request, root, approved, selected):
-    """Join actual I2V provider URLs to the current approved shot's uploaded bytes."""
+    """Join actual I2V provider URLs to the current approved shot's uploaded bytes.
+
+    A clip uses an approved START picture and an approved END picture
+    (Trevor 2026-12-01). Each provider URL is bound to its own role: start
+    fields to ``stills.json``, end fields to ``end-stills.json``. A model that
+    takes one picture only refuses an end field (BOTH_FRAMES_IN_ONE_REQUEST);
+    an end picture with no approved entry refuses PROVIDER_END_FRAME_NOT_APPROVED.
+    """
     if ML.is_locked_lipsync(model):
         return None  # its existing picture/stem gates remain authoritative
     from video_router.video_router import FIRST_FRAME_FIELDS, LAST_FRAME_FIELDS
     from production_process import validate_upload_url
     from lip_sync.lip_gate import picture_gate as PG
+    import frame_support as FS
     req = request if isinstance(request, dict) else {}
     inp = req.get("input") if isinstance(req.get("input"), dict) else {}
-    frames = [(key, inp[key]) for key in sorted(FIRST_FRAME_FIELDS | LAST_FRAME_FIELDS)
+    end_fields = set(LAST_FRAME_FIELDS) | _END_ONLY_FIELDS
+    start_fields = set(FIRST_FRAME_FIELDS) - _START_ONLY_FIELDS
+    if FS.start_field(model) in _START_ONLY_FIELDS and FS.frames_per_clip(model)[0] == 2:
+        # image_url / start_image_url is a frame only for a model the table
+        # knows takes a start + end pair (Kling 2.5 turbo, Hailuo 02); on any
+        # other model (an avatar's portrait) it is not a storyboard frame.
+        start_fields |= {FS.start_field(model)}
+    frames = [(key, inp[key], "end" if key in end_fields else "start")
+              for key in sorted(start_fields | end_fields)
               if inp.get(key) is not None and inp.get(key) != ""]
-    # The card's existing Veo adapter uses the primary-schema image_urls list.
-    if model == "veo-3-1" and inp.get("image_urls"):
+    # Veo and Kling 3.0 carry both pictures in one image_urls list: index 0 is
+    # the start picture, index 1 the end picture.
+    if inp.get("image_urls") and (model == "veo-3-1" or FS.start_field(model) == "image_urls[0]"):
         if not isinstance(inp["image_urls"], list):
             return _process_refusal("PROVIDER_FRAME_UPLOAD_UNVERIFIED", "The provider image_urls field is not a list.")
-        frames.extend(("image_urls[%d]" % i, url) for i, url in enumerate(inp["image_urls"]))
+        frames.extend(("image_urls[%d]" % i, url, "end" if i >= 1 else "start")
+                      for i, url in enumerate(inp["image_urls"]))
     if model == "minimax-h3/image-to-video" and not inp.get("first_frame_url"):
         return _process_refusal("PROVIDER_FRAME_REQUIRED", "MiniMax H3 image-to-video needs its approved uploaded first frame.")
-    if any(key in LAST_FRAME_FIELDS or (key.startswith("image_urls[") and key != "image_urls[0]")
-           for key, _ in frames):
-        return _process_refusal("PROVIDER_LAST_FRAME_APPROVAL_MISSING",
-                                "This storyboard records one approved still per shot and no independent approved end frame.")
+    if any(role == "end" for _k, _u, role in frames) and FS.frames_per_clip(model)[0] != 2:
+        return _process_refusal("BOTH_FRAMES_IN_ONE_REQUEST",
+                                "%s takes one picture per request (%s); send the start picture only."
+                                % (model, FS.frames_per_clip(model)[1] or "one picture"))
     if not frames:
         return None  # genuine text-to-video has no input frame to substitute
     ids = {row["shot_id"] for row in selected}
@@ -1883,13 +1937,13 @@ def provider_frame_refusal(model, request, root, approved, selected):
         return _process_refusal("PROVIDER_FRAME_SHOT_MISMATCH", "Bind this one provider job to its selected approved shot_id.")
     try:
         root = Path(root).resolve()
-        source = _frame_still(root, approved, sid)
-        sha = PG.sha256_file(str(source))
         revision = approved["revisions"][sid]
         bindings = req.get("frame_bindings") or {}
         if not isinstance(bindings, dict):
             raise ProviderFrameBindingError("PROVIDER_FRAME_UPLOAD_UNVERIFIED", "Frame bindings must be producer receipts keyed by provider field.")
-        for field, url in frames:
+        for field, url, role in frames:
+            source = _frame_still(root, approved, sid, role)
+            sha = PG.sha256_file(str(source))
             if not validate_upload_url(url):
                 raise ProviderFrameBindingError("PROVIDER_FRAME_UPLOAD_UNVERIFIED", "The actual provider frame must be an uploaded HTTPS URL.")
             binding = bindings.get(field)
@@ -1907,6 +1961,8 @@ def provider_frame_refusal(model, request, root, approved, selected):
                     produced = json.load(f)
                 if produced.get("execution_mode") != "production" or produced.get("production_upload") is not True:
                     raise ProviderFrameBindingError("PROVIDER_FRAME_UPLOAD_UNVERIFIED", "Offline or unknown uploads cannot authorize a paid provider frame.")
+                if (produced.get("frame_role") or "start") != role:
+                    raise ProviderFrameBindingError("PROVIDER_FRAME_APPROVAL_STALE", "The upload is a %s picture, not the %s picture this field needs." % (produced.get("frame_role") or "start", role))
                 if (produced.get("produced_by") != "kie_dispatch.upload_storyboard_frame" or
                         produced.get("run_id") != req.get("run_id") or
                         produced.get("shot_id") != sid or produced.get("storyboard_revision") != revision or
@@ -1986,7 +2042,8 @@ def production_process_admission(*, model, request, save_dir, ledger_db,
             if not approved_script.get("lyrics_sha256"):
                 return _process_refusal("PRODUCTION_APPROVAL_SCOPE_MISSING",
                                         "The admitted run has no current lyric artifact identity.")
-            if _SA is None or _SA.lyrics_sha(lyrics) != approved_script["lyrics_sha256"]:
+            if _SA is None or approved_script["lyrics_sha256"] not in (
+                    _SA.lyrics_sha(lyrics), _SA.legacy_lyrics_sha(lyrics)):
                 return _process_refusal("PRODUCTION_APPROVAL_SCOPE_MISMATCH",
                                         "The provider lyrics differ from the approved lyric artifact.")
         approved_board = receipt.get("approved_storyboard") or {}
@@ -3012,6 +3069,10 @@ def main(argv=None):
     up.add_argument("--stage", default="video-generation", choices=("video-generation", "qc-retakes"))
     up.add_argument("--run-id", default=None)
     up.add_argument("--adapter", default=None)
+    up.add_argument("--role", default="start", choices=("start", "end"),
+                    help="Which of the clip's two approved pictures this is: "
+                         "start (stills.json) or end (end-stills.json). An end "
+                         "field is bound only by an end-role receipt.")
     bu = d.add_parser(
         "burst",
         help="F-SPD-1: submit every ready job in ONE governed burst (a run "
@@ -3062,7 +3123,8 @@ def main(argv=None):
     if a.cmd == "upload-storyboard-frame":
         try:
             result = upload_storyboard_frame(a.run_dir, a.shot_id, stage=a.stage,
-                                             run_id=a.run_id, adapter_path=a.adapter)
+                                             run_id=a.run_id, adapter_path=a.adapter,
+                                             role=a.role)
             json.dump({"outcome": "ok", "frame_binding": result}, sys.stdout, indent=2)
             sys.stdout.write("\n")
             return 0
@@ -3114,6 +3176,107 @@ def main(argv=None):
         sys.stdout.write("\n")
         return EXIT[env["outcome"]]
     return 1
+
+
+# ---------------------------------------------------------------------------
+# U-DISPATCH lane 6: the public send-and-read surface the run path calls.
+# Each name delegates to the shipped implementation (submit_burst above, or the
+# speed/ package), so there is one behaviour and many names, never two paths.
+# Pure: no clock unless `now` is passed, no sleep, no network, no spend.
+# ---------------------------------------------------------------------------
+
+# F-SPD-1: the one name the run path calls. submit_burst is the production
+# burst - picture gate (N-83), one-burst order (N-79/N-97), spend guard (N-87),
+# pre-burst link check (N-92/F-QM-7) and the resubmit list (N-88). There is
+# deliberately no single-job variant, so a caller cannot send a drip.
+submit_batch = submit_burst
+run_batch = submit_burst
+
+
+def poll_interval_s(elapsed_s):
+    """F-SPD-2: seconds before the next status read (2 s, then 5 s, then 10 s)."""
+    return _poll_interval_s(elapsed_s)
+
+
+def overlapped_checks(checks):
+    """F-SPD-2: run the in-wait checks together; results in input order.
+
+    Zero-arg callables; a check that raises becomes that slot's exception, so
+    one broken check hides nothing. Never one after another.
+    """
+    try:
+        from speed import burst as _burst
+    except Exception:                                       # noqa: BLE001
+        return [fn() for fn in list(checks or [])]
+    return _burst.overlapped_checks(checks)
+
+
+def chain_child_gate(parent_landed_at, child_submitted_at):
+    """F-SPD-3: (ok, code); "CHAIN_CHILD_LATE" unless the child is within 60 s.
+
+    A child with no timestamps, or one submitted before its parent landed, is
+    late - fail closed, never silently pass.
+    """
+    try:
+        from speed import speed as _S
+    except Exception:                                       # noqa: BLE001
+        return False, "CHAIN_CHILD_LATE"
+    return _S.chain_child_late(parent_landed_at, child_submitted_at)
+
+
+def refuse_staggered_send(ready_count, batch_sizes):
+    """N-79: receipt refusal when a batch was drip-sent, else None.
+
+    The stricter "no drip at all" check (never_again.check_batch_only) beside
+    Lock 5's check_blast: any pass smaller than the ready count is a drip.
+    A one-job batch with nothing else ready is a normal batch of 1.
+    """
+    import never_again as _na
+    lock = _na.check_batch_only(ready_count, batch_sizes)
+    if lock is None:
+        return None
+    return _receipt(outcome="rejected", reason=lock["detail"])
+
+
+def resubmit_after_failure(failure_code, sends_used, paid_takes_used=0):
+    """N-88: (resubmit_now, next_wait_s).
+
+    A failure retries at once, up to twice. An OmniHuman "overloaded" refusal
+    costs 0 and does not count against the two paid tries: up to 5 sends,
+    30 s apart. Delegates to speed.speed.resubmit_plan.
+    """
+    try:
+        from speed import speed as _S
+    except Exception:                                       # noqa: BLE001
+        return False, None
+    return _S.resubmit_plan(failure_code, sends_used, paid_takes_used)
+
+
+def job_status_due(expected_finish_at, now, job_kind=None):
+    """N-92: read a job's status at its expected finish, never before its floor.
+
+    A picture is not read before 40 s and a nine-picture job not before 240 s.
+    Unreadable times are not due - the caller keeps its last plan rather than
+    reading blindly. Delegates to speed.read.read_is_due.
+    """
+    try:
+        from speed import read as _read
+    except Exception:                                       # noqa: BLE001
+        return False
+    return _read.read_is_due(expected_finish_at, now, job_kind)
+
+
+def upload_link_fresh(created_at_epoch, now_epoch):
+    """F-QM-7: an uploaded link no older than 23 h may be reused, else re-upload.
+
+    The freshness half only; the non-KIE refusal (UPLOAD_NOT_KIE) and the
+    re-upload live in upload_storyboard_frame / the pre-burst link check.
+    """
+    try:
+        from speed import read as _read
+    except Exception:                                       # noqa: BLE001
+        return False
+    return _read.link_is_fresh(created_at_epoch, now_epoch)
 
 
 if __name__ == "__main__":

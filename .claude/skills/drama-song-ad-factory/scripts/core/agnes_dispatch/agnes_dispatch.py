@@ -54,6 +54,7 @@ import os
 import random
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -64,6 +65,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import spend_ledger as L  # noqa: E402  (sibling module in the same core/ tree)
+PROVIDER_BUSY = L.PROVIDER_BUSY
 
 #: The imported seams. Nothing here is re-implemented: the gate chain, the
 #: envelope and the ledger settle/unknown helpers all come from the KIE door so
@@ -111,19 +113,27 @@ MAX_503_TRIES = 6
 MAX_429_TRIES = 6
 AGNES_QUEUE_FULL = "AGNES_QUEUE_FULL"
 AGNES_RATE_LIMITED = "AGNES_RATE_LIMITED"
-#: Picture calls are paced by the door itself (one key pool, every process):
-#: at least this long between the end of one call and the start of the next,
-#: and a busy / rate-limit answer backs off (doubling, jittered, never under
-#: the vendor's own Retry-After) before the same call is sent again.
-IMAGE_PACE_S = 2.0
-IMAGE_BUSY_TRIES = 5
-IMAGE_BACKOFF_FIRST_S = 8.0
-IMAGE_BACKOFF_CAP_S = 120.0
-IMAGE_RETRY_AFTER_MAX_S = 300.0
-IMAGE_JITTER = 0.25
-#: vendor error-code fragments that mean "busy, try later; nothing was made"
-BUSY_CODE_PARTS = ("rate_limit", "ratelimit", "too_many_requests", "busy",
-                   "overloaded", "queue_full")
+#: A still the vendor was too busy to take (HTTP 429 / 503 / a rate-limit
+#: code), after this door's own paced retries. Nothing was created, nothing was
+#: charged, and the refusal never consumes the logical key's attempt budget:
+#: wait, then run the SAME logical key again (the ledger mints a new attempt
+#: id). Never invent a new logical key.
+AGNES_IMAGE_BUSY = "AGNES_IMAGE_BUSY"
+#: Pacing for Agnes still submits. The door itself paces its image calls so an
+#: agent that fires many in parallel cannot trip the vendor's limit: submits
+#: go one at a time per quota folder (file lock) with at least this gap, and a
+#: busy refusal backs off (doubling, jitter, never under the vendor's own
+#: Retry-After) and is retried inside the same attempt, at most this many tries.
+IMAGE_MIN_GAP_S = 3.0
+IMAGE_BUSY_TRIES = 6
+IMAGE_BACKOFF_FIRST_S = 10.0
+IMAGE_BACKOFF_MAX_S = 120.0
+IMAGE_JITTER_FRACTION = 0.25
+#: Vendor error codes that mean "busy, try again" whatever the HTTP status.
+BUSY_VENDOR_CODES = frozenset((
+    "rate_limit_exceeded", "rate_limit", "rate_limited", "too_many_requests",
+    "server_busy", "service_busy", "overloaded", "image_queue_full",
+    "queue_full"))
 #: The name the Agnes path raises on Windows (S75-049 step 6); D-14 decides
 #: whether Skill 75 supports Windows at all.
 AGNES_PLATFORM_UNSUPPORTED = "AGNES_PLATFORM_UNSUPPORTED"
@@ -201,8 +211,7 @@ def default_transport(method, url, key, body):
         except Exception:                            # noqa: BLE001
             raw = b""
         status = int(exc.code)
-        retry_after = (exc.headers.get("Retry-After")
-                       if getattr(exc, "headers", None) is not None else None)
+        retry_after = exc.headers.get("Retry-After") if exc.headers else None
     else:
         retry_after = None
     if is_download:
@@ -212,7 +221,11 @@ def default_transport(method, url, key, body):
     except ValueError:
         payload = {"raw": raw[:400].decode("utf-8", "replace")}
     if retry_after and isinstance(payload, dict):
-        payload["_retry_after"] = str(retry_after)[:40]   # the header, kept for the door
+        try:
+            if float(retry_after) > 0:
+                payload["_retry_after_s"] = float(retry_after)
+        except ValueError:
+            pass                              # an HTTP-date: not guessed at
     return status, payload
 
 
@@ -311,62 +324,6 @@ def _vendor_code(payload):
         return "", err
     return str(payload.get("code") or ""), str(payload.get("message")
                                                 or payload.get("detail") or "")
-
-
-def is_busy_refusal(status, payload):
-    """True for a provider busy / rate-limit refusal: nothing was made.
-
-    HTTP 429 or 503, or any other non-success answer whose own vendor code says
-    rate limit / too many requests / busy / overloaded / queue full (the live
-    Agnes picture refusal is HTTP 429 ``rate_limit_exceeded``). 401 / 402 / 403
-    are the vendor's account answers and are never "busy".
-    """
-    if isinstance(status, bool) or not isinstance(status, int):
-        return False
-    if status == 200 or status in (401, 402, 403):
-        return False
-    if status in (429, 503):
-        return True
-    code, _message = _vendor_code(payload)
-    code = code.lower().replace("-", "_")
-    return bool(code) and any(part in code for part in BUSY_CODE_PARTS)
-
-
-def retry_after_s(payload):
-    """The vendor's own wait, in seconds (``Retry-After`` header kept by the
-    transport, or a ``retry_after`` field in the body); None when it gave none."""
-    if not isinstance(payload, dict):
-        return None
-    candidates = [payload.get("_retry_after"), payload.get("retry_after"),
-                  payload.get("retry_after_s")]
-    err = payload.get("error")
-    if isinstance(err, dict):
-        candidates += [err.get("retry_after"), err.get("retry_after_s")]
-    for value in candidates:
-        if value is None or isinstance(value, bool):
-            continue
-        try:
-            seconds = float(value)
-        except (TypeError, ValueError):
-            continue
-        if seconds >= 0:
-            return min(seconds, IMAGE_RETRY_AFTER_MAX_S)
-    return None
-
-
-def busy_delay_s(busy_count, retry_after=None, jitter=None):
-    """Seconds to wait after the ``busy_count``-th busy answer (1 = the first).
-
-    Doubling from IMAGE_BACKOFF_FIRST_S up to IMAGE_BACKOFF_CAP_S; never under
-    the vendor's Retry-After; then up to IMAGE_JITTER more, so several callers
-    that were told the same wait do not come back in the same instant.
-    ``jitter`` is a function returning 0..1 (random.random by default).
-    """
-    base = min(IMAGE_BACKOFF_CAP_S,
-               IMAGE_BACKOFF_FIRST_S * (2 ** max(0, int(busy_count) - 1)))
-    delay = max(base, retry_after or 0.0)
-    roll = (jitter or random.random)()
-    return delay * (1.0 + IMAGE_JITTER * min(1.0, max(0.0, float(roll))))
 
 
 # ---------------------------------------------------------------------------
@@ -690,126 +647,6 @@ def video_slot(pool_dir, sleep):
 
 
 # ---------------------------------------------------------------------------
-# picture pacing: one call at a time per key pool, spaced, backed off on busy
-
-def _read_json(path):
-    try:
-        with open(path, encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    return doc if isinstance(doc, dict) else {}
-
-
-@contextmanager
-def image_pace(pool_dir, sleep, wall=time.time, pace_s=None):
-    """Serialize Agnes picture calls across every process on this key pool.
-
-    Holds an exclusive file lock for the whole call (so an agent that fires
-    many picture jobs in parallel is lined up, one at a time) and waits until
-    ``pace_s`` after the end of the previous call, and until any ``not_before``
-    a busy answer left behind. Yields a dict the caller writes ``not_before``
-    into after a busy answer.
-    """
-    pace = IMAGE_PACE_S if pace_s is None else pace_s
-    os.makedirs(pool_dir, exist_ok=True)
-    stamp_path = os.path.join(pool_dir, "agnes-image-pace.json")
-    state = {"not_before": 0.0}
-    with open(os.path.join(pool_dir, "agnes-image-pace.lock"), "a+") as lock:
-        FCNTL.flock(lock.fileno(), FCNTL.LOCK_EX)
-        try:
-            stamp = _read_json(stamp_path)
-            try:
-                gate = max(float(stamp.get("last_end") or 0.0) + pace,
-                           float(stamp.get("not_before") or 0.0))
-            except (TypeError, ValueError):
-                gate = 0.0
-            wait = gate - wall()
-            if wait > 0:
-                sleep(min(wait, IMAGE_RETRY_AFTER_MAX_S))
-            yield state
-        finally:
-            try:
-                tmp = stamp_path + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as fh:
-                    json.dump({"last_end": wall(),
-                               "not_before": state.get("not_before", 0.0)}, fh)
-                os.replace(tmp, stamp_path)
-            except OSError:
-                pass
-            FCNTL.flock(lock.fileno(), FCNTL.LOCK_UN)
-
-
-def paced_image_post(pool_dir, transport, key, body, sleep, wall=time.time,
-                     jitter=None, tries=None, pace_s=None):
-    """POST one picture request, paced; a busy answer waits and sends it again.
-
-    -> ``(status, payload, busy_answers, waited_s)``. A busy answer (429 / 503
-    / a busy vendor code, see ``is_busy_refusal``) is not a failure of the
-    picture: the call waits (``busy_delay_s``: doubling, jittered, never under
-    Retry-After) and is sent again, at most ``tries`` times in all; the last
-    busy answer is handed back for the caller to record (``release_busy``).
-    """
-    limit = IMAGE_BUSY_TRIES if tries is None else tries
-    busy, waited = 0, 0.0
-    with image_pace(pool_dir, sleep, wall, pace_s) as state:
-        while True:
-            status, payload = transport("POST", IMAGE_ENDPOINT, key, body)
-            if not is_busy_refusal(status, payload):
-                return status, payload, busy, waited
-            busy += 1
-            ra = retry_after_s(payload)
-            delay = busy_delay_s(busy, ra, jitter)
-            state["not_before"] = wall() + delay
-            if busy >= limit:
-                return status, payload, busy, waited
-            waited += delay
-            sleep(delay)
-
-
-def _release_busy(ledger_db, ids, owner, status, payload, job_state):
-    """Close a busy-refused attempt WITHOUT using up a retry (spend_ledger).
-
-    Falls back to the ordinary failed settle when the ledger cannot record it
-    (an old ledger module, a parked run): never silently leaves the row open.
-    """
-    code, _message = _vendor_code(payload)
-    try:
-        done = L.release_busy(ledger_db, ids["run_id"], ids["logical_key"],
-                              ids["attempt_id"], owner=owner,
-                              vendor_status=status, vendor_code=code,
-                              retry_after_s=retry_after_s(payload))
-        if done.get("outcome") == "ok":
-            return done
-    except Exception:                          # noqa: BLE001 - settle instead
-        pass
-    return _settle_job(ledger_db, ids, owner, job_state, "failed")
-
-
-def busy_envelope(ids, status, payload, settle, tries, waited):
-    """The answer for a picture the provider was too busy to take."""
-    code, message = _vendor_code(payload)
-    reason = AGNES_QUEUE_FULL if status == 503 else AGNES_RATE_LIMITED
-    return _env(ids, "waiting", reason,
-                "Agnes was busy (HTTP %s%s) and took nothing: nothing was made "
-                "and nothing was charged, and this did NOT use up a try. Wait "
-                "%d seconds or more, then run the SAME logical key %r again "
-                "with a NEW attempt id. Never invent a new logical key (no "
-                "-r2 / -retry names): the readers only look for the plain key."
-                % (status, " / %s" % code if code else "",
-                   int(retry_after_s(payload) or IMAGE_BACKOFF_CAP_S),
-                   ids["logical_key"]),
-                evidence={"http_status": status, "vendor_code": code,
-                          "vendor_message": message, "generated": False,
-                          "submitted": False, "provider_busy": True,
-                          "counted_as_attempt": False, "busy_answers": tries,
-                          "waited_s": int(waited),
-                          "retry_after_s": retry_after_s(payload),
-                          "retry_same_logical_key": ids["logical_key"]},
-                state_version=settle.get("state_version", 0))
-
-
-# ---------------------------------------------------------------------------
 # receipts, downloads
 
 def prompt_receipt(save_dir, ids, run_id, prompt, digest, verdict):
@@ -869,14 +706,156 @@ def _download(transport, key, url):
 
 
 # ---------------------------------------------------------------------------
+# still pacing: one submit at a time, backoff with jitter, Retry-After honoured
+
+_IMAGE_THREAD_LOCK = threading.Lock()
+
+
+def retry_after_s(payload):
+    """The vendor's own wait (seconds) from a refusal reply, or None.
+
+    ``default_transport`` copies the ``Retry-After`` header into the reply as
+    ``_retry_after_s``; a transport that cannot see headers may carry
+    ``retry_after`` / ``retry_after_s`` in the body or the error object. Only a
+    positive number counts; an HTTP-date form is not guessed at.
+    """
+    if not isinstance(payload, dict):
+        return None
+    err = payload.get("error")
+    for source in (payload, err if isinstance(err, dict) else {}):
+        for name in ("_retry_after_s", "retry_after_s", "retry_after",
+                     "Retry-After"):
+            value = source.get(name)
+            if isinstance(value, bool):
+                continue
+            try:
+                wait = float(value)
+            except (TypeError, ValueError):
+                continue
+            if wait > 0:
+                return wait
+    return None
+
+
+def is_busy_refusal(status, payload):
+    """True for a refusal that means "too busy, nothing was created"."""
+    if status in (429, 503):
+        return True
+    code, _message = _vendor_code(payload)
+    return str(code).strip().lower() in BUSY_VENDOR_CODES
+
+
+def _busy_wait_s(try_no, vendor_wait, jitter):
+    """Seconds to wait after the ``try_no``-th busy refusal (1-based).
+
+    Doubling from IMAGE_BACKOFF_FIRST_S up to IMAGE_BACKOFF_MAX_S, never under
+    the vendor's Retry-After, plus jitter so parallel lanes do not come back
+    in step. ``jitter(span)`` -> seconds in [0, span]; injectable.
+    """
+    base = min(IMAGE_BACKOFF_MAX_S,
+               IMAGE_BACKOFF_FIRST_S * (2 ** max(0, try_no - 1)))
+    if vendor_wait:
+        base = max(base, float(vendor_wait))
+    spread = (jitter or (lambda span: random.uniform(0.0, span)))(
+        base * IMAGE_JITTER_FRACTION)
+    return base + max(0.0, float(spread))
+
+
+@contextmanager
+def _image_pace(pool_dir):
+    """Serialize still submits: a thread lock plus, when the quota folder is
+    known, a file lock shared by every lane and process on this key pool.
+
+    Yields a small state object: ``wait_s()`` is how long the shared "not
+    before" stamp still asks to wait, ``hold(seconds)`` pushes that stamp out
+    (after a busy refusal every lane waits, not just this one). The stamp
+    is replaced, not raised: this lane waited out the older one already.
+    """
+    with _IMAGE_THREAD_LOCK:
+        lock = None
+        path = None
+        if pool_dir:
+            os.makedirs(pool_dir, exist_ok=True)
+            lock = open(os.path.join(pool_dir, "agnes-image-pace.lock"), "a+")
+            FCNTL.flock(lock.fileno(), FCNTL.LOCK_EX)
+            path = os.path.join(pool_dir, "agnes-image-pace.json")
+        state = {"not_before": 0.0}
+        if path:
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    state["not_before"] = float(json.load(fh).get("not_before", 0))
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+
+        class _Pace:
+            @staticmethod
+            def wait_s():
+                return max(0.0, state["not_before"] - time.time())
+
+            @staticmethod
+            def hold(seconds):
+                # Replaces the stamp: whatever other lanes asked for was
+                # waited out before this lane's first submit.
+                state["not_before"] = time.time() + float(seconds)
+
+        try:
+            yield _Pace
+        finally:
+            if path:
+                try:
+                    tmp = path + ".tmp"
+                    with open(tmp, "w", encoding="utf-8") as fh:
+                        json.dump({"not_before": state["not_before"]}, fh)
+                    os.replace(tmp, path)
+                except OSError:
+                    pass
+            if lock is not None:
+                try:
+                    FCNTL.flock(lock.fileno(), FCNTL.LOCK_UN)
+                finally:
+                    lock.close()
+
+
+def _submit_image(transport, key, body, pool_dir, sleep, jitter):
+    """POST one still, paced -> ``(status, payload, busy)``.
+
+    ``busy`` is None when the vendor took the call (or refused for a reason
+    that is not "busy"), else ``{"tries", "waited_s", "retry_after_s"}`` after
+    IMAGE_BUSY_TRIES busy answers in a row. Busy answers are retried here, in
+    the same attempt: nothing was created, so no new attempt is needed.
+    """
+    tries = 0
+    waited = 0.0
+    vendor_wait = None
+    with _image_pace(pool_dir) as pace:
+        while True:
+            gap = pace.wait_s()
+            if gap > 0:
+                sleep(gap)
+                waited += gap
+            status, payload = transport("POST", IMAGE_ENDPOINT, key, body)
+            pace.hold(IMAGE_MIN_GAP_S)
+            if status == 200 or not is_busy_refusal(status, payload):
+                return status, payload, None
+            tries += 1
+            vendor_wait = retry_after_s(payload) or vendor_wait
+            wait = _busy_wait_s(tries, retry_after_s(payload), jitter)
+            pace.hold(wait)               # every lane on this pool waits too
+            if tries >= IMAGE_BUSY_TRIES:
+                return status, payload, {"tries": tries, "waited_s": waited,
+                                         "retry_after_s": vendor_wait}
+
+
+# ---------------------------------------------------------------------------
 # one job through the door
 
-def _settle_job(ledger_db, ids, owner, job_state, final, task_id=""):
+def _settle_job(ledger_db, ids, owner, job_state, final, task_id="",
+                outcome_class=""):
     """spend_ledger row at cost 0 - kie_dispatch's own settle (never copied)."""
     return _settle(ledger_db, ids["run_id"], ids["logical_key"],
                    ids["attempt_id"], owner, job_state, final, 0,
                    task_id=task_id, provider_ref="agnes",
-                   evidence_ref=task_id or "")
+                   evidence_ref=task_id or "", outcome_class=outcome_class)
 
 
 def _vendor_stop(ids, status, payload, ledger_db, owner, job_state, quota=None):
@@ -1090,6 +1069,10 @@ def dispatch_video(request, *, save_dir, ledger_db, run_id, logical_key,
         return _env(ids, planned["outcome"], planned["reason_code"],
                     planned.get("next_action", ""),
                     state_version=planned.get("state_version", 0))
+    # An empty attempt id is the documented call (the runbook leaves it empty so
+    # the ledger mints it): carry the id the ledger minted to the end.
+    attempt_id = planned.get("attempt_id") or attempt_id
+    ids = _ids(run_id, logical_key, attempt_id)
     reserved = L.reserve(ledger_db, run_id, logical_key, attempt_id, owner=owner)
     if reserved["outcome"] != "ok":
         _close_quota(quota, row_id, "failed", int(VIDEO_SECONDS))
@@ -1125,15 +1108,13 @@ def dispatch_video(request, *, save_dir, ledger_db, run_id, logical_key,
                                         ledger_db, owner, job_state,
                                         quota=quota)
                 if info.get("error") in (AGNES_QUEUE_FULL, AGNES_RATE_LIMITED):
-                    settle = _release_busy(
-                        ledger_db, ids, owner, info.get("http_status"),
-                        {"error": {"code": info["error"].lower()}}, job_state)
+                    settle = _settle_job(ledger_db, ids, owner, job_state,
+                                         "failed")
                     return _env(ids, "error", info["error"],
                                 "Agnes answered HTTP %s every time: %d tries, "
                                 "then the door stopped. Nothing was submitted "
-                                "and nothing was charged, and this did NOT use up "
-                                "a try: wait, then run the SAME logical key again "
-                                "with a NEW attempt id (SPEC A4.4)."
+                                "and nothing was charged; retry the segment "
+                                "later (SPEC A4.4)."
                                 % (info.get("http_status"), info.get("tries", 0)),
                                 evidence={"http_status": info.get("http_status"),
                                           "tries": info.get("tries", 0),
@@ -1456,15 +1437,16 @@ def dispatch_image(request, *, save_dir, ledger_db, run_id, logical_key,
                    images=None, timeout_s=None, run_dir=None, quota=None,
                    key=None, transport=None, sleep=time.sleep,
                    clock=time.monotonic, owner="agnes-dispatch", stage=None,
-                   pool_dir=None, wall=time.time, jitter=None, pace_s=None,
-                   busy_tries=None):
+                   pool_dir=None, jitter=None):
     """One Agnes Image 2.5 Flash still -> one envelope. Never raises.
 
-    The door paces itself: every picture call on this key pool goes one at a
-    time, spaced ``IMAGE_PACE_S`` apart, and a busy / rate-limit answer waits
-    (doubling, jittered, never under Retry-After) and sends the same call
-    again. A busy refusal that outlasts the tries is recorded as
-    ``provider_busy`` and never uses up the logical key's retry budget.
+    The door paces itself: submits go one at a time per quota folder with a
+    minimum gap, and a busy refusal (429 / 503 / a rate-limit code) backs off
+    with jitter (never under Retry-After) and retries inside the same attempt.
+    If it stays busy the answer is ``waiting`` / ``AGNES_IMAGE_BUSY``: the
+    attempt is settled as ``provider_busy`` (nothing created, nothing charged)
+    and does NOT consume the logical key's attempt budget. Run the same
+    logical key again; never invent a new one.
     """
     ids = _ids(run_id, logical_key, attempt_id)
     stage = stage or "agnes-image"
@@ -1503,10 +1485,10 @@ def dispatch_image(request, *, save_dir, ledger_db, run_id, logical_key,
         return _env(ids, planned["outcome"], planned["reason_code"],
                     planned.get("next_action", ""),
                     state_version=planned.get("state_version", 0))
-    if planned.get("attempt_id") and planned["attempt_id"] != attempt_id:
-        # a blank attempt id: the ledger minted the real one
-        attempt_id = planned["attempt_id"]
-        ids["attempt_id"] = attempt_id
+    # An empty attempt id is the documented call (the runbook leaves it empty so
+    # the ledger mints it): carry the id the ledger minted to the end.
+    attempt_id = planned.get("attempt_id") or attempt_id
+    ids = _ids(run_id, logical_key, attempt_id)
     reserved = L.reserve(ledger_db, run_id, logical_key, attempt_id, owner=owner)
     if reserved["outcome"] != "ok":
         _close_quota(quota, row_id, "failed")
@@ -1528,16 +1510,34 @@ def dispatch_image(request, *, save_dir, ledger_db, run_id, logical_key,
             body["image"] = refs if isinstance(refs, list) else [refs]
 
         transport = _transport(transport)
-        pace_dir = pool_dir or os.path.join(run_dir, "control")
-        status, payload, busy_n, waited = paced_image_post(
-            pace_dir, transport, secrets_key, body, sleep, wall, jitter,
-            busy_tries, pace_s)
-        if is_busy_refusal(status, payload):
-            # Nothing was made and nothing was charged: record it as busy and
-            # leave the logical key's retry budget exactly as it was.
-            settle = _release_busy(ledger_db, ids, owner, status, payload,
-                                   job_state)
-            return busy_envelope(ids, status, payload, settle, busy_n, waited)
+        status, payload, busy = _submit_image(
+            transport, secrets_key, body, quota_pool_dir(quota, pool_dir),
+            sleep, jitter)
+        if busy is not None:
+            code, message = _vendor_code(payload)
+            settle = _settle_job(ledger_db, ids, owner, job_state, "failed",
+                                 outcome_class=PROVIDER_BUSY)
+            return _env(
+                ids, "waiting", AGNES_IMAGE_BUSY,
+                "Agnes was too busy to take this picture (HTTP %s%s) after %d "
+                "paced tries: nothing was created and nothing was charged, and "
+                "this does NOT use up the picture's attempt budget. Wait %d "
+                "seconds, then run the SAME command again with the SAME "
+                "logical key '%s' (a new attempt id; leave --attempt-id empty "
+                "so the ledger mints it). Never invent a new logical key: "
+                "pictures saved under another name are not found by the "
+                "readers." % (status, " / %s" % code if code else "",
+                              busy["tries"],
+                              int(busy["retry_after_s"] or IMAGE_BACKOFF_MAX_S),
+                              ids["logical_key"]),
+                evidence={"generated": False, "submitted": False,
+                          "http_status": status, "vendor_code": code,
+                          "vendor_message": message,
+                          "busy_tries": busy["tries"],
+                          "retry_after_s": busy["retry_after_s"],
+                          "outcome_class": PROVIDER_BUSY,
+                          "counted_against_attempt_budget": False},
+                state_version=settle.get("state_version", 0))
         if status != 200:
             return _vendor_stop(ids, status, payload, ledger_db, owner,
                                 job_state, quota=quota)
@@ -1612,19 +1612,18 @@ FRAME_EXTS = (".png", ".jpg")
 
 
 def frame_picture_path(run_dir, n, role):
-    """Segment ``n``'s ``role`` picture: the file that exists, as a ``Path``.
+    """Segment ``n``'s ``role`` picture: the .png or .jpg that exists.
 
-    The plain ``keyframe-seg-N-ROLE`` .png / .jpg first, then a picture saved
-    under a ``-rN`` retry name (highest ``N``) so a picture already made is
-    used, never made again; one finder for every reader
-    (``frame_support/frame_files.py``). When none exists the .png path is
+    One finder for every reader (``frame_support.frame_paths``): the plain
+    name first (``.png`` then ``.jpg``), else the highest ``-rN`` retry name
+    for that segment and role; when none exists the plain .png path is
     returned so the caller's "missing" message names it.
     """
     core = str(Path(__file__).resolve().parent.parent)
     if core not in sys.path:
         sys.path.insert(0, core)
-    from frame_support import frame_files as FF
-    return Path(FF.find_picture(run_dir, n, role))
+    from frame_support import frame_paths as FP
+    return Path(FP.picture_path(str(run_dir), int(n), role))
 
 
 def publish_frame_urls(run_dir, segment, *, uploader=None, adapter_path=None,

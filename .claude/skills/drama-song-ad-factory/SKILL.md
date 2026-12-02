@@ -1049,17 +1049,6 @@ only while a key is present; a run without that answer behaves exactly as today.
   submitted), a 429 is backed off and resubmitted, and an unknown job state is polled,
   never resubmitted. Every failure is reported by name; the run never switches
   provider on its own and asks the one fallback question instead.
-- **Busy is not a try (v2.9.220).** An Agnes picture or clip refused as busy (HTTP
-  429 `rate_limit_exceeded`, or a queue-full 503) took nothing and charged nothing.
-  The door paces its own picture calls (one at a time per run, at least 2 seconds
-  apart; a busy answer backs off 8, 16, 32, 64 seconds with jitter and never under the
-  vendor's `Retry-After`) and a refusal that outlasts that is recorded `provider_busy`
-  and does NOT use up a try of the logical key. **On a busy refusal wait the time the
-  envelope names, then run the SAME logical key (`keyframe-seg-N-ROLE`) again with a
-  NEW attempt id. Never invent a new logical key** (`-r2`, `-retry`, a different
-  name): the readers look for the plain key first; a picture that was already made
-  under a `<key>-rN` retry name is still found (the plain name first, then the highest
-  `N`) and used, never made again.
 - **Words are planned, never model-invented (the H3 path).** Picture prompts
   carry the exact, short, correct English a prop must show, from the text record;
   the H3 prompt describes that same writing so the clip animates it. The H3 prompt
@@ -1072,6 +1061,16 @@ only while a key is present; a run without that answer behaves exactly as today.
   assembly (`TEXT_OVERLAID` is the receipt/decision string, not permission to leave
   a prop blank), never delivered garbled; without tesseract the OCR check reads
   `OCR_UNAVAILABLE`, which is never a PASS.
+- **A busy picture refusal is not an attempt (v2.9.220):** when Agnes answers a picture
+  call busy (HTTP 429 `rate_limit_exceeded`, 503, a rate-limit code) nothing was created
+  and nothing was charged, so it never uses up the picture's attempt budget. The door
+  paces its own picture calls (one at a time, backoff with jitter, `Retry-After`
+  honoured). If it still answers `waiting` / `AGNES_IMAGE_BUSY`, **wait and run the SAME
+  logical key again with a new attempt id; never invent a new logical key** such as
+  `keyframe-seg-1-end-r2` or `segment-1-end-r2`. Every picture reader (the factory
+  status, the approved-picture binding, the frame-link publisher, the segment request)
+  finds the plain name first and otherwise the highest `-rN` retry name for that segment
+  and role, so a picture already made under such a name is used and never remade.
 - **Conform:** clips arrive 704x1280 at 24 fps carrying their own audio, which is
   stripped - the song is the only audio - and the master is cover-scaled to its
   export size at its clips' native rate (24 fps here), never re-timed to 30.
