@@ -7,6 +7,7 @@ omnihuman-2-0 (N-12 / S-42 replaces the retired Kling avatar id, November
 model. Only override: Trevor written order binding model + shot. stdlib
 only, zero paid calls. Run: python3 core/test_model_auth_f10.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 

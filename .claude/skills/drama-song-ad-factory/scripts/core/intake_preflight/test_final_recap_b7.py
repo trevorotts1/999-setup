@@ -21,6 +21,7 @@ flag can fill one in. stdlib only, zero paid calls, no network.
 Run from the skill root:
   python3 scripts/core/intake_preflight/test_final_recap_b7.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import hashlib
 import json
 import os

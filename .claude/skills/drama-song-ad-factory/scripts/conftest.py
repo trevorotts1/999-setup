@@ -62,9 +62,10 @@ def tmp():
 
 
 def _load_isolation():
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    here = os.path.dirname(os.path.abspath(__file__))
     spec = importlib.util.spec_from_file_location(
-        "s75_isolation_scripts", os.path.join(here, "s75_isolation.py"))
+        "s75_isolation_scripts",
+        os.path.join(here, "core", "isolation_guard", "s75_isolation.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -77,7 +78,7 @@ _ISOLATION = _load_isolation()
 def s75_isolation_guard():
     """Same guard as the skill-root conftest, for a run that names only
     scripts/ (pytest never loads the root file then): no real network, no real
-    key, an empty HOME. See ../s75_isolation.py."""
+    key, an empty HOME. See core/isolation_guard/s75_isolation.py."""
     disarm = _ISOLATION.arm()
     try:
         yield

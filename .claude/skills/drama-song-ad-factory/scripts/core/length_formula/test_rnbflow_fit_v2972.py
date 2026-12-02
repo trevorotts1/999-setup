@@ -6,6 +6,7 @@ the two missed the style's sung-share floor at 30/45/60 s: plan(60,'rnb-flow')
 = sung 53 + rap 40 -> words_fit.preflight SHARE_OFF_TARGET (63.5% vs 72.9%).
 Stage 3 then drafted and was refused forever.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 

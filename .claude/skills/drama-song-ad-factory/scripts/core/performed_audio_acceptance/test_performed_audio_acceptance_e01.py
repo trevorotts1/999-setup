@@ -3,6 +3,7 @@
 
 The positive uses a synthetic temp file and synthetic measures: it proves the
 refusal logic only. It is NOT live audio acceptance (owner-gated)."""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import hashlib, os, sys, tempfile, copy
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import performed_audio_acceptance as P

@@ -3,6 +3,7 @@
 governor callback on every retry; the saved script election is honoured.
 Dual-mode: python3 core/song_dispatch/test_x06_take_admission.py | pytest.
 Zero network, zero spend: ``generate`` is a counter."""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 import unittest

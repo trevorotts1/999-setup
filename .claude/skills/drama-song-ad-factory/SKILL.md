@@ -1,7 +1,7 @@
 ---
 name: drama-song-ad-factory
 description: End-to-end drama-song advertisement factory on OpenClaw: a sung direct-response story (twelve-beat drama song) carried through intake, preflight, storyboard, shot planning, KIE music/lyric/vocal generation (Suno via Skill 68's createTask contract), timed film assembly (FFmpeg), independent music/timing/QC gates, Command Center ad-campaigns delivery, delivery variants and retake management. Standard-library Python control layer with transactional state, spend ledger with recorded ceilings, bounded worker leases and fail-closed recovery. Same canonical methodology and control CLI as the Claude-Nine / Claude Code distribution (999-setup .claude/skills/drama-song-ad-factory) — one skill folder per runtime, shared core, shared exit codes, no bypass of a failed shared guard. Use when asked to produce a drama song ad or song-driven video ad, or to run intake, preflight, resume or QC gates for an existing drama-song campaign run. Not for motion graphics (use motion-video-plus), plain AI video generation (use 67-kie-video), or landing pages (use blackceo-signature-page).
-version: v2.9.219
+version: v2.9.220
 priority: MEDIUM
 ---
 # Drama Song Ad Factory (Skill 75)
@@ -1049,6 +1049,17 @@ only while a key is present; a run without that answer behaves exactly as today.
   submitted), a 429 is backed off and resubmitted, and an unknown job state is polled,
   never resubmitted. Every failure is reported by name; the run never switches
   provider on its own and asks the one fallback question instead.
+- **Busy is not a try (v2.9.220).** An Agnes picture or clip refused as busy (HTTP
+  429 `rate_limit_exceeded`, or a queue-full 503) took nothing and charged nothing.
+  The door paces its own picture calls (one at a time per run, at least 2 seconds
+  apart; a busy answer backs off 8, 16, 32, 64 seconds with jitter and never under the
+  vendor's `Retry-After`) and a refusal that outlasts that is recorded `provider_busy`
+  and does NOT use up a try of the logical key. **On a busy refusal wait the time the
+  envelope names, then run the SAME logical key (`keyframe-seg-N-ROLE`) again with a
+  NEW attempt id. Never invent a new logical key** (`-r2`, `-retry`, a different
+  name): the readers look for the plain key first; a picture that was already made
+  under a `<key>-rN` retry name is still found (the plain name first, then the highest
+  `N`) and used, never made again.
 - **Words are planned, never model-invented (the H3 path).** Picture prompts
   carry the exact, short, correct English a prop must show, from the text record;
   the H3 prompt describes that same writing so the clip animates it. The H3 prompt

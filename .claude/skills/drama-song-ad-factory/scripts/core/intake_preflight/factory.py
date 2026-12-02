@@ -2812,19 +2812,15 @@ AGNES_FRAME_EXTS = (".png", ".jpg")   # the still door saves what Agnes sent
 def _agnes_frame_path(run_dir, n, role):
     """Where segment ``n``'s ``role`` picture lives (the keyframe job saves it).
 
-    The .png or .jpg that exists (a non-empty file, .png first); when neither
-    does, the .png path.
+    The .png or .jpg that exists (a non-empty file, .png first) under the plain
+    name, else a picture saved under a ``-rN`` retry name (highest ``N``), else
+    the plain .png path. One finder for every reader: ``frame_files``.
     """
-    base = (Path(run_dir) / "generation" / "segments" / ("segment-%d" % n)
-            / ("keyframe-seg-%d-%s" % (n, role)))
-    for ext in AGNES_FRAME_EXTS:
-        path = base.with_name(base.name + ext)
-        try:
-            if path.is_file() and path.stat().st_size > 0:
-                return path
-        except OSError:
-            continue
-    return base.with_name(base.name + AGNES_FRAME_EXTS[0])
+    core = str(Path(__file__).resolve().parent.parent)
+    if core not in sys.path:
+        sys.path.insert(0, core)
+    from frame_support import frame_files as FF
+    return Path(FF.find_picture(run_dir, n, role))
 
 
 def _agnes_keyframe_jobs(run_dir, total, command, delivered_s=None):

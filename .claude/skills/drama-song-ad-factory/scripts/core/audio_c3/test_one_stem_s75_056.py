@@ -13,6 +13,7 @@ Proves, with a fake dispatch runner and no paid call:
 Run: python3 -B scripts/core/audio_c3/test_one_stem_s75_056.py
 """
 from __future__ import annotations
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 
 import hashlib
 import json

@@ -11,6 +11,7 @@ Unit W-F-U10 (manual 02 Part F F10, High). Proves:
 Zero paid calls: Skill 74 is a fake runner, the ledger DB is a throwaway
 file in a temp directory. Run: python3 core/kie_dispatch/test_result_reading_f10.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import importlib
 import os
 import sqlite3

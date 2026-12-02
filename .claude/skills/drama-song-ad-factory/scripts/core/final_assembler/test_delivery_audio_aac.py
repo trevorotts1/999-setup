@@ -2,6 +2,7 @@
 delivery gate refuses mp3-in-mp4 and silent aac. Fixtures built with ffmpeg at
 test time (nothing binary committed). Run: python3 test_delivery_audio_aac.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import shutil
 import subprocess

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Owner contract: the canonical durations under the song limit, without
 changing unrelated intake text (S75-105 drops only the 10-minute row)."""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import hashlib
 import json
 import os

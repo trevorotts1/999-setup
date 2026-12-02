@@ -44,6 +44,7 @@ Required cases (S75-A09):
     (an int at estimated_duration_seconds) plus a whole honest plan still reach
     music_gate allowed=True.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import copy
 import json
 import os

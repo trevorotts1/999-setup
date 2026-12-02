@@ -4,6 +4,7 @@ client reply -> music. Delivery is a mocked sink (or a fake `openclaw` on PATH);
 submit is the kie_dispatch fake Skill 74. No network, no paid call.
 Run: python3 core/script_approval/test_script_wiring.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import argparse
 import io
 import json

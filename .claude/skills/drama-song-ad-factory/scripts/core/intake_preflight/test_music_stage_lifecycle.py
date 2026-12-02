@@ -5,6 +5,7 @@ no provider, no ledger. Run: python3 scripts/core/intake_preflight/test_music_st
 Proves the defect is closed: before this command nothing moved the music row out
 of NOT_STARTED, so `next` could never reach continuity-bible however many songs
 were bought."""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import json
 import io
 from contextlib import redirect_stdout, redirect_stderr

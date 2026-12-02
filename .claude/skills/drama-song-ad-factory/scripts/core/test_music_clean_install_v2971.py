@@ -19,6 +19,7 @@ proved here against a client run's real data or against a synthesized take:
 No network, no paid call, $0. The one audio test synthesizes a tone with
 ffmpeg in a temp dir. Run: python3 core/test_music_clean_install_v2971.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import importlib
 import json
 import os

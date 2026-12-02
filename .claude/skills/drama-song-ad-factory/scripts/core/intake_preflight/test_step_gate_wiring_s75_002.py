@@ -15,6 +15,7 @@ Proves, offline and behaviourally:
 Run: python3 -B scripts/core/intake_preflight/test_step_gate_wiring_s75_002.py
 Writes only under a temp dir; no provider, no network, no other process.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 from contextlib import redirect_stdout
 import io
 import json

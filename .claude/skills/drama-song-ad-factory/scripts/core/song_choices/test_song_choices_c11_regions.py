@@ -13,6 +13,7 @@ transports are injected stubs. No network, no ledger, no paid call.
 Run: python3 75-drama-song-ad-factory/scripts/core/song_choices/test_song_choices_c11_regions.py
 Optional: pass another module path, or --json for machine-readable rows.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import importlib.util
 import json
 import os

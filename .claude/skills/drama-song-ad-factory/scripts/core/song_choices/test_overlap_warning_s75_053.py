@@ -21,6 +21,7 @@ test_acceptance_real_takes_s75_052.py, whose fixtures this file reuses.
 
 Run: python3 scripts/core/song_choices/test_overlap_warning_s75_053.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import json
 import os
 import sys

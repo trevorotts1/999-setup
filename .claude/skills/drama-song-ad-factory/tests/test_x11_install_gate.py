@@ -13,6 +13,7 @@ update-skills.sh region runs to the X11-GATE-TAIL-END marker inside a one-pass
 loop, so the gate's own `continue` - which skips the pin, verify and 'Updated'
 steps - is proven, not simulated. All synthetic.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "scripts", "core", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import json
 import os
 import subprocess

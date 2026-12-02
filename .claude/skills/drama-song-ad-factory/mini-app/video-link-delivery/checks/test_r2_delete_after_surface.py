@@ -30,6 +30,7 @@ credential, no client message, no client-box write, and nothing is deleted.
 Run:  python3 checks/test_r2_delete_after_surface.py
 Exit: 0 all three assertions hold and the planted-bad copy is caught · 1 otherwise
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "..", "scripts", "core", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import hashlib
 import http.server
 import json

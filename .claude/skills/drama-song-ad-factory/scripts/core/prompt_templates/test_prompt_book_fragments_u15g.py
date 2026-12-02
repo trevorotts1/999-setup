@@ -24,6 +24,7 @@ Stdlib only, offline, no paid calls, no network.
 Run: python3 scripts/core/prompt_templates/test_prompt_book_fragments_u15g.py
 """
 from __future__ import annotations
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 
 import copy
 import json

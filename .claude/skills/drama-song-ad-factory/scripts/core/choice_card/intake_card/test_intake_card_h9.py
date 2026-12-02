@@ -10,6 +10,7 @@ it ASKS one by one (len(askable(QUESTIONS)), U-GEN425); this file is the one
 place the number 13 is written down, and it fails every string in the three
 card-facing files that claims a different one.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import contextlib
 import io
 import json

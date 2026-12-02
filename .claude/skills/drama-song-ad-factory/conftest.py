@@ -146,7 +146,9 @@ def _load_isolation():
     module hygiene above empties between test files)."""
     here = os.path.dirname(os.path.abspath(__file__))
     spec = importlib.util.spec_from_file_location(
-        "s75_isolation_root", os.path.join(here, "s75_isolation.py"))
+        "s75_isolation_root",
+        os.path.join(here, "scripts", "core", "isolation_guard",
+                     "s75_isolation.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -158,7 +160,7 @@ _ISOLATION = _load_isolation()
 @pytest.fixture(autouse=True)
 def s75_isolation_guard():
     """Every test in the tree: no real network, no real key, an empty HOME
-    (what CI's HOME=$(mktemp -d) already gives). See s75_isolation.py."""
+    (what CI's HOME=$(mktemp -d) already gives). See scripts/core/isolation_guard/s75_isolation.py."""
     disarm = _ISOLATION.arm()
     try:
         yield

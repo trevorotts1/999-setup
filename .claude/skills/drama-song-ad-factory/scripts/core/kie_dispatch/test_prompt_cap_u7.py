@@ -24,6 +24,7 @@ files. Run: HOME=$(mktemp -d) python3 core/kie_dispatch/test_prompt_cap_u7.py
 (exit 0 = pass, 1 = failures). On the base tree (no dispatch-side cap check)
 this suite FAILS: the over-cap jobs reach submit and the wrong refusal wins.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import importlib
 import os
 import sqlite3

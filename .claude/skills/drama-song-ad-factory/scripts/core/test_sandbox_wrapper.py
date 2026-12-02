@@ -4,6 +4,7 @@ Offline (no provider/network/spend). macOS Seatbelt only; skipped elsewhere.
 Each denial is paired with an unsandboxed control that is ALLOWED, so the
 test cannot pass because the probe itself is broken.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import hashlib
 import subprocess
 import sys

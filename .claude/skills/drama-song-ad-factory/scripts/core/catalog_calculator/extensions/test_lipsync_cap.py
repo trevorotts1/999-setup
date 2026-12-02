@@ -6,6 +6,7 @@ sentence, 5 to 30 s; a longer passage is a stitch group). The refusal is now
 ``seconds > lines * 30``: 31 s in one piece and 61 s in two are refused, while
 20 s in three and 60 s in two are legal.
 $0. Run: python3 scripts/core/catalog_calculator/extensions/test_lipsync_cap.py"""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 

@@ -3,6 +3,7 @@
 
 Run: python3 scripts/core/load_governor/test_load_governor.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import subprocess
 import sys
@@ -271,7 +272,10 @@ request_path = os.path.join(TMP, "retry-request.json")
 request = {"model": "governor-fixture", "input": {"prompt": "local retry fixture"}}
 with open(request_path, "w") as stream:
     json.dump(request, stream)
-context = {"arguments": {"fixture": "governor-retry-only"},
+# save_dir: where make_runner writes the verified-request snapshot
+# (.kie-verified-<digest>.json); without it the snapshot lands in the CURRENT
+# folder, which is the checkout when a test is run from there.
+context = {"arguments": {"fixture": "governor-retry-only", "save_dir": TMP},
            "request_digest": KD.L.digest_request(request)}
 # The line above cannot reach kie_request's own backoff: its `sleep=time.sleep`
 # default was bound at import, so the 429 retries below really slept 2 s + 4 s.

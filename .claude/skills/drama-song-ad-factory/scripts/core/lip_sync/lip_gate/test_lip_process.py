@@ -2,6 +2,7 @@
 """LSP001 tests: one class per numbered point of the approved lip-sync process.
 Stdlib only, $0, no network. Run: python3 core/lip_sync/lip_gate/test_lip_process.py
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import shutil
 import subprocess

@@ -6,6 +6,7 @@ Run: python3 75-drama-song-ad-factory/scripts/core/character_bible/test_cast_val
 Fiction-only fixtures. Nothing here writes, dispatches a model or reaches a
 provider/Notion/client endpoint.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 
 import copy
 import json

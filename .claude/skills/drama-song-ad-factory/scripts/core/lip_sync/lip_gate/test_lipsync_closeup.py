@@ -2,6 +2,7 @@
 """Lip-sync close-up rule (owner order 2026-10-08): planned per character,
 default source image for lip-sync jobs, QC fails a set without a clear mouth.
 Mocked, $0. Run: python3 scripts/core/lip_sync/lip_gate/test_lipsync_closeup.py"""
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 

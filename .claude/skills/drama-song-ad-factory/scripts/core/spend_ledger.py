@@ -92,9 +92,14 @@ MICRO_PER_CREDIT = 1000000  # provider credits -> micro-credits (exact integers)
 
 RETRY_CATEGORIES = ("initial", "transport_retry", "failed_job_retry",
                     "creative_retake")
+#: A provider busy / rate-limit refusal (HTTP 429): the provider did not take the
+#: job, nothing was made and nothing was charged. The attempt row stays as the
+#: record, but it never counts toward the retry cap, the retry ordinal, the
+#: retry cost or the retry category of the logical job (``release_busy``).
+PROVIDER_BUSY = "provider_busy"
 OUTCOME_CLASSES = ("", "rejected_before_submit", "accepted_response_lost",
                    "generated_download_failed", "saved_measurement_failed",
-                   "accepted_delivered")
+                   "accepted_delivered", PROVIDER_BUSY)
 
 STATES = ("planned", "reserved", "submitted", "unknown",
           "succeeded", "failed", "reconciled")
@@ -228,11 +233,18 @@ def credits_to_subunits(credits_micro, num, den):
 
 
 def _mint_attempt_id(run_id, logical_key, ordinal, request_digest,
-                     retry_category, auth_ref):
+                     retry_category, auth_ref, busy_before=0):
     """Ledger-owned attempt identity: content-derived and ordinal-bound, never
-    a string suffix of a prior attempt, never re-minted silently on error."""
+    a string suffix of a prior attempt, never re-minted silently on error.
+
+    ``busy_before`` is the number of provider-busy refusals already recorded
+    for the logical job: they take no ordinal, so the next real attempt would
+    otherwise mint the same identity as the refused one.
+    """
     canon = "|".join((run_id, logical_key, str(ordinal), request_digest or "",
                       retry_category or "", auth_ref or ""))
+    if busy_before:
+        canon += "|busy%d" % busy_before
     return "att-%04d-%s" % (
         ordinal, hashlib.sha256(canon.encode("utf-8")).hexdigest()[:12])
 
@@ -479,10 +491,10 @@ def _totals(conn, run_id):
             actual += act
             c_actual += actc or 0
             by_stage[stage or ""] = by_stage.get(stage or "", 0) + act
-            if ano and ano > 1:
+            if ano and ano > 1 and oclass != PROVIDER_BUSY:
                 retry += act
                 c_retry += actc or 0
-        if ano and ano > 1:
+        if ano and ano > 1 and oclass != PROVIDER_BUSY:
             repairs += 1
         by_class[oclass or "unclassified"] = by_class.get(
             oclass or "unclassified", 0) + 1
@@ -704,9 +716,14 @@ def _allocate(db_path, cmd, run_id, logical_key, attempt_id, request_digest,
         prior = conn.execute(
             "SELECT attempt_id,state,final_outcome,uncertain,request_digest,"
             "provider_lookup_ref,auth_ref,attempt_no,remote_task_id,"
-            "retry_category FROM jobs "
-            "WHERE run_id=? AND logical_key=? ORDER BY attempt_no",
+            "retry_category,outcome_class FROM jobs "
+            "WHERE run_id=? AND logical_key=? ORDER BY attempt_no, created_at",
             (run_id, logical_key)).fetchall()
+        # A provider busy refusal (429) was never an attempt at the work: it
+        # takes no ordinal, spends no repair, and never changes the retry
+        # category. Only real (accepted / paid / failed-for-real) attempts count.
+        busy_rows = [r for r in prior if r[10] == PROVIDER_BUSY]
+        prior = [r for r in prior if r[10] != PROVIDER_BUSY]
         repair_cap = run[4]
         derived = (prior[-1][7] if prior else 0) + 1
         claimed = attempt_no
@@ -825,7 +842,7 @@ def _allocate(db_path, cmd, run_id, logical_key, attempt_id, request_digest,
         if not attempt_id:
             attempt_id = _mint_attempt_id(run_id, logical_key, derived,
                                           request_digest, cat_final,
-                                          auth_ref or "")
+                                          auth_ref or "", len(busy_rows))
             minted = True
         now = _now_iso()
         conn.execute(
@@ -847,6 +864,87 @@ def _allocate(db_path, cmd, run_id, logical_key, attempt_id, request_digest,
                                   "repairs_used": derived - 1,
                                   "repair_cap": repair_cap},
                         state_version=1)
+    except Exception:
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
+def release_busy(db_path, run_id, logical_key, attempt_id, owner="cli",
+                 vendor_status=0, vendor_code="", retry_after_s=None):
+    """A provider busy / rate-limit refusal: record it, never count it.
+
+    The provider answered 429 (or a named busy code) BEFORE it took the job:
+    nothing was created, nothing was charged. The planned / reserved attempt
+    row is closed as ``failed`` / ``reconciled`` at cost 0 with the outcome
+    class ``provider_busy`` and a ``provider_busy`` event (status, vendor code,
+    Retry-After) is written beside it. Such a row never consumes the logical
+    job's retry cap, ordinal, retry cost or retry category: the same picture
+    can be retried on the SAME logical key with a NEW attempt id as often as
+    the provider stays busy, and only real attempts ever use the budget up.
+
+    Refused (BAD_TRANSITION) for a job that was already submitted: a job the
+    provider accepted is never "busy".
+    """
+    conn = _open(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        run = _get_run(conn, run_id)
+        if not run:
+            conn.execute("ROLLBACK")
+            return envelope("release_busy", "error", "NO_SUCH_RUN", "",
+                            run_id=run_id)
+        job = _get_job(conn, logical_key, attempt_id)
+        if not job:
+            conn.execute("ROLLBACK")
+            return envelope("release_busy", "error", "NO_SUCH_JOB",
+                            "unknown run/request/task/attempt", run_id=run_id,
+                            logical_key=logical_key, attempt_id=attempt_id)
+        if job[6] not in ("planned", "reserved") or (job[8] or "").strip():
+            conn.execute("ROLLBACK")
+            return envelope("release_busy", "rejected", "BAD_TRANSITION",
+                            "state %s cannot be released as busy: only a job "
+                            "the provider never accepted can be" % job[6],
+                            run_id=run_id, logical_key=logical_key,
+                            attempt_id=attempt_id, state_version=job[14])
+        now = _now_iso()
+        conn.execute(
+            "UPDATE jobs SET state='reconciled',final_outcome='failed',"
+            "actual_cost=0,actual_credits_micro=0,outcome_class=?,uncertain=0,"
+            "updated_at=?,version=version+1,owner=?,lease_expires=0 "
+            "WHERE logical_key=? AND attempt_id=?",
+            (PROVIDER_BUSY, now, owner or "", logical_key, attempt_id))
+        conn.execute(
+            "INSERT INTO receipts(run_id,logical_key,attempt_id,amount,currency,"
+            "provider_ref,evidence_ref,created_at) VALUES(?,?,?,?,?,?,?,?)",
+            (run_id, logical_key, attempt_id, 0, run[2], "",
+             "provider_busy:%s" % (vendor_code or vendor_status or ""), now))
+        payload = {"http_status": vendor_status or 0,
+                   "vendor_code": str(vendor_code or ""),
+                   "retry_after_s": retry_after_s, "charged": False}
+        conn.execute(
+            "INSERT OR IGNORE INTO events(run_id,logical_key,attempt_id,kind,"
+            "provider_event_id,provider_seq,status,payload_json,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
+            (run_id, logical_key, attempt_id, "provider_busy",
+             "busy-%s" % attempt_id, 0, str(vendor_status or ""),
+             json.dumps(payload, sort_keys=True), now))
+        ver = conn.execute(
+            "SELECT version FROM jobs WHERE logical_key=? AND attempt_id=?",
+            (logical_key, attempt_id)).fetchone()[0]
+        conn.execute("COMMIT")
+        return envelope("release_busy", "ok", "PROVIDER_BUSY",
+                        "the provider was busy and took nothing; retry the SAME "
+                        "logical key with a NEW attempt id after the wait. This "
+                        "refusal did not use up a retry.",
+                        run_id=run_id, logical_key=logical_key,
+                        attempt_id=attempt_id, evidence=dict(
+                            payload, outcome_class=PROVIDER_BUSY),
+                        state_version=ver)
     except Exception:
         try:
             conn.execute("ROLLBACK")

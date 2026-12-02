@@ -48,21 +48,32 @@ def _sha(path):
 FRAME_EXTS = (".png", ".jpg")   # the still door saves what Agnes sent
 
 
+_FINDER = []
+
+
+def _finder():
+    """frame_files by file path: the same finder every picture reader uses."""
+    if _FINDER:
+        return _FINDER[0]
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location(
+        "_s75_frame_files", os.path.join(here, "frame_files.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _FINDER.append(mod)
+    return mod
+
+
 def segment_path(run_dir, n, role):
     """Segment ``n``'s ``role`` picture: the .png or .jpg that exists.
 
-    When neither exists this is the .png path (where an approved picture is
-    copied to, and what a "missing" message names).
+    The plain name first, then a picture saved under a ``-rN`` retry name
+    (highest ``N``); see ``frame_files.find_picture``. When none exists this is
+    the .png path (where an approved picture is copied to, and what a "missing"
+    message names).
     """
-    base = os.path.join(str(run_dir), "generation", "segments", "segment-%d" % n,
-                        "keyframe-seg-%d-%s" % (n, role))
-    for ext in FRAME_EXTS:
-        try:
-            if os.path.isfile(base + ext) and os.path.getsize(base + ext) > 0:
-                return base + ext
-        except OSError:
-            continue
-    return base + FRAME_EXTS[0]
+    return _finder().find_picture(run_dir, int(n), role)
 
 
 def _shots(run_dir):

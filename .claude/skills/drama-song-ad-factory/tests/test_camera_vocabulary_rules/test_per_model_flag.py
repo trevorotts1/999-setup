@@ -8,6 +8,7 @@ dispute it may never ship with the flag cleared.
 Run:  python3 tests/test_camera_vocabulary_rules/test_per_model_flag.py
 stdlib only.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "..", "scripts", "core", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import json
 import sys
 import unittest

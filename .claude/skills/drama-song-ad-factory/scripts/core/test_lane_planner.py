@@ -12,6 +12,7 @@ Required cases (unit W-G-008):
   * a ledger-known job tag is POLLED, never resubmitted.
 Boundary battery: 119 stays 1, 120 splits, 179 stays 3, 180 stays 3.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import os
 import sys
 import tempfile

@@ -12,6 +12,7 @@ tests or the rendered PDF. The suite renders a real PDF and proves:
   * the finished file is bright, readable and nothing is under 12 pt;
   * no product name, no money amount and no income promise reaches the client.
 """
+import os as _s75o, sys as _s75s; _s75s.path.insert(0, _s75o.path.join(_s75o.path.dirname(_s75o.path.abspath(__file__)), "..", "isolation_guard")); import s75_isolation as _s75i; _s75i.arm_process(); _s75s.path.pop(0)  # noqa: E402,F401  (Skill 75 test isolation: one shared entry)
 import json
 import os
 import re
