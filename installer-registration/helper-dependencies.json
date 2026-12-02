@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-02T02:43:41Z",
+  "generatedAt": "2026-12-02T18:10:24Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -135,13 +135,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:a968a8ca6132",
+      "version": "sha256:326cf9181480",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 156,
-      "sizeBytes": 1639564,
-      "treeSha256": "a968a8ca61329e8052d0847df464a97b60b9f2c96221d7d0fdcbd57b0d292842",
+      "sizeBytes": 1641884,
+      "treeSha256": "326cf9181480fed366b083ed5089b50f669e5381506ed5d414120bb7c4478cba",
       "skillMdSha256": null,
       "files": [
         {
@@ -837,7 +837,7 @@
         {
           "path": "signature_launch_contract/approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/approval_record.py",
-          "sha256": "dfab8ed9bedd138a70cc9846632c1942b1e2ebd0fd384c983e3859631f4542a6"
+          "sha256": "b36ab0ca45f35102dcdae7b87ca8fba3f5c1880dc10c5696f387c455c3ba01bf"
         },
         {
           "path": "signature_launch_contract/billing.py",
@@ -897,7 +897,7 @@
         {
           "path": "signature_launch_contract/tests/test_approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_approval_record.py",
-          "sha256": "3f1ee0e0f993f0a0daf1f8f1b38604fb13b89fd4f06272f1ae26d3a08ff02a0f"
+          "sha256": "cf03be829c4311b58b532755e3c6407225cac690235e3b2cbf94f5d3e22fa22f"
         },
         {
           "path": "signature_launch_contract/tests/test_calendar_law.py",
