@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "575671397ad00fd201b0b3c8f4882b79b9e515e5",
+    "base_sha": "bbd2d229596be51c1bd1f0bd2c68a58361d68f1b",
     "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.220)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
     "tree_sha256": "3ce4e864e7d408dc55ad0cf844461d7d79c686a899052cf248ce5c24d6fb17e5"
   },
-  "canonical_onboarding_commit": "575671397ad00fd201b0b3c8f4882b79b9e515e5",
+  "canonical_onboarding_commit": "bbd2d229596be51c1bd1f0bd2c68a58361d68f1b",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
