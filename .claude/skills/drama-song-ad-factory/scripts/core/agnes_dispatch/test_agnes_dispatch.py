@@ -695,12 +695,21 @@ def test_gates_are_imported_and_applied_in_order():
               env["reason_code"] == "ONSCREEN_TEXT_NOT_CHECKED", json.dumps(env))
     with workdir() as d:
         run = Run(d)
-        env = A.dispatch_video(request(), first_frame=START_URL,
-                               last_frame=END_URL, save_dir=run.save,
-                               ledger_db=run.ledger, run_id="run-t",
-                               logical_key="seg-1", attempt_id="a1",
-                               prompt=BIG_PROMPT, quota=FakeQuota(), key=None,
-                               pool_dir=run.pool)
+        # key=None means "look it up": the lookup is replaced by one that finds
+        # nothing, and a fake transport stands in for the network, so this test
+        # can never reach a real key or the real Agnes host.
+        real_lookup = A.resolve_key
+        A.resolve_key = lambda key=None: None
+        try:
+            env = A.dispatch_video(request(), first_frame=START_URL,
+                                   last_frame=END_URL, save_dir=run.save,
+                                   ledger_db=run.ledger, run_id="run-t",
+                                   logical_key="seg-1", attempt_id="a1",
+                                   prompt=BIG_PROMPT, quota=FakeQuota(),
+                                   key=None, pool_dir=run.pool,
+                                   transport=FakeAgnes())
+        finally:
+            A.resolve_key = real_lookup
         check("no key at all is AGNES_KEY_MISSING",
               env["reason_code"] == "AGNES_KEY_MISSING", json.dumps(env))
     with workdir() as d:
@@ -954,6 +963,74 @@ def test_empty_b64_falls_through_to_the_url():
           env["_saved"] and env["_saved"][0][0].endswith(".png"))
 
 
+def test_invalid_nonempty_b64_falls_through_to_the_url():
+    fake = ImageFake({"data": [{"url": PIC_URL, "b64_json": "!!not base64!!",
+                                "revised_prompt": ""}],
+                      "created": 1, "task_id": "task_abc"})
+    env = image_env(fake)
+    check("a non-empty b64_json that does not decode falls through to the url",
+          env["outcome"] == "ok" and env["reason_code"] == "AGNES_IMAGE_OK",
+          json.dumps(env, default=str)[:400])
+    check("the picture came from the download after the bad b64_json",
+          ("DOWNLOAD", PIC_URL) in fake.calls
+          and env["_saved"] and env["_saved"][0][1] == PNG)
+
+
+def test_data_entry_is_read_before_top_level_keys():
+    mine, other = "https://cdn.example.invalid/mine.png", \
+        "https://cdn.example.invalid/other.png"
+    got = A.parse_image_reply({"url": other, "data": [{"url": mine}]})
+    check("data[0] wins over a top-level url",
+          got == {"kind": "url", "url": mine}, repr(got))
+    got = A.parse_image_reply({"image_url": other,
+                               "images": [{"image_url": mine}]})
+    check("images[0] wins over a top-level image_url",
+          got == {"kind": "url", "url": mine}, repr(got))
+    got = A.parse_image_reply({"url": other})
+    check("a top-level url still works when there is no data entry",
+          got == {"kind": "url", "url": other}, repr(got))
+
+
+def test_the_key_does_not_follow_a_redirect():
+    import urllib.request as ur
+    seen = []
+    orig = A.urllib.request.urlopen
+    A.urllib.request.urlopen = lambda req, timeout=None: (
+        seen.append(req) or FakeResp(b"{}"))
+    try:
+        A.default_transport("POST", A.API_BASE + "/images/generations",
+                            FAKE_KEY, {"a": 1})
+        A.default_transport("DOWNLOAD", A.API_BASE + "/files/x.png",
+                            FAKE_KEY, None)
+    finally:
+        A.urllib.request.urlopen = orig
+    for req in seen:
+        check("the Agnes host call carries the key",
+              req.get_header("Authorization") == "Bearer %s" % FAKE_KEY)
+        moved = ur.HTTPRedirectHandler().redirect_request(
+            req, None, 302, "Found", {}, "https://other.example.invalid/x")
+        check("a redirect to another host does not carry the key",
+              moved is not None and not moved.has_header("Authorization")
+              and FAKE_KEY not in repr(moved.header_items()),
+              repr(moved.header_items() if moved else None))
+
+
+def test_a_real_network_connect_is_refused_by_the_guard():
+    import socket
+    s = socket.socket()
+    try:
+        try:
+            s.connect(("203.0.113.9", 80))     # TEST-NET-3: never routable
+            reached = True
+        except AssertionError:
+            reached = False
+        except OSError:
+            reached = True                     # the guard did not stop it
+    finally:
+        s.close()
+    check("the socket guard refuses a non-local connect", not reached)
+
+
 def test_every_reply_shape_saves_the_picture():
     import base64 as b64
     enc = b64.b64encode(PNG).decode()
@@ -989,6 +1066,36 @@ def test_a_jpeg_is_saved_as_jpg():
     check("a jpeg is saved with the .jpg extension",
           env["outcome"] == "ok" and env["_saved"]
           and env["_saved"][0][0].endswith(".jpg"), json.dumps(env, default=str)[:300])
+
+
+def test_a_jpeg_keyframe_saved_by_dispatch_image_is_found_by_the_readers():
+    """The whole chain: a JPEG reply goes through dispatch_image into the clip's
+    folder under the keyframe's logical key; the file name it gets is the one
+    every reader looks for (frame_picture_path, the approved-picture binding)."""
+    from pathlib import Path
+    from frame_support import approved_frames as AF
+    with workdir() as d:
+        run = Run(d)
+        seg = os.path.join(d, "generation", "segments", "segment-2")
+        env = A.dispatch_image(request(video=False), save_dir=seg,
+                               ledger_db=run.ledger, run_id="run-t",
+                               logical_key="keyframe-seg-2-start", attempt_id="a1",
+                               prompt="A still.", quota=FakeQuota(), run_dir=d,
+                               key=FAKE_KEY,
+                               transport=ImageFake({"data": [{"url": PIC_URL}]},
+                                                   media=JPEG))
+        saved = (env["evidence"].get("saved_paths") or [None])[0]
+        check("the keyframe still is saved", env["outcome"] == "ok" and saved,
+              json.dumps(env, default=str)[:300])
+        check("the exact file name is keyframe-seg-2-start.jpg",
+              saved and os.path.basename(saved) == "keyframe-seg-2-start.jpg"
+              and os.path.dirname(saved) == seg, repr(saved))
+        found = A.frame_picture_path(d, 2, "start")
+        check("frame-urls' picture lookup finds the saved file",
+              saved and Path(found) == Path(saved), "%r vs %r" % (found, saved))
+        check("the approved-picture binding names the same file",
+              saved and Path(AF.segment_path(d, 2, "start")) == Path(saved),
+              repr(AF.segment_path(d, 2, "start")))
 
 
 def test_pending_task_is_polled_then_parsed_again():
@@ -1185,7 +1292,18 @@ TESTS = sorted((globals()[n] for n in list(globals())
                key=lambda f: f.__code__.co_firstlineno)
 
 
+def _arm_guard():
+    """The pytest autouse guard (conftest.py), for a script-style run."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "agnes_dispatch_conftest", os.path.join(HERE, "conftest.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.arm()
+
+
 def main():
+    _arm_guard()
     for name in TESTS:
         try:
             name()

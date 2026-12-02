@@ -2,17 +2,18 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "82963b819e053c7263aefdf2142c5bc499ca8217",
-    "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.218)",
+    "base_sha": "68cd8f0993a911eaa8ac8cc95ddf5b4e23301103",
+    "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.219)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d589d84ed378ac6bf8bc222f39a74a96a6e397da0750b73369b953a922bbc93c"
+    "tree_sha256": "7cc7af8d6ad9a2fa3b6a5d15d0d021bad93d4cc3981f90db497b2dfe83fb883a"
   },
-  "canonical_onboarding_commit": "82963b819e053c7263aefdf2142c5bc499ca8217",
+  "canonical_onboarding_commit": "68cd8f0993a911eaa8ac8cc95ddf5b4e23301103",
   "exclusions": [
     "__pycache__/",
-    "*.pyc"
+    "*.pyc",
+    ".pytest_cache/"
   ],
   "files": {
     "acceptance-profile.json": {
@@ -41,14 +42,19 @@
       "packaged_sha256": "7eb1ef4f0fc4de29b6f512e132e397aceba9f2afce3af057f22b49a7c5d4c2b3"
     },
     "agnes_dispatch/agnes_dispatch.py": {
-      "canonical_sha256": "dc9aacbb647bffe1e8d24c9c163f1a3354a0a27a08aab5703db9209de846ff2e",
+      "canonical_sha256": "4b33a9f088dac79eccd42d22681568b5a348e54b0c8a832e199f3f83a57bd89d",
       "match": true,
-      "packaged_sha256": "dc9aacbb647bffe1e8d24c9c163f1a3354a0a27a08aab5703db9209de846ff2e"
+      "packaged_sha256": "4b33a9f088dac79eccd42d22681568b5a348e54b0c8a832e199f3f83a57bd89d"
+    },
+    "agnes_dispatch/conftest.py": {
+      "canonical_sha256": "4dd1600bbe35013839887619be8cc2f8d16f4b9ab107269adb412f4a95db1594",
+      "match": true,
+      "packaged_sha256": "4dd1600bbe35013839887619be8cc2f8d16f4b9ab107269adb412f4a95db1594"
     },
     "agnes_dispatch/test_agnes_dispatch.py": {
-      "canonical_sha256": "381d562b4d10bf66d2ac0dccc98c944d22312ab620d48b9a95bc6ccbaab98a5d",
+      "canonical_sha256": "e7d6cf79493dab862391954371f249ac4200dbedef5c963be6eba271cfedeff6",
       "match": true,
-      "packaged_sha256": "381d562b4d10bf66d2ac0dccc98c944d22312ab620d48b9a95bc6ccbaab98a5d"
+      "packaged_sha256": "e7d6cf79493dab862391954371f249ac4200dbedef5c963be6eba271cfedeff6"
     },
     "agnes_dispatch/test_quota_contract_s75_049.py": {
       "canonical_sha256": "60fd1ad18cbc8bcc5aa30f35b397593ff4d3ea96e4471b045e3212c76c2a6dc4",
@@ -1841,9 +1847,9 @@
       "packaged_sha256": "441edf5a0fafc25e819139418050fbe035a7da62b6c29b69e8cf1ebee00352f2"
     },
     "frame_support/approved_frames.py": {
-      "canonical_sha256": "1c26bfd7509e64a9ea72584930142e43f3866493124578bfa65069d07ef38cbe",
+      "canonical_sha256": "521e32275d14dcbf945a528dbe1e5eb0cc225aa84bdb28ba331b421a8f1d0b0b",
       "match": true,
-      "packaged_sha256": "1c26bfd7509e64a9ea72584930142e43f3866493124578bfa65069d07ef38cbe"
+      "packaged_sha256": "521e32275d14dcbf945a528dbe1e5eb0cc225aa84bdb28ba331b421a8f1d0b0b"
     },
     "frame_support/frame_support.py": {
       "canonical_sha256": "0af86c95ff49bad629be88b56900921af866823a28d3585e6df8f51a8fa65ba5",
@@ -1936,9 +1942,9 @@
       "packaged_sha256": "736475757a49d0c2de5daf86f8617008cffc0138764fb0244b558144b75d6d2c"
     },
     "intake_preflight/factory.py": {
-      "canonical_sha256": "82fad49a528b9481147e6079c02ede3cb0f1adf2484c9f55bc34abd4f05b53ec",
+      "canonical_sha256": "eea46a4f357c05cbd7b621974ae25f145519d0badbb0d52df0842d448be5a9b2",
       "match": true,
-      "packaged_sha256": "82fad49a528b9481147e6079c02ede3cb0f1adf2484c9f55bc34abd4f05b53ec"
+      "packaged_sha256": "eea46a4f357c05cbd7b621974ae25f145519d0badbb0d52df0842d448be5a9b2"
     },
     "intake_preflight/intake.py": {
       "canonical_sha256": "9ec06f6185b62f33c5d0640656add0fc1df2fb23714d45d2ee56cbf75e65e2d3",
@@ -1961,9 +1967,9 @@
       "packaged_sha256": "bec8a28260809dc8dd594ad5f0e25ffb21ec1de4238840e3516b8ce6c5898ca2"
     },
     "intake_preflight/stage_commands.json": {
-      "canonical_sha256": "7084ad4cc0cca5d7afb98b0059cf293ef7a9f9c61f1d9a2cf7c4679282598e83",
+      "canonical_sha256": "ce9836c7782d2cb42120f97e18b7b8d07a3f90b3c20c97feef810c9b7068e92f",
       "match": true,
-      "packaged_sha256": "7084ad4cc0cca5d7afb98b0059cf293ef7a9f9c61f1d9a2cf7c4679282598e83"
+      "packaged_sha256": "ce9836c7782d2cb42120f97e18b7b8d07a3f90b3c20c97feef810c9b7068e92f"
     },
     "intake_preflight/still_provenance.py": {
       "canonical_sha256": "e4745f32d2159640b17d2340ec68ae6066d6a664084db2962c90194f53d2a219",
@@ -1971,9 +1977,9 @@
       "packaged_sha256": "e4745f32d2159640b17d2340ec68ae6066d6a664084db2962c90194f53d2a219"
     },
     "intake_preflight/test_agnes_two_pictures.py": {
-      "canonical_sha256": "632cdb088c2fcb740c0a0be61cc9ac88e1b11d733c44f44cdd595ddc220acb39",
+      "canonical_sha256": "e5fe833cef1e8a3dc5463aed0b6b3125db116c450cdb090965615e8ba71740b8",
       "match": true,
-      "packaged_sha256": "632cdb088c2fcb740c0a0be61cc9ac88e1b11d733c44f44cdd595ddc220acb39"
+      "packaged_sha256": "e5fe833cef1e8a3dc5463aed0b6b3125db116c450cdb090965615e8ba71740b8"
     },
     "intake_preflight/test_asset_inputs_s75.py": {
       "canonical_sha256": "19b26bfb0b4fedb47e680f216e791ad5674a7f160224ddc9cbff9f629815fca7",
@@ -5421,19 +5427,19 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch head 82963b819, packaged = 999-setup working tree on origin/main c2a5b69a9; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over the git trees of scripts/core (no working-tree caches), canonical = onboarding branch on main 68cd8f099, packaged = 999-setup working tree on origin/main 947a771d8; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "c2a5b69a9a46376a3b37c931d44f42652e3953a9",
+    "base_sha": "947a771d80d40e137a270cc581c8ef966ce09338",
     "branch": "main",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "88321bf352f297c83c38c073a7e613afdcc0f29b41963d7cf0b3bd0955880ae8"
+    "tree_sha256": "92caddf90fb88066e0c67061aa9f3b007443ea6d99dc1768e1217b9cee97c57a"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
@@ -6180,10 +6186,10 @@
   },
   "summary": {
     "differ": 3,
-    "in_scope_files": 1081,
-    "match": 1071,
+    "in_scope_files": 1082,
+    "match": 1072,
     "only_canonical": 0,
     "only_packaged": 7
   },
-  "unit": "S75-AGNES-BAND-V2.9.216"
+  "unit": "S75-AGNES-IMAGE-REPLY-V2.9.219"
 }
