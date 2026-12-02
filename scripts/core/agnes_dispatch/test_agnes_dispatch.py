@@ -919,6 +919,8 @@ def test_pending_task_is_polled_then_parsed_again():
     gets = [c for c in fake.calls if c[0] == "GET"]
     check("a pending task is polled twice", len(gets) == 2, repr(fake.calls))
     check("the poll names the task id", "task_9" in gets[0][1])
+    check("the poll names the image model", "model_name=%s" % A.IMAGE_MODEL in gets[0][1],
+          gets[0][1])
     check("polls are at least 15 s apart", clock.t >= A.POLL_MIN_S, clock.t)
     check("the finished poll answer is parsed and saved",
           env["outcome"] == "ok" and env["_saved"]
@@ -930,9 +932,96 @@ def test_a_pending_task_that_never_finishes_fails_by_name():
     clock.t = 0.0
     fake = ImageFake({"id": "task_1", "status": "pending"})
     env = image_env(fake, sleep=clock.sleep, clock=clock, timeout_s=40)
-    check("a never-finishing task fails by name",
+    check("a never-finishing task is held as unknown, never retried",
+          env["outcome"] == "waiting"
+          and env["reason_code"] == "unknown-outcome-no-retry"
+          and env["evidence"].get("task_id") == "task_1"
+          and env["evidence"].get("resubmitted") is False,
+          json.dumps(env, default=str)[:300])
+    check("the ledger row is unknown, not failed (a retry cannot submit again)",
+          env["_jobs"] and env["_jobs"][0][2] == "unknown"
+          and env["_jobs"][0][3] != "failed", repr(env["_jobs"]))
+    check("nothing is saved", not env["_saved"])
+
+
+def test_a_poll_timeout_does_not_give_the_quota_unit_back():
+    closed = []
+    orig = A._close_quota
+    A._close_quota = lambda q, row, outcome: closed.append(outcome)
+    try:
+        clock = FakeClock()
+        clock.t = 0.0
+        image_env(ImageFake({"id": "task_1", "status": "pending"}),
+                  sleep=clock.sleep, clock=clock, timeout_s=40)
+    finally:
+        A._close_quota = orig
+    check("a timed-out poll never settles the quota row as failed",
+          closed == [None], repr(closed))
+
+
+def test_a_refused_status_check_goes_through_the_vendor_stop():
+    for code, reason in ((402, "AGNES_QUOTA_EXHAUSTED"),
+                         (401, "AGNES_KEY_REFUSED"),
+                         (403, "AGNES_KEY_REFUSED")):
+        clock = FakeClock()
+        clock.t = 0.0
+        marked = []
+        orig = A._record_vendor_402
+        A._record_vendor_402 = lambda q: marked.append(1) or "2026-12-01"
+        try:
+            fake = ImageFake({"task_id": "task_4", "status": "pending"},
+                             polls=[(code, {"error": {"code": "x",
+                                                      "message": "m"}})])
+            env = image_env(fake, sleep=clock.sleep, clock=clock,
+                            logical_key="refused-%d" % code)
+        finally:
+            A._record_vendor_402 = orig
+        check("a %d on the status check names %s" % (code, reason),
+              env["outcome"] == "rejected" and env["reason_code"] == reason,
+              json.dumps(env, default=str)[:300])
+        check("a 402 marks the quota day exhausted, others do not",
+              bool(marked) == (code == 402), repr(marked))
+        check("it is not reported as a download failure",
+              env["reason_code"] != "AGNES_IMAGE_DOWNLOAD_FAILED")
+        check("nothing is saved", not env["_saved"])
+
+
+def test_a_pending_task_that_fails_is_named():
+    clock = FakeClock()
+    clock.t = 0.0
+    fake = ImageFake({"task_id": "task_7", "status": "queued"},
+                     polls=[(200, {"status": "failed", "error": "x"})])
+    env = image_env(fake, sleep=clock.sleep, clock=clock)
+    check("a failed task -> AGNES_IMAGE_TASK_FAILED",
           env["outcome"] == "error"
-          and env["reason_code"] == "AGNES_IMAGE_POLL_TIMEOUT",
+          and env["reason_code"] == "AGNES_IMAGE_TASK_FAILED",
+          json.dumps(env, default=str)[:300])
+    check("nothing is saved", not env["_saved"])
+
+
+def test_a_200_download_that_is_not_a_picture_fails_by_name():
+    env = image_env(ImageFake({"data": [{"url": PIC_URL}]},
+                              media=b"<html>not a picture</html>"))
+    check("200 bytes that are no PNG or JPEG -> AGNES_IMAGE_DOWNLOAD_FAILED",
+          env["outcome"] == "error"
+          and env["reason_code"] == "AGNES_IMAGE_DOWNLOAD_FAILED"
+          and env["evidence"].get("not_an_image") is True,
+          json.dumps(env, default=str)[:300])
+    check("nothing is saved", not env["_saved"])
+
+
+def test_b64_decoding_is_strict():
+    import base64 as b64
+    enc = b64.b64encode(PNG).decode()
+    dirty = enc[:12] + "!!" + enc[12:]
+    # A lenient decoder would drop the two stray characters and save a picture.
+    check("the dirty b64 would decode to the picture if decoding were lenient",
+          b64.b64decode(dirty) == PNG)
+    env = image_env(ImageFake({"data": [{"b64_json": dirty}]}),
+                    logical_key="b64-dirty")
+    check("stray characters in b64_json -> AGNES_IMAGE_B64_INVALID",
+          env["outcome"] == "error"
+          and env["reason_code"] == "AGNES_IMAGE_B64_INVALID",
           json.dumps(env, default=str)[:300])
     check("nothing is saved", not env["_saved"])
 
