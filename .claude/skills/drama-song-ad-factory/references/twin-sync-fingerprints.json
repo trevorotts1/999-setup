@@ -7,39 +7,15 @@
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "6ff3344f57da69ec085394f2d35c53a459b0cd5ac737d1aa6a3a03a08fdcfb5a"
+    "tree_sha256": "d1a38a0dd4715fd0a76f2e853c533f80d89fac5ab8458d1a0913a66b6aa22987"
   },
   "canonical_onboarding_commit": "991da5cabf4db3ba4a888bdc3b74abd75f4f1016",
   "exclusions": [
     "__pycache__/",
-    "*.pyc"
+    "*.pyc",
+    ".pytest_cache/"
   ],
   "files": {
-    ".pytest_cache/.gitignore": {
-      "canonical_sha256": "3ed731b65d06150c138e2dadb0be0697550888a6b47eb8c45ecc9adba8b8e9bd",
-      "match": false,
-      "packaged_sha256": null
-    },
-    ".pytest_cache/CACHEDIR.TAG": {
-      "canonical_sha256": "37dc88ef9a0abeddbe81053a6dd8fdfb13afb613045ea1eb4a5c815a74a3bde4",
-      "match": false,
-      "packaged_sha256": null
-    },
-    ".pytest_cache/README.md": {
-      "canonical_sha256": "73fd6fccdd802c419a6b2d983d6c3173b7da97558ac4b589edec2dfe443db9ad",
-      "match": false,
-      "packaged_sha256": null
-    },
-    ".pytest_cache/v/cache/lastfailed": {
-      "canonical_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "match": false,
-      "packaged_sha256": null
-    },
-    ".pytest_cache/v/cache/nodeids": {
-      "canonical_sha256": "6c1c33b3106da05b91a02d125a980ea6d6357a7c2015e30d84ba7f882669d82f",
-      "match": false,
-      "packaged_sha256": null
-    },
     "acceptance-profile.json": {
       "canonical_sha256": "c7031fe4e629c678031fcf44f4215b0ccaa32672404c35200a3e218d9ffe64b8",
       "match": true,
@@ -5451,7 +5427,7 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch on main 991da5cab, packaged = 999-setup working tree on origin/main 947a771d8; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over the git trees of scripts/core (no working-tree caches), canonical = onboarding branch on main 991da5cab, packaged = 999-setup working tree on origin/main 947a771d8; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
@@ -6210,9 +6186,9 @@
   },
   "summary": {
     "differ": 3,
-    "in_scope_files": 1087,
+    "in_scope_files": 1082,
     "match": 1072,
-    "only_canonical": 5,
+    "only_canonical": 0,
     "only_packaged": 7
   },
   "unit": "S75-AGNES-IMAGE-REPLY-V2.9.219"
