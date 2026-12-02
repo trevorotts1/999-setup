@@ -9,6 +9,19 @@ reach stdout, stderr, an envelope or a ledger. Nothing here talks to
 Run: python3 agnes_dispatch/test_agnes_dispatch.py
 """
 from __future__ import annotations
+# --- s75 test isolation: the one shared entry (tests/s75_isolation.py) ---
+import importlib.util as _s75u, os as _s75o
+_s75p = _s75o.path.abspath(__file__)
+while _s75p != _s75o.path.dirname(_s75p) and not _s75o.path.isfile(_s75o.path.join(_s75p, "tests", "s75_isolation.py")):
+    _s75p = _s75o.path.dirname(_s75p)
+_s75f = _s75o.path.join(_s75p, "tests", "s75_isolation.py")
+if _s75o.path.isfile(_s75f):
+    _s75s = _s75u.spec_from_file_location("s75_isolation_entry", _s75f)
+    _s75m = _s75u.module_from_spec(_s75s)
+    _s75s.loader.exec_module(_s75m)
+    _s75m.ensure_armed()
+del _s75u, _s75o
+# --- end s75 test isolation ---
 
 import contextlib
 import io
@@ -132,8 +145,12 @@ class FakeQuota:
         return self.answer
 
     def state_path(self):
-        return self._state or os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                           "agnes-quota.sqlite3")
+        # never beside the test file: the door keeps its pacing stamp in the
+        # quota folder, and a test must not write into the checkout
+        if not self._state:
+            self._state = os.path.join(
+                tempfile.mkdtemp(prefix="agnes-fake-quota-"), "agnes-quota.sqlite3")
+        return self._state
 
 
 @contextlib.contextmanager
@@ -1066,6 +1083,36 @@ def test_a_jpeg_is_saved_as_jpg():
     check("a jpeg is saved with the .jpg extension",
           env["outcome"] == "ok" and env["_saved"]
           and env["_saved"][0][0].endswith(".jpg"), json.dumps(env, default=str)[:300])
+
+
+def test_a_jpeg_keyframe_saved_by_dispatch_image_is_found_by_the_readers():
+    """The whole chain: a JPEG reply goes through dispatch_image into the clip's
+    folder under the keyframe's logical key; the file name it gets is the one
+    every reader looks for (frame_picture_path, the approved-picture binding)."""
+    from pathlib import Path
+    from frame_support import approved_frames as AF
+    with workdir() as d:
+        run = Run(d)
+        seg = os.path.join(d, "generation", "segments", "segment-2")
+        env = A.dispatch_image(request(video=False), save_dir=seg,
+                               ledger_db=run.ledger, run_id="run-t",
+                               logical_key="keyframe-seg-2-start", attempt_id="a1",
+                               prompt="A still.", quota=FakeQuota(), run_dir=d,
+                               key=FAKE_KEY,
+                               transport=ImageFake({"data": [{"url": PIC_URL}]},
+                                                   media=JPEG))
+        saved = (env["evidence"].get("saved_paths") or [None])[0]
+        check("the keyframe still is saved", env["outcome"] == "ok" and saved,
+              json.dumps(env, default=str)[:300])
+        check("the exact file name is keyframe-seg-2-start.jpg",
+              saved and os.path.basename(saved) == "keyframe-seg-2-start.jpg"
+              and os.path.dirname(saved) == seg, repr(saved))
+        found = A.frame_picture_path(d, 2, "start")
+        check("frame-urls' picture lookup finds the saved file",
+              saved and Path(found) == Path(saved), "%r vs %r" % (found, saved))
+        check("the approved-picture binding names the same file",
+              saved and Path(AF.segment_path(d, 2, "start")) == Path(saved),
+              repr(AF.segment_path(d, 2, "start")))
 
 
 def test_pending_task_is_polled_then_parsed_again():
