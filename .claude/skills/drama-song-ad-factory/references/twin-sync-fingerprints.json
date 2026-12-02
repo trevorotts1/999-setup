@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "65c15aaed5484ffe566236c593669cd259b263b8",
-    "branch": "fix/s75-suite-agnes-answer-20261201 (main + Skill 75 v2.9.217)",
+    "base_sha": "e17478ff1ba3f0f4890f690e6c29a494017991ca",
+    "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.218)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "a9dcf31e17a1f16777d2692bf2e03e5a17ace74ce031e592a85c1be6464ea751"
+    "tree_sha256": "d698b9ea808ee617a5c3d280bdbbff13b9f5d296d874c867448d0870c1174486"
   },
-  "canonical_onboarding_commit": "65c15aaed5484ffe566236c593669cd259b263b8",
+  "canonical_onboarding_commit": "e17478ff1ba3f0f4890f690e6c29a494017991ca",
   "exclusions": [
     "__pycache__/",
     "*.pyc"
@@ -41,14 +41,14 @@
       "packaged_sha256": "7eb1ef4f0fc4de29b6f512e132e397aceba9f2afce3af057f22b49a7c5d4c2b3"
     },
     "agnes_dispatch/agnes_dispatch.py": {
-      "canonical_sha256": "319a31020f53b318c6dd834c96fd2d9e178bcd0ef5d1acc56db51505632905a7",
+      "canonical_sha256": "539337b0d5d22bff33bf31146ffa6442837fdcaaf34b8567d57f2e18cd7cc973",
       "match": true,
-      "packaged_sha256": "319a31020f53b318c6dd834c96fd2d9e178bcd0ef5d1acc56db51505632905a7"
+      "packaged_sha256": "539337b0d5d22bff33bf31146ffa6442837fdcaaf34b8567d57f2e18cd7cc973"
     },
     "agnes_dispatch/test_agnes_dispatch.py": {
-      "canonical_sha256": "4d9a64bc2dbe87de621148b5a517aa6cc17973f3e5b11a20211ed68f78f94222",
+      "canonical_sha256": "6632c20c25e5f195a59d52a2d035b2019a7ee6273f349858e7f061afe73de33b",
       "match": true,
-      "packaged_sha256": "4d9a64bc2dbe87de621148b5a517aa6cc17973f3e5b11a20211ed68f78f94222"
+      "packaged_sha256": "6632c20c25e5f195a59d52a2d035b2019a7ee6273f349858e7f061afe73de33b"
     },
     "agnes_dispatch/test_quota_contract_s75_049.py": {
       "canonical_sha256": "60fd1ad18cbc8bcc5aa30f35b397593ff4d3ea96e4471b045e3212c76c2a6dc4",
@@ -5421,19 +5421,19 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch on main 65c15aaed, packaged = 999-setup working tree on origin/main bdbda5262; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch on main e17478ff1, packaged = 999-setup working tree on origin/main c2a5b69a9; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "bdbda5262f83f6a4e2729cd9f0129e3dfeb5318c",
+    "base_sha": "c2a5b69a9a46376a3b37c931d44f42652e3953a9",
     "branch": "main",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "32f4a8485523f8444dd3c78b1a979d7e8b250ea57b0344f36c6def820e7d1cdb"
+    "tree_sha256": "6e926efc6945cee3b6a1797da4a2efbf734d1453a24e4e3985d85113cadd3cfc"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
@@ -6185,5 +6185,5 @@
     "only_canonical": 0,
     "only_packaged": 7
   },
-  "unit": "S75-SUITE-AGNES-ANSWER-V2.9.217"
+  "unit": "S75-AGNES-IMAGE-REPLY-V2.9.218"
 }
