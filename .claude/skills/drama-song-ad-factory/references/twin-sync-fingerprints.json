@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "fe863e0fea4438514f7bed9e0fa627e9b6f302f8",
+    "base_sha": "8304a67306f3c43ada9f1e16ce9ec472d9b84145",
     "branch": "fix/s75-storyboard-fidelity-20261202 (main + Skill 75 v2.9.221)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "e7929379bd8699fc03a20c5e7b9d2023c8dc16be019ee3d1fee31eae06eca847"
+    "tree_sha256": "2f898ef066bddd6bf777fbff1fecb12104bb626360dce35852804ffd61618c71"
   },
-  "canonical_onboarding_commit": "fe863e0fea4438514f7bed9e0fa627e9b6f302f8",
+  "canonical_onboarding_commit": "8304a67306f3c43ada9f1e16ce9ec472d9b84145",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
@@ -42,9 +42,9 @@
       "packaged_sha256": "7eb1ef4f0fc4de29b6f512e132e397aceba9f2afce3af057f22b49a7c5d4c2b3"
     },
     "agnes_dispatch/agnes_dispatch.py": {
-      "canonical_sha256": "97c0c58c3ee8124e5c8686e5752423dd8c1e4ef646cb38f1e66bfa803b88bec1",
+      "canonical_sha256": "28afa63e40fa2e723e04dd15642de11ec5b6cde188d1cbebde1bea8e604475ea",
       "match": true,
-      "packaged_sha256": "97c0c58c3ee8124e5c8686e5752423dd8c1e4ef646cb38f1e66bfa803b88bec1"
+      "packaged_sha256": "28afa63e40fa2e723e04dd15642de11ec5b6cde188d1cbebde1bea8e604475ea"
     },
     "agnes_dispatch/conftest.py": {
       "canonical_sha256": "4dd1600bbe35013839887619be8cc2f8d16f4b9ab107269adb412f4a95db1594",
@@ -92,9 +92,14 @@
       "packaged_sha256": "1627497557578182cab78b23b5a38ce9adfc96cbde64338a7ada2de77ed35fd5"
     },
     "agnes_plan/test_lyric_fidelity_repair.py": {
-      "canonical_sha256": "2581d8a39f164d830b4f6b2abd24ca444cd3ea9d11e49bc5215c9ae8e2d89716",
+      "canonical_sha256": "e9d32f2c4eab77663b27b895ede7aa41e2a2085f99c2744ab62159aab73c342c",
       "match": true,
-      "packaged_sha256": "2581d8a39f164d830b4f6b2abd24ca444cd3ea9d11e49bc5215c9ae8e2d89716"
+      "packaged_sha256": "e9d32f2c4eab77663b27b895ede7aa41e2a2085f99c2744ab62159aab73c342c"
+    },
+    "agnes_plan/test_screen_clip_end_to_end.py": {
+      "canonical_sha256": "9343280b1e58d23a5ae1fe55800863c3dddd096dcff2fc5db62f214c9198cb6a",
+      "match": true,
+      "packaged_sha256": "9343280b1e58d23a5ae1fe55800863c3dddd096dcff2fc5db62f214c9198cb6a"
     },
     "agnes_plan/test_storyboard_fidelity.py": {
       "canonical_sha256": "83bb2e773587d2e7587d4877bf430d48299f5f526c88cc0cc631022c4c2127b7",
@@ -1992,9 +1997,9 @@
       "packaged_sha256": "736475757a49d0c2de5daf86f8617008cffc0138764fb0244b558144b75d6d2c"
     },
     "intake_preflight/factory.py": {
-      "canonical_sha256": "bd442e28b982c38c25eb2d4d080b9283a1c83c9f416a76e0724417f037c261a4",
+      "canonical_sha256": "d46cf8de3502c7848348b8d9b38877b095cc8b0435e2011900a22412c9a29dbb",
       "match": true,
-      "packaged_sha256": "bd442e28b982c38c25eb2d4d080b9283a1c83c9f416a76e0724417f037c261a4"
+      "packaged_sha256": "d46cf8de3502c7848348b8d9b38877b095cc8b0435e2011900a22412c9a29dbb"
     },
     "intake_preflight/intake.py": {
       "canonical_sha256": "9ec06f6185b62f33c5d0640656add0fc1df2fb23714d45d2ee56cbf75e65e2d3",
@@ -2017,9 +2022,9 @@
       "packaged_sha256": "bec8a28260809dc8dd594ad5f0e25ffb21ec1de4238840e3516b8ce6c5898ca2"
     },
     "intake_preflight/stage_commands.json": {
-      "canonical_sha256": "6d4116782511dc3e4fdbe36d540bc327f3c1e10d592ac0a47458bc74b0378c67",
+      "canonical_sha256": "a0c27da6a845ce7e3b4faa3039ff84b6e3dcbe14099e5cea26aa30322ac6d00b",
       "match": true,
-      "packaged_sha256": "6d4116782511dc3e4fdbe36d540bc327f3c1e10d592ac0a47458bc74b0378c67"
+      "packaged_sha256": "a0c27da6a845ce7e3b4faa3039ff84b6e3dcbe14099e5cea26aa30322ac6d00b"
     },
     "intake_preflight/still_provenance.py": {
       "canonical_sha256": "e4745f32d2159640b17d2340ec68ae6066d6a664084db2962c90194f53d2a219",
@@ -2287,9 +2292,9 @@
       "packaged_sha256": "41bc13f7489253479b27791efef1dcda1fddac6af1909f7b08376c10182a612c"
     },
     "keyframes/still_writer.py": {
-      "canonical_sha256": "8d86d05cb1281c75b98fa21f11a9afffcf2ca29fa48b2130ad4d276c3ae4b08f",
+      "canonical_sha256": "520af5c84d774bb583584756969a0b1447d0247b2ba587666a6ae96aec2dc9ef",
       "match": true,
-      "packaged_sha256": "8d86d05cb1281c75b98fa21f11a9afffcf2ca29fa48b2130ad4d276c3ae4b08f"
+      "packaged_sha256": "520af5c84d774bb583584756969a0b1447d0247b2ba587666a6ae96aec2dc9ef"
     },
     "keyframes/test_keyframes.py": {
       "canonical_sha256": "44cfa50f50bf47b1dab7295ab1cacb6b8f684e7f13a92a9a7c0cd82b24081e3d",
@@ -4597,14 +4602,19 @@
       "packaged_sha256": "44b65cbafcb138f0a4e0c023ea6a4c6ef9eec1cfc9373d0ee4557c5c0f99ba41"
     },
     "story_arc/story_arc.py": {
-      "canonical_sha256": "f958841cd744c0284096ab135b457e963906ae7dbf3161c670364b744ff10540",
+      "canonical_sha256": "7e1c5c23a55fe0786efb22877482c7a0cc39948cfa2c221b6bd9710e0d1ce631",
       "match": true,
-      "packaged_sha256": "f958841cd744c0284096ab135b457e963906ae7dbf3161c670364b744ff10540"
+      "packaged_sha256": "7e1c5c23a55fe0786efb22877482c7a0cc39948cfa2c221b6bd9710e0d1ce631"
     },
     "story_arc/test_grounding_fidelity.py": {
       "canonical_sha256": "faa0733aa3e55ff1b291b5af90a24f910d7881b48c6efb4c25a394ade7545a76",
       "match": true,
       "packaged_sha256": "faa0733aa3e55ff1b291b5af90a24f910d7881b48c6efb4c25a394ade7545a76"
+    },
+    "story_arc/test_grounding_round4.py": {
+      "canonical_sha256": "38d8f19936a483afd88ca7b41d8992c6110d4fb624866f4ca88e7389c342325e",
+      "match": true,
+      "packaged_sha256": "38d8f19936a483afd88ca7b41d8992c6110d4fb624866f4ca88e7389c342325e"
     },
     "story_arc/test_method_anchors.py": {
       "canonical_sha256": "49b67fb9811cd971fa8dbfe06bec6d89cf11f03a92ef2736da3d0b96a5ab13cf",
@@ -5539,7 +5549,7 @@
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d6784c7fe45cda13e1d35ef331e20b00e055be7a262058e2d78944c18e57e62b"
+    "tree_sha256": "f133068a87e85a413951f76221ecc5773e8bdaf307b075f245dd7ef1c10b26aa"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
@@ -6286,8 +6296,8 @@
   },
   "summary": {
     "differ": 3,
-    "in_scope_files": 1102,
-    "match": 1092,
+    "in_scope_files": 1104,
+    "match": 1094,
     "only_canonical": 0,
     "only_packaged": 7
   },
