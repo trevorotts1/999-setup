@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "291dd2a560d332dbebfc2bc2321556e984ef4a1a",
+    "base_sha": "c8d2447d6991c3dafe4cf3dc187e233c57a02eba",
     "branch": "fix/s75-storyboard-fidelity-20261202 (main + Skill 75 v2.9.221)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
     "tree_sha256": "48864ceb894f116216982faf84b06822223e9c2c16007e1987dc36e06984a7fd"
   },
-  "canonical_onboarding_commit": "291dd2a560d332dbebfc2bc2321556e984ef4a1a",
+  "canonical_onboarding_commit": "c8d2447d6991c3dafe4cf3dc187e233c57a02eba",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
