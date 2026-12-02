@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "65c15aaed5484ffe566236c593669cd259b263b8",
-    "branch": "fix/s75-suite-agnes-answer-20261201 (main + Skill 75 v2.9.217)",
+    "base_sha": "82963b819e053c7263aefdf2142c5bc499ca8217",
+    "branch": "fix/s75-agnes-image-reply-20261201 (main + Skill 75 v2.9.218)",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "a9dcf31e17a1f16777d2692bf2e03e5a17ace74ce031e592a85c1be6464ea751"
+    "tree_sha256": "d589d84ed378ac6bf8bc222f39a74a96a6e397da0750b73369b953a922bbc93c"
   },
-  "canonical_onboarding_commit": "65c15aaed5484ffe566236c593669cd259b263b8",
+  "canonical_onboarding_commit": "82963b819e053c7263aefdf2142c5bc499ca8217",
   "exclusions": [
     "__pycache__/",
     "*.pyc"
@@ -41,14 +41,14 @@
       "packaged_sha256": "7eb1ef4f0fc4de29b6f512e132e397aceba9f2afce3af057f22b49a7c5d4c2b3"
     },
     "agnes_dispatch/agnes_dispatch.py": {
-      "canonical_sha256": "319a31020f53b318c6dd834c96fd2d9e178bcd0ef5d1acc56db51505632905a7",
+      "canonical_sha256": "dc9aacbb647bffe1e8d24c9c163f1a3354a0a27a08aab5703db9209de846ff2e",
       "match": true,
-      "packaged_sha256": "319a31020f53b318c6dd834c96fd2d9e178bcd0ef5d1acc56db51505632905a7"
+      "packaged_sha256": "dc9aacbb647bffe1e8d24c9c163f1a3354a0a27a08aab5703db9209de846ff2e"
     },
     "agnes_dispatch/test_agnes_dispatch.py": {
-      "canonical_sha256": "4d9a64bc2dbe87de621148b5a517aa6cc17973f3e5b11a20211ed68f78f94222",
+      "canonical_sha256": "381d562b4d10bf66d2ac0dccc98c944d22312ab620d48b9a95bc6ccbaab98a5d",
       "match": true,
-      "packaged_sha256": "4d9a64bc2dbe87de621148b5a517aa6cc17973f3e5b11a20211ed68f78f94222"
+      "packaged_sha256": "381d562b4d10bf66d2ac0dccc98c944d22312ab620d48b9a95bc6ccbaab98a5d"
     },
     "agnes_dispatch/test_quota_contract_s75_049.py": {
       "canonical_sha256": "60fd1ad18cbc8bcc5aa30f35b397593ff4d3ea96e4471b045e3212c76c2a6dc4",
@@ -1886,9 +1886,9 @@
       "packaged_sha256": "669a4d2849d02e2fbf8068eb3a9969d8a6356c1a2010949a8a9abc3dcd0704f9"
     },
     "heartbeat/test_run_watch_u2.py": {
-      "canonical_sha256": "21bcf02aec7d933850edf1fb236bd39517c92ffb62378a9fbe479f6fecdbc24b",
+      "canonical_sha256": "bd59f1954d6b0a2a4edf5462f203acbfd0baefee7dbc1b268f8aae86dd3b78d7",
       "match": true,
-      "packaged_sha256": "21bcf02aec7d933850edf1fb236bd39517c92ffb62378a9fbe479f6fecdbc24b"
+      "packaged_sha256": "bd59f1954d6b0a2a4edf5462f203acbfd0baefee7dbc1b268f8aae86dd3b78d7"
     },
     "hygiene/__init__.py": {
       "canonical_sha256": "863d044e2cb2bfc0434b81f5152a0377fdd9c23748a02373bdcafa076aa391bf",
@@ -5421,19 +5421,19 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch on main 65c15aaed, packaged = 999-setup working tree on origin/main bdbda5262; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
+  "generated_by": "regen_fp.py (headless): sha256 over scripts/core, canonical = onboarding branch head 82963b819, packaged = 999-setup working tree on origin/main c2a5b69a9; tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "bdbda5262f83f6a4e2729cd9f0129e3dfeb5318c",
+    "base_sha": "c2a5b69a9a46376a3b37c931d44f42652e3953a9",
     "branch": "main",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "32f4a8485523f8444dd3c78b1a979d7e8b250ea57b0344f36c6def820e7d1cdb"
+    "tree_sha256": "88321bf352f297c83c38c073a7e613afdcc0f29b41963d7cf0b3bd0955880ae8"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
@@ -6185,5 +6185,5 @@
     "only_canonical": 0,
     "only_packaged": 7
   },
-  "unit": "S75-SUITE-AGNES-ANSWER-V2.9.217"
+  "unit": "S75-AGNES-BAND-V2.9.216"
 }
