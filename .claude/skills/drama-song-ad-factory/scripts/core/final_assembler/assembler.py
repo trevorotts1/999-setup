@@ -1722,6 +1722,10 @@ def build_argv(plan, output, ffmpeg="ffmpeg", overlay=None):
     for src in overlay_sources:
         cmd += ["-i", src]
     fc = []
+    # ffmpeg 7.1's xfade refuses a link whose declared frame rate is 1/0;
+    # a plan with any dissolve therefore declares the master rate on every
+    # chain (see the per-chain comment below).
+    _needs_cfr = any(s.get("transition") != "none" for s in segs[1:])
     for i, s in enumerate(segs):
         # N-23 / S-28: a clip at another rate is matched to the native master
         # rate by plain `fps` frame repeat or drop -- NEVER minterpolate (the
@@ -1762,6 +1766,19 @@ def build_argv(plan, output, ffmpeg="ffmpeg", overlay=None):
         # interpolated H3 clip (timebase 1/30) cannot meet in xfade/concat
         # unless every chain ends on the same timebase.
         step += f"settb=1/{fps:g},"
+        # N-23 / ffmpeg 7.1 (Debian 13, arm64 pre-green image): trim+settb
+        # leave the link's declared frame rate at 1/0, and xfade refuses it
+        # -- "The inputs needs to be a constant frame rate; current rate of
+        # 1/0 is invalid" -- so a 24 fps master died at the first dissolve
+        # (FFMPEG_FAILED, rc 234, zero frames). ffmpeg 8/9 dropped that
+        # check, which is why the same test is green on the operator box.
+        # When the plan dissolves, declare the master rate on every chain:
+        # on a chain already at that rate `fps` is an identity copy (frame
+        # for frame, no drop, no repeat, never minterpolate), so an H3 clip
+        # still passes through untouched. concat plans need no declaration
+        # (settb alone matches them), so they keep the bare chain.
+        if _needs_cfr:
+            step += f"fps={fps:g},"
         # DEL-14: full height by crop-in (cover, then cut the overhang off,
         # top anchored), never a bare `scale=W:H` stretch and never a
         # padded or filled backdrop.
