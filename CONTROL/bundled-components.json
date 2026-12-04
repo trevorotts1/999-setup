@@ -1,6 +1,6 @@
 {
   "schema": "bundled-components@1",
-  "generatedBy": "CONTROL/bundled-skills.txt — surviving bundled skills registry (22; reconciled from the shipped tree)",
+  "generatedBy": "CONTROL/bundled-skills.txt — surviving bundled skills registry (23; reconciled from the shipped tree)",
   "generatedAt": "2026-11-13T00:00:00.000Z",
   "channel": {
     "default": "github-releases",
@@ -10,7 +10,9 @@
     "releases": 0,
     "activeChannel": "github-main",
     "pinEnv": "NINE_SETUP_REF",
-    "note": "GitHub Releases is the intended channel but is not implemented: zero releases exist, and every install path reads the moving main branch (AGENT_INSTALL.md section 4, .claude/skills/nine-router-setup/references/platform-macos.md 'Repository acquisition'). NINE_SETUP_REF selects a tag; an unresolvable tag is a hard failure and never falls back to main. Whether an approved release reaches clients automatically or only on operator choice is an owner decision not yet made."
+    "note": "GitHub Releases is the intended channel but is not implemented: zero releases exist, and every install path reads the moving main branch (AGENT_INSTALL.md section 4, .claude/skills/nine-router-setup/references/platform-macos.md 'Repository acquisition'). NINE_SETUP_REF selects a tag; an unresolvable tag is a hard failure and never falls back to main. CONTROL/release-pin.json records the tested version set (commit, per-skill version and digest) that a release must carry; installs should resolve NINE_SETUP_REF to that tested commit or its tag and never install from moving main. Whether an approved release reaches clients automatically or only on operator choice is an owner decision not yet made.",
+    "testedPin": "CONTROL/release-pin.json",
+    "installPolicy": "install from the tested pin only; never from moving main"
   },
   "runtimePins": {
     "vercel": {
@@ -207,6 +209,15 @@
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-upsell",
+        "license": "MIT (repo license)"
+      }
+    ],
+    "email-engine": [
+      {
+        "version": "v2.0.11",
+        "platform": "any",
+        "installFrom": "repo-tree",
+        "repoPath": ".claude/skills/email-engine",
         "license": "MIT (repo license)"
       }
     ],
