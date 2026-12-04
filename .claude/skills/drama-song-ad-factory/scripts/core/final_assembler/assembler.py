@@ -1737,25 +1737,33 @@ def build_argv(plan, output, ffmpeg="ffmpeg", overlay=None):
         # The end second trim + setpt re-assert the exact slot even on
         # the conform path, where frame repeat/drop can leave a rounding
         # frame.
-        pad_step = ""
+        # RL1 hold-to-slot pad, applied to the RAW stream BEFORE any trim or
+        # setpts. A BOUNDED clone pad, NOT `stop=-1`: ffmpeg 7.1.5 on arm64
+        # either deadlocks on an unbounded tpad (`stop=-1` against a later
+        # trim in -filter_complex never finished; measured 601 s vs a 600 s
+        # cap) or silently stops padding when the tpad sits after a trim or
+        # setpts (measured: the same 2 s clip rendered 1.97 s, not the slot).
+        # Pad-first with the hold computed from the slot terminates on every
+        # ffmpeg build and still lands on the exact slot (measured 10.000000
+        # for three 2 s clips in 3.333 s slots).
+        pad_first = ""
         if s.get("source_dur"):
             # margin-of-error floor: inside one frame of slot, no pad
             if s["source_dur"] < s["snapped_dur"] - fr:
-                pad_step = (f"tpad=stop_mode=clone:stop=-1,"
-                            f"trim=duration={s['snapped_dur']:.6f},")
+                hold_s = s["snapped_dur"] - s["source_dur"] + fr
+                pad_first = ("tpad=stop_mode=clone:stop_duration=%.6f,"
+                             % hold_s)
         if conform:
             # H3: the plain fps frame repeat/drop cannot extrapolate, so it
             # loses ~2 frames at the cut. Trim a margin in, conform, then trim
             # to the exact slot so the segment keeps its planned frame count.
-            step = (f"trim=duration={s['snapped_dur'] + 0.25:.6f},"
+            step = (f"{pad_first}"
+                    f"trim=duration={s['snapped_dur'] + 0.25:.6f},"
                     f"setpts=PTS-STARTPTS,{conform},"
-                    f"{pad_step}"
                     f"trim=duration={s['snapped_dur']:.6f},"
                     "setpts=PTS-STARTPTS,")
         else:
-            step = (f"trim=duration={s['snapped_dur']:.6f},"
-                    "setpts=PTS-STARTPTS,"
-                    f"{pad_step}"
+            step = (f"{pad_first}"
                     f"trim=duration={s['snapped_dur']:.6f},"
                     "setpts=PTS-STARTPTS,")
         # H3: a pass-through Kling clip (source timebase 1/15360) and an
