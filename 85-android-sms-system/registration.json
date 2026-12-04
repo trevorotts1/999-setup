@@ -1,0 +1,58 @@
+{
+  "schema": "blackceo.skill.registration/1",
+  "skill": {
+    "name": "android-sms-system",
+    "number": "85",
+    "number_final": true,
+    "number_source": "repository root directory 85-android-sms-system",
+    "directory": "85-android-sms-system",
+    "directory_source": "SKILL.md frontmatter name: android-sms-system",
+    "entry": "SKILL.md",
+    "version": "1.0.0",
+    "status": "repo-only-not-bundled"
+  },
+  "registration": {
+    "scope": "repository-local registration record only. This skill is NOT in CONTROL/bundled-skills.txt, so neither installer links it, and it is NOT in the vendored 23-ai-workforce-blueprint/skill-department-map.json, which stops at skill 84. No fleet rollout is claimed.",
+    "bundle_status": "not-bundled",
+    "bundle_decision": "Explicit decision (CHG-0128/CHG-0132): the 23-entry bundled registry stays at 23. Skill 85 ships in the repository tree as operational reference material; source presence is not proof of installation.",
+    "distribution": "repo-tree only",
+    "registered_at": "2026-12-04T15:00:58Z",
+    "base_commit": "a9f1ccb2320d3ffd44d2b1c87552b78de9ef803d"
+  },
+  "intended_owner_use": {
+    "intended_use": "Answer how-to, configuration and troubleshooting questions about myCRMSIM / CRM SIM, the Android SMS gateway app, SIM and sub-account assignment, Android SMS / iMessage / WhatsApp / RCS / voice, and CRM integrations (HighLevel, HubSpot, Zapier, Make, Salesforce, Zoho).",
+    "business_use": "customer support and delivery troubleshooting",
+    "recommended_departments": [
+      "technology-automation",
+      "customer-success"
+    ],
+    "catalog_owner_confirmed": false,
+    "note": "Recommendations only. No owning catalog role is confirmed, so this record does not claim one (RISK-0010: register explicit scope; do not claim a catalog owner exists today)."
+  },
+  "checks": [
+    {
+      "claim": "the skill folder exists in the shipped tree",
+      "check": "test -d 85-android-sms-system",
+      "result": "present",
+      "status": "confirmed"
+    },
+    {
+      "claim": "the skill's frontmatter name is android-sms-system",
+      "check": "awk 'NR<=6 && /^name:/' 85-android-sms-system/SKILL.md",
+      "result": "name: android-sms-system",
+      "status": "confirmed"
+    },
+    {
+      "claim": "the bundled registry does not list it",
+      "check": "grep -x 'android-sms-system\\|85-android-sms-system' CONTROL/bundled-skills.txt",
+      "result": "no match (exit 1)",
+      "status": "confirmed"
+    },
+    {
+      "claim": "the vendored department map stops at skill 84 and has no android-sms-system slug",
+      "check": "python3 -c on 23-ai-workforce-blueprint/skill-department-map.json",
+      "result": "number 85 absent, slug absent, 79 entries 01 through 84",
+      "status": "confirmed"
+    }
+  ]
+}

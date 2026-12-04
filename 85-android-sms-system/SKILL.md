@@ -13,6 +13,17 @@ myCRMSIM is a CRM-connected messaging platform that sends SMS, WhatsApp, iMessag
 
 This skill gives the agent a route into the 156-article offline documentation set so it can quote the real steps instead of inventing them. It is a pointer, not a copy. No article text is duplicated here.
 
+## Registration and Bundle Status
+
+This skill is registered in `85-android-sms-system/registration.json` (schema
+`blackceo.skill.registration/1`). Status: **repo-only, not bundled**. It is not
+listed in `CONTROL/bundled-skills.txt` and is not in the vendored
+`23-ai-workforce-blueprint/skill-department-map.json` (which stops at skill 84),
+so neither installer links it. Its presence in the tree is not proof that it is
+installed on any box. Intended use is myCRMSIM support answers with recommended
+departments Technology & Automation and Customer Success; no catalog owner is
+confirmed.
+
 ## When It Triggers
 
 Trigger on any of these, in help-desk or client-support phrasing:

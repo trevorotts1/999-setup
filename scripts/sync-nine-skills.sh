@@ -42,6 +42,7 @@ SRC="$HOME/.claude/skills"
 DST="${CLAUDE_CONFIG_DIR:-$HOME/.claude-nine}/skills"
 QUIET=0
 INSTALL=0
+MIGRATE=0
 
 say() { [ "$QUIET" -eq 1 ] || echo "$@"; }
 
@@ -65,10 +66,14 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --quiet) QUIET=1; shift ;;
     --install) INSTALL=1; shift ;;
+    --migrate) MIGRATE=1; shift ;;
     -h|--help)
-      say "usage: sync-nine-skills.sh [--quiet] [--install]"
+      say "usage: sync-nine-skills.sh [--quiet] [--install] [--migrate]"
       say "  --quiet    no output (the launcher passes this)"
       say "  --install  also place this script at \$HOME/.local/bin/sync-nine-skills.sh (mode 755)"
+      say "  --migrate  replace a stale REAL destination skill directory (older skill-version.txt)"
+      say "             with a symlink to the source copy, after moving the old copy to a backup."
+      say "             Without this flag stale copies are only warned about and left alone."
       exit 0
       ;;
     *) say "sync-nine-skills: ignoring unknown argument: $1"; shift ;;
@@ -98,20 +103,41 @@ if [ -d "$DST" ] && [ "$(cd "$SRC" && pwd -P)" = "$(cd "$DST" && pwd -P)" ]; the
 fi
 
 added=0
+migrated=0
 for path in "$SRC"/*/; do
   [ -d "$path" ] || continue
   name="$(basename "$path")"
   target="$DST/$name"
 
-  # A real dir already there = claude-nine's own copy. Leave it alone.
+  # A real dir already there = claude-nine's own copy. Leave it alone unless
+  # --migrate is asked for AND it is provably behind the source version.
   if [ -e "$target" ] && [ ! -L "$target" ]; then
     # A stale copy would otherwise stay invisible forever (this branch exits 0).
     if [ -f "$target/skill-version.txt" ] && [ -f "$path/skill-version.txt" ]; then
       dst_ver="$(tr -d ' \t\r\n' < "$target/skill-version.txt")"
       src_ver="$(tr -d ' \t\r\n' < "$path/skill-version.txt")"
       if [ -n "$dst_ver" ] && [ -n "$src_ver" ] && version_behind "$dst_ver" "$src_ver"; then
-        say "  ! WARN: skill $name is behind: destination $dst_ver < source $src_ver (not overwritten)"
+        if [ "$MIGRATE" -eq 1 ]; then
+          backup_root="${XDG_CACHE_HOME:-$HOME/.cache}/sync-nine-skills/backups"
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          backup="$backup_root/$name-$stamp"
+          if mkdir -p "$backup_root" 2>/dev/null && mv "$target" "$backup" 2>/dev/null; then
+            if ln -s "$SRC/$name" "$target" 2>/dev/null; then
+              say "  > migrated skill: $name ($dst_ver -> $src_ver; old copy at $backup)"
+              migrated=$((migrated + 1))
+            else
+              mv "$backup" "$target" 2>/dev/null || true
+              say "  ! WARN: could not link $name after backup; old copy restored"
+            fi
+          else
+            say "  ! WARN: could not back up $name; left unchanged"
+          fi
+        else
+          say "  ! WARN: skill $name is behind: destination $dst_ver < source $src_ver (not overwritten; run --migrate to replace it with a backup)"
+        fi
       fi
+    elif [ "$MIGRATE" -eq 1 ]; then
+      say "  . skip $name: no skill-version.txt on one side, cannot prove it is stale"
     fi
     continue
   fi
@@ -136,8 +162,8 @@ for target in "$DST"/*; do
   fi
 done
 
-if [ "$added" -gt 0 ] || [ "$pruned" -gt 0 ]; then
-  say "sync-nine-skills: +$added linked, -$pruned pruned ($(ls "$DST" | wc -l | tr -d ' ') total)."
+if [ "$added" -gt 0 ] || [ "$pruned" -gt 0 ] || [ "$migrated" -gt 0 ]; then
+  say "sync-nine-skills: +$added linked, ~$migrated migrated, -$pruned pruned ($(ls "$DST" | wc -l | tr -d ' ') total)."
 else
   say "sync-nine-skills: already in sync ($(ls "$DST" | wc -l | tr -d ' ') skills)."
 fi

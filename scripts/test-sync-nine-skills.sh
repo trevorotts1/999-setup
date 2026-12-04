@@ -111,5 +111,51 @@ else
   bad "re-run from the repo failed"
 fi
 
+# --- 5. --migrate: stale copied dir replaced with a backup ----------------
+mkdir -p "$H/.claude/skills/migrate-me" "$H/.claude-nine/skills/migrate-me"
+printf '2.0.0\n' >"$H/.claude/skills/migrate-me/skill-version.txt"
+printf '# new source\n' >"$H/.claude/skills/migrate-me/SKILL.md"
+printf '1.0.0\n' >"$H/.claude-nine/skills/migrate-me/skill-version.txt"
+printf '# old copied directory\n' >"$H/.claude-nine/skills/migrate-me/SKILL.md"
+
+clean_env HOME="$H" bash "$STEP" --quiet >/dev/null 2>&1
+if [ -d "$H/.claude-nine/skills/migrate-me" ] && [ ! -L "$H/.claude-nine/skills/migrate-me" ]; then
+  ok "ordinary sync preserves a stale copied directory (no --migrate)"
+else
+  bad "ordinary sync changed a stale copied directory without --migrate"
+fi
+
+if clean_env HOME="$H" XDG_CACHE_HOME="$work/cache" bash "$STEP" --migrate \
+     >"$work/migrate.txt" 2>&1; then
+  ok "--migrate exits 0"
+else
+  bad "--migrate failed: $(tr '\n' ' ' <"$work/migrate.txt")"
+fi
+if [ -L "$H/.claude-nine/skills/migrate-me" ] &&
+   [ "$(readlink "$H/.claude-nine/skills/migrate-me")" = "$H/.claude/skills/migrate-me" ]; then
+  ok "--migrate replaces the stale copy with a symlink to the source"
+else
+  bad "--migrate did not replace the stale copy with a symlink"
+fi
+if grep -rq 'old copied directory' "$work/cache/sync-nine-skills/backups" 2>/dev/null; then
+  ok "--migrate keeps the replaced copy in a backup"
+else
+  bad "--migrate did not keep a backup of the replaced copy"
+fi
+
+# A destination NEWER than the source must never be migrated.
+mkdir -p "$H/.claude/skills/newer-own" "$H/.claude-nine/skills/newer-own"
+printf '1.0.0\n' >"$H/.claude/skills/newer-own/skill-version.txt"
+printf '# source\n' >"$H/.claude/skills/newer-own/SKILL.md"
+printf '9.0.0\n' >"$H/.claude-nine/skills/newer-own/skill-version.txt"
+printf '# newer local copy\n' >"$H/.claude-nine/skills/newer-own/SKILL.md"
+clean_env HOME="$H" XDG_CACHE_HOME="$work/cache" bash "$STEP" --migrate >/dev/null 2>&1
+if [ ! -L "$H/.claude-nine/skills/newer-own" ] &&
+   grep -q 'newer local copy' "$H/.claude-nine/skills/newer-own/SKILL.md"; then
+  ok "--migrate never replaces a destination that is not behind"
+else
+  bad "--migrate replaced a destination that was not behind"
+fi
+
 printf '\nSUITES (sync-nine-skills): %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
