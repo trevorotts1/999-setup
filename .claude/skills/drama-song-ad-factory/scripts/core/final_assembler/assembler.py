@@ -1773,18 +1773,30 @@ def build_argv(plan, output, ffmpeg="ffmpeg", overlay=None):
                   f"concat=n={len(segs)}:v=1:a=0[vout]")
         vlast = "[vout]"
     else:
-        prev = "[v0]"
+        # xfade refuses a stream whose declared frame rate is 1/0: settb=
+        # pins the timebase but not the rate, and an equal-fps clip above
+        # spliced no conform "fps=" at all. ffmpeg 7.1.5 (Debian aarch64,
+        # the arm64 pregreen image) enforces this and aborts with
+        # "The inputs needs to be a constant frame rate; current rate of
+        # 1/0 is invalid"; older x86 builds tolerated it. Declare the rate
+        # on each xfade/concat input in its OWN link, so the per-segment
+        # conform chains stay untouched. fps=<timeline> is a pass-through
+        # when the clip is already at that rate (no frames added or
+        # dropped, lengths unchanged).
+        for i in range(len(segs)):
+            fc.append(f"[v{i}]fps={fps:g}[c{i}]")
+        prev = "[c0]"
         for i in range(1, len(segs)):
             s = segs[i]
             if s["transition"] == "none":
                 # hard join: concat the chain so far with the next clip
-                fc.append(f"{prev}[v{i}]concat=n=2:v=1:a=0[x{i}]")
+                fc.append(f"{prev}[c{i}]concat=n=2:v=1:a=0[x{i}]")
                 prev = f"[x{i}]"
             else:
                 start_frame = (s["offset_frames"] -
                                s.get("xfade_frames", 0))
                 offset = start_frame / fps
-                fc.append(f"{prev}[v{i}]xfade=transition="
+                fc.append(f"{prev}[c{i}]xfade=transition="
                           f"{s.get('xfade_kind') or 'fade'}:"
                           f"duration={s['xfade_dur']:.6f}:"
                           f"offset={offset:.6f}[x{i}]")
