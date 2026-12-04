@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "bc6c5ca3872ed04e3efa8119254f982f0bc0566a",
+    "base_sha": "1f41572a5ee27ba40b4c90af89384fc46db84ad4",
     "branch": "fix/skill75-h3-two-anchors-r2",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "0a34e765ced5234147d12368b43f71cdf14251ad55c0f08386a6d7976fd19639"
+    "tree_sha256": "2492cab57efcdc5beee1b5e9dc7a9e4593abb71bb29398548a8d93b12ab44c84"
   },
-  "canonical_onboarding_commit": "bc6c5ca3872ed04e3efa8119254f982f0bc0566a",
+  "canonical_onboarding_commit": "1f41572a5ee27ba40b4c90af89384fc46db84ad4",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
@@ -1962,9 +1962,9 @@
       "packaged_sha256": "736475757a49d0c2de5daf86f8617008cffc0138764fb0244b558144b75d6d2c"
     },
     "intake_preflight/factory.py": {
-      "canonical_sha256": "c98ca87265be2430981b07bb9d0260ecaac6be08f2544200b5382893279b12ba",
+      "canonical_sha256": "15c545fb22d54b739d9084d65095d6bffea7765fb4db1796e1a08dbd7d2af18f",
       "match": true,
-      "packaged_sha256": "c98ca87265be2430981b07bb9d0260ecaac6be08f2544200b5382893279b12ba"
+      "packaged_sha256": "15c545fb22d54b739d9084d65095d6bffea7765fb4db1796e1a08dbd7d2af18f"
     },
     "intake_preflight/intake.py": {
       "canonical_sha256": "9ec06f6185b62f33c5d0640656add0fc1df2fb23714d45d2ee56cbf75e65e2d3",
@@ -2192,14 +2192,14 @@
       "packaged_sha256": "a055e800d762a9fd33e403d6ad154c4ba745a56d509de16e55596eccaf0c3a61"
     },
     "intake_preflight/test_storyboard_planning_artifacts.py": {
-      "canonical_sha256": "535b35ea8cc7bc85b109e7449fb83b37d0b70aa243ce7be0fccc107658f3771c",
+      "canonical_sha256": "a1cac3ee8d2292b5ccdfb78e6197645e33ad785d9b44ce2bd30195234e8d7e1e",
       "match": true,
-      "packaged_sha256": "535b35ea8cc7bc85b109e7449fb83b37d0b70aa243ce7be0fccc107658f3771c"
+      "packaged_sha256": "a1cac3ee8d2292b5ccdfb78e6197645e33ad785d9b44ce2bd30195234e8d7e1e"
     },
     "intake_preflight/test_studio_multi_shot_s75_072.py": {
-      "canonical_sha256": "c91d5a0c7b5e661afe4ea6b2a96db05377c768148bc9f912ad4db4bca625c323",
+      "canonical_sha256": "5ca69fde2ec09da6367ac8cc0043cdeb774714c263095d4bcc9a36047085c3b8",
       "match": true,
-      "packaged_sha256": "c91d5a0c7b5e661afe4ea6b2a96db05377c768148bc9f912ad4db4bca625c323"
+      "packaged_sha256": "5ca69fde2ec09da6367ac8cc0043cdeb774714c263095d4bcc9a36047085c3b8"
     },
     "intake_preflight/test_studio_publish_paths_s75_037.py": {
       "canonical_sha256": "4760160cbdb49171b799f85d69430f5a5b5aad322931037afee86068c6c0c9f0",
@@ -5499,7 +5499,7 @@
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "2fc67cf45f2784db456ebc7ffae99cb2e55fa963b1f1c41ae255cf404a03cc77"
+    "tree_sha256": "d6788e0eab781f27f2a103138eaed3d0c60348fd8ccddad51166d0aa9c19e68a"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
