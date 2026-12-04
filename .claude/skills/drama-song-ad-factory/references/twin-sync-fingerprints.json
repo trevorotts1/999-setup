@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "82685aaccea6013a5ab1d6df8102b5072f099cfe",
+    "base_sha": "b59597b005892a522114e76615574376ff3071d6",
     "branch": "fix/skill75-h3-two-anchors-r2",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "0f60f354bf9cb247c9a00f91cbb84ca92e2e799b82db5ad8407574f87801ced7"
+    "tree_sha256": "d11d2c4101e6ca33c2b164569880ee376c28bad17e1711374f48d70b6329d1fe"
   },
-  "canonical_onboarding_commit": "82685aaccea6013a5ab1d6df8102b5072f099cfe",
+  "canonical_onboarding_commit": "b59597b005892a522114e76615574376ff3071d6",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
@@ -1127,9 +1127,9 @@
       "packaged_sha256": "c95ac8a1baea3bc2020fc2d105137a76767c501feb392f6f1a5c732b6be86293"
     },
     "choice_card/video_models/video_models.py": {
-      "canonical_sha256": "c600837beecafab6a420125343f6dde6b366becb31e305ac5a37e32d3188ff4e",
+      "canonical_sha256": "0c3d3bfe6745a26099dbdeea478697f0eacb1c59b447e12c435160f60b4c250e",
       "match": true,
-      "packaged_sha256": "c600837beecafab6a420125343f6dde6b366becb31e305ac5a37e32d3188ff4e"
+      "packaged_sha256": "0c3d3bfe6745a26099dbdeea478697f0eacb1c59b447e12c435160f60b4c250e"
     },
     "client_acceptance.py": {
       "canonical_sha256": "67fe60562763070971fdbe1a9c73236fadbebdbd55e7711f4602b164baa73943",
@@ -1867,9 +1867,9 @@
       "packaged_sha256": "9bca363e51fe4599e4cbc19a30594a6db90f8de1df0326f982e71ccd5b8399c9"
     },
     "frame_support/frame_support.py": {
-      "canonical_sha256": "29a5e71842ec7fdaa2a0a43c2e24890f85956d38aeab3320616f0fc0c72915d0",
+      "canonical_sha256": "5b59c905560d46158fad6c8cd59c1c9eaf826f828acdd8894f6e20a8c26c7e0a",
       "match": true,
-      "packaged_sha256": "29a5e71842ec7fdaa2a0a43c2e24890f85956d38aeab3320616f0fc0c72915d0"
+      "packaged_sha256": "5b59c905560d46158fad6c8cd59c1c9eaf826f828acdd8894f6e20a8c26c7e0a"
     },
     "frame_support/test_frame_paths.py": {
       "canonical_sha256": "81233390e9d4e1203a0fea6f8ceeb68023dac58ab99666063de4669bb4fcc32c",
@@ -2237,9 +2237,9 @@
       "packaged_sha256": "e47cfe536992468a7ffd966ca9e49f6480d525d44273718fdad14a1ef9017530"
     },
     "keyframes/keyframes.py": {
-      "canonical_sha256": "bb2c648a0fd80e7b1050703607acf352f8ad12b9ae6d00b4ab526abf0a701d3e",
+      "canonical_sha256": "96d2caee73673cf304d05dfa52ae5ff97e365d711a7324032dd35a096a4a714d",
       "match": true,
-      "packaged_sha256": "bb2c648a0fd80e7b1050703607acf352f8ad12b9ae6d00b4ab526abf0a701d3e"
+      "packaged_sha256": "96d2caee73673cf304d05dfa52ae5ff97e365d711a7324032dd35a096a4a714d"
     },
     "keyframes/picture_lock.py": {
       "canonical_sha256": "44b1b688604a2560510e8370bf456eee10413eeba0cb78566d1d3ba3fefe89f3",
@@ -2262,9 +2262,9 @@
       "packaged_sha256": "dfa49320038cdf93a4413a8c35ce93930e47550694b65fbb11d5c9ab1cf60458"
     },
     "keyframes/test_keyframes.py": {
-      "canonical_sha256": "1fedf4b398297e807fe91a34175dc7ad97a46626422ff3264f4fcb70ea5fe238",
+      "canonical_sha256": "f101861059d90fdb396c47d870ea2cc640a169293f0b1d16d3649ca78447f935",
       "match": true,
-      "packaged_sha256": "1fedf4b398297e807fe91a34175dc7ad97a46626422ff3264f4fcb70ea5fe238"
+      "packaged_sha256": "f101861059d90fdb396c47d870ea2cc640a169293f0b1d16d3649ca78447f935"
     },
     "keyframes/test_picture_prompt_n121.py": {
       "canonical_sha256": "dc287900967f491c2b0773d8604e0f80ac9cd51cc9bfb5abca13b73a9ca4ed2b",
@@ -2362,9 +2362,9 @@
       "packaged_sha256": "fa1f54a1d88d06e9a3cda4e2b4407c44a021c98436c372ed4f4e90e38844a16e"
     },
     "kie_dispatch/test_provider_frame_binding.py": {
-      "canonical_sha256": "4982457eb76433f9d6615401e394e1719ba8d8fad898bb22b1c8e33ad5a6f0b8",
+      "canonical_sha256": "dfda735424612c4b2dcf856f1ccdeff9f238b428c1e3f620738d8387602cc8c4",
       "match": true,
-      "packaged_sha256": "4982457eb76433f9d6615401e394e1719ba8d8fad898bb22b1c8e33ad5a6f0b8"
+      "packaged_sha256": "dfda735424612c4b2dcf856f1ccdeff9f238b428c1e3f620738d8387602cc8c4"
     },
     "kie_dispatch/test_qc_docs_host.py": {
       "canonical_sha256": "4c9ce447c8ae6c4fb1910d99896f1286a36a061ee72e56144eb9e08de12dbb5b",
@@ -3616,36 +3616,6 @@
       "match": true,
       "packaged_sha256": "cd32d3f62ee7387f10e3a7f58f4dbe818ad023aaf0ab0393b1540c495a3010c8"
     },
-    "scripts/core/frame_support/frame_support.py": {
-      "canonical_sha256": "5b59c905560d46158fad6c8cd59c1c9eaf826f828acdd8894f6e20a8c26c7e0a",
-      "match": true,
-      "packaged_sha256": "5b59c905560d46158fad6c8cd59c1c9eaf826f828acdd8894f6e20a8c26c7e0a"
-    },
-    "scripts/core/keyframes/keyframes.py": {
-      "canonical_sha256": "96d2caee73673cf304d05dfa52ae5ff97e365d711a7324032dd35a096a4a714d",
-      "match": true,
-      "packaged_sha256": "96d2caee73673cf304d05dfa52ae5ff97e365d711a7324032dd35a096a4a714d"
-    },
-    "scripts/core/keyframes/test_keyframes.py": {
-      "canonical_sha256": "f101861059d90fdb396c47d870ea2cc640a169293f0b1d16d3649ca78447f935",
-      "match": true,
-      "packaged_sha256": "f101861059d90fdb396c47d870ea2cc640a169293f0b1d16d3649ca78447f935"
-    },
-    "scripts/core/kie_dispatch/test_provider_frame_binding.py": {
-      "canonical_sha256": "dfda735424612c4b2dcf856f1ccdeff9f238b428c1e3f620738d8387602cc8c4",
-      "match": true,
-      "packaged_sha256": "dfda735424612c4b2dcf856f1ccdeff9f238b428c1e3f620738d8387602cc8c4"
-    },
-    "scripts/core/storyboard_director/approval_runner.py": {
-      "canonical_sha256": "eb153e0c3870a43c13ee0eee7cba1d3da6d5a9b128382c8aa5479a7f1b1bf236",
-      "match": true,
-      "packaged_sha256": "eb153e0c3870a43c13ee0eee7cba1d3da6d5a9b128382c8aa5479a7f1b1bf236"
-    },
-    "scripts/core/storyboard_director/test_approval_runner.py": {
-      "canonical_sha256": "609e385039ac044d0df5a0392cbf3e757a206385e8f4408539f351de95ed3890",
-      "match": true,
-      "packaged_sha256": "609e385039ac044d0df5a0392cbf3e757a206385e8f4408539f351de95ed3890"
-    },
     "shot_planner/__init__.py": {
       "canonical_sha256": "cb7f48e97de5a2076241aa545596adfb975e2cc0cf48f79e399add05972fccb5",
       "match": true,
@@ -4732,9 +4702,9 @@
       "packaged_sha256": "235d99026e0737ceb45cfabdeb0d93b4752d41b263fd5e945b14fb600ec605a6"
     },
     "storyboard_director/approval_runner.py": {
-      "canonical_sha256": "7069f068a322b8e5f58fdce834d041b4817f0f0fb5f070f38afa25703cc37f05",
+      "canonical_sha256": "eb153e0c3870a43c13ee0eee7cba1d3da6d5a9b128382c8aa5479a7f1b1bf236",
       "match": true,
-      "packaged_sha256": "7069f068a322b8e5f58fdce834d041b4817f0f0fb5f070f38afa25703cc37f05"
+      "packaged_sha256": "eb153e0c3870a43c13ee0eee7cba1d3da6d5a9b128382c8aa5479a7f1b1bf236"
     },
     "storyboard_director/approve_once.py": {
       "canonical_sha256": "2863f817d359424b7f36a15a405414f8bb9c7217890d60595438c6ef0c60b5ce",
@@ -4762,9 +4732,9 @@
       "packaged_sha256": "40d1f7d36cd33ed0af92c13bf616a219f7cc72d200cd3a8d4201336ad628e35a"
     },
     "storyboard_director/test_approval_runner.py": {
-      "canonical_sha256": "a8b7f08d6bbe406697a1dfe0954431b93cd17c67d6dd9a3dd4b7e39abbfa67bb",
+      "canonical_sha256": "609e385039ac044d0df5a0392cbf3e757a206385e8f4408539f351de95ed3890",
       "match": true,
-      "packaged_sha256": "a8b7f08d6bbe406697a1dfe0954431b93cd17c67d6dd9a3dd4b7e39abbfa67bb"
+      "packaged_sha256": "609e385039ac044d0df5a0392cbf3e757a206385e8f4408539f351de95ed3890"
     },
     "storyboard_director/test_approval_runner_u2.py": {
       "canonical_sha256": "bb573da242a0d9ac28eb2f9848b56da1cd4b31237ee21b1bc040b60daa2141c5",
@@ -5499,7 +5469,7 @@
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d90a149b91ce4591f3f9900c691c34c3a56f88de6aea7668c595e20fc6cac9d4"
+    "tree_sha256": "fc4c6feba39f2acd82f4ee4e062ac886204a6efbb5a7ef3997c5545a32a67932"
   },
   "pre_sync_999_main_divergence_from_canonical": {
     "cc_sync.py": {
