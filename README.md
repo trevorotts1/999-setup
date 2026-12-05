@@ -1,7 +1,11 @@
 # 999-setup
 
-> **Skill 75 v2.9.220 — in step with the onboarding canonical** (its music duration
-> and lyric rules have matched canonical since v2.9.99). The
+> **Skill 75 v2.9.222 — H3 start and end frames, or a separate reference route.**
+> H3 image-to-video submits both approved pictures of the same shot in one request.
+> Reference-to-video uses up to nine approved images without those anchor fields.
+> Lip-sync, quotas and existing client runs are unchanged.
+>
+> The previously shipped music duration and lyric rules are unchanged. The
 > duration decision, its outcome and correction classification, the one constraint
 > policy and the one duration table are now in this distribution, so a take within
 > the overshoot allowance is preserved with a warning instead of being refused, a
