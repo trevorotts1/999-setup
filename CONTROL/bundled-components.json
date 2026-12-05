@@ -106,7 +106,7 @@
     ],
     "drama-song-ad-factory": [
       {
-        "version": "v2.9.220",
+        "version": "v2.9.222",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/drama-song-ad-factory",
