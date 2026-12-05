@@ -2,14 +2,14 @@
   "algorithm": "sha256",
   "artifact": "twin-sync-fingerprints",
   "canonical": {
-    "base_sha": "b59597b005892a522114e76615574376ff3071d6",
-    "branch": "fix/skill75-h3-two-anchors-r2",
+    "base_sha": "7a192c47817836618edf0d5fc850ba9e1dbb5094",
+    "branch": "main",
     "label": "ONBOARDING_CANONICAL",
     "repo": "trevorotts1/openclaw-onboarding",
     "tree": "75-drama-song-ad-factory/scripts/core/",
-    "tree_sha256": "d11d2c4101e6ca33c2b164569880ee376c28bad17e1711374f48d70b6329d1fe"
+    "tree_sha256": "3252781434f11f23b507f15e48238eeeb273a0711fbd656ae66d5cfb862538ab"
   },
-  "canonical_onboarding_commit": "b59597b005892a522114e76615574376ff3071d6",
+  "canonical_onboarding_commit": "7a192c47817836618edf0d5fc850ba9e1dbb5094",
   "exclusions": [
     "__pycache__/",
     "*.pyc",
@@ -1377,8 +1377,8 @@
       "packaged_sha256": "395f6d5bc15a0f0e62afcf2b01535640806ff3d78cbf2cb565366896b1452692"
     },
     "delivery_checklist/delivery_checklist.py": {
-      "canonical_sha256": "7328a4756d5723287a3a569d07f68ac95a7065342b2f17761702ff92bfd19f9a",
-      "match": false,
+      "canonical_sha256": "66906d1044d6df3b04c49241367a427fe9eca47e9437ac3dda95a2e9452d9aef",
+      "match": true,
       "packaged_sha256": "66906d1044d6df3b04c49241367a427fe9eca47e9437ac3dda95a2e9452d9aef"
     },
     "delivery_checklist/delivery_gate.py": {
@@ -1652,8 +1652,8 @@
       "packaged_sha256": "549f663decf05727276c17e1fa6ea99472e24fe08c674ebd830eb9d0da04a51f"
     },
     "final_assembler/assembler.py": {
-      "canonical_sha256": "2d299c2d8b5632995a26a4c5601b0da34c13545920889f0f6dc8b453f5cc13ca",
-      "match": false,
+      "canonical_sha256": "0695d192a4bd04912485f15080e4d55931f651a632060fd8f8fbd8227cd4fee0",
+      "match": true,
       "packaged_sha256": "0695d192a4bd04912485f15080e4d55931f651a632060fd8f8fbd8227cd4fee0"
     },
     "final_assembler/captions_burn.py": {
@@ -1742,8 +1742,8 @@
       "packaged_sha256": "39e4bcdda8762bfcd5a217ea32ba0e9ced7b04841ac75620a1f57ae96b8eea8e"
     },
     "final_assembler/test_final_reliability_v2973.py": {
-      "canonical_sha256": "4ba2f74d002749054dee1af98f27129df30a8d6fdcc2a8e2e393b0e1f33d307c",
-      "match": false,
+      "canonical_sha256": "fbe56df1e573417c178d8e77db5cdfa343c0b41dc732d410b1d9ba2900ce91a7",
+      "match": true,
       "packaged_sha256": "fbe56df1e573417c178d8e77db5cdfa343c0b41dc732d410b1d9ba2900ce91a7"
     },
     "final_assembler/test_fps_conform.py": {
@@ -1752,8 +1752,8 @@
       "packaged_sha256": "2e255704d4e5d60586457491b78b94bdb31ad3328ada5b5fd8b6584062c93f2c"
     },
     "final_assembler/test_fps_h3.py": {
-      "canonical_sha256": "d00e2473affc7a56538cf49387d49c2dcb8659587df3107bcb88a7cac5755930",
-      "match": false,
+      "canonical_sha256": "0d9d19054696e971120ab656bd3e4b1b81485db02e5c2608bb08149e8b3e336f",
+      "match": true,
       "packaged_sha256": "0d9d19054696e971120ab656bd3e4b1b81485db02e5c2608bb08149e8b3e336f"
     },
     "final_assembler/test_frame_text_f9.py": {
@@ -1907,8 +1907,8 @@
       "packaged_sha256": "fb7967b7edce3ef924e74d6f450c35488eb6e8ddac0d9469abc2582e122d70c4"
     },
     "heartbeat/test_run_watch.py": {
-      "canonical_sha256": "06eb3484e4a36b4a9baf450867ed4c8c2ae10d03bc5deca1d7752075ed8846a5",
-      "match": false,
+      "canonical_sha256": "7892869abe455ecd8cfee27fdc453475102e3df61d907ad01b7f5d9e2d22f650",
+      "match": true,
       "packaged_sha256": "7892869abe455ecd8cfee27fdc453475102e3df61d907ad01b7f5d9e2d22f650"
     },
     "heartbeat/test_run_watch_u2.py": {
@@ -2172,8 +2172,8 @@
       "packaged_sha256": "3f6fef2348cfb217fcadec26c828a1522b1b0a448bce85d1959c502aac0ff33e"
     },
     "intake_preflight/test_stage_machine_w02u1.py": {
-      "canonical_sha256": "d65fe5301fbebc21b43efd477362a722fef6b94d979743cb767a071d640e231e",
-      "match": false,
+      "canonical_sha256": "a99f1da76fd84919697d3276060bc87c370ce4671c4492b20fdb1dc6afdd8966",
+      "match": true,
       "packaged_sha256": "a99f1da76fd84919697d3276060bc87c370ce4671c4492b20fdb1dc6afdd8966"
     },
     "intake_preflight/test_stale_session_v2973.py": {
@@ -2217,8 +2217,8 @@
       "packaged_sha256": "219c6535aa519cc009b7e66c8a529e4a05c25e81007193754c5d80d8a45b4dfa"
     },
     "intake_preflight/test_wal_ro_b5.py": {
-      "canonical_sha256": "95bb9b29d62e4a152052ffb6e247cd41d962dd2a499c1728e89ab5254b43ec38",
-      "match": false,
+      "canonical_sha256": "f1eb4e725eda8e71f681906a1badbddc79f8948b3806b63ab59e0310b6f5e34d",
+      "match": true,
       "packaged_sha256": "f1eb4e725eda8e71f681906a1badbddc79f8948b3806b63ab59e0310b6f5e34d"
     },
     "intake_preflight/wait_for_stage.py": {
@@ -2922,8 +2922,8 @@
       "packaged_sha256": "1360502e989c10a9a984017b0bcdd0803fa5110d44b5c27833e83e0d7a593224"
     },
     "music_styles/recipes/acoustic-pop.json": {
-      "canonical_sha256": "fbdb6fc0aaed0310c3337fc5117e49136151d8b94f59fe6ef191e0bc2144ddbd",
-      "match": false,
+      "canonical_sha256": "158782128451c4497ec2ecd46ab8b2771e1dff1b4ee14a636b759a8e3a68225d",
+      "match": true,
       "packaged_sha256": "158782128451c4497ec2ecd46ab8b2771e1dff1b4ee14a636b759a8e3a68225d"
     },
     "music_styles/recipes/afro-soul.json": {
@@ -2952,8 +2952,8 @@
       "packaged_sha256": "19220f7fbb0b9c700f4e4d39b98b18a550cc2dd624fa88119fd8b4e9846ec436"
     },
     "music_styles/recipes_s75_t22.py": {
-      "canonical_sha256": "3576e38d769a550fc3f12626f3810c3749d132f543efe59e44f397cf2d64e250",
-      "match": false,
+      "canonical_sha256": "8307843cd43e2c100313c0e6260c055693787c58347c1a7303f2a447d3f7079f",
+      "match": true,
       "packaged_sha256": "8307843cd43e2c100313c0e6260c055693787c58347c1a7303f2a447d3f7079f"
     },
     "music_styles/style_targets.py": {
@@ -3162,8 +3162,8 @@
       "packaged_sha256": "3d078b2610e6a56eeba4a8deaa9086c2ba051f17588049cd806d3c98459635ba"
     },
     "prompt_templates/test_docs_u12.py": {
-      "canonical_sha256": "c93aad5bc047cbe51b98a8ef389e3da94d1e0a992990a92928b61400bfe22591",
-      "match": false,
+      "canonical_sha256": "3ed27e3b0028b405fe5a8a964e37350d206b2b09b9d2f22d86385e4e3b53e49c",
+      "match": true,
       "packaged_sha256": "3ed27e3b0028b405fe5a8a964e37350d206b2b09b9d2f22d86385e4e3b53e49c"
     },
     "prompt_templates/test_docs_u15i.py": {
@@ -5047,8 +5047,8 @@
       "packaged_sha256": "db7672de711f1b29f37a8ca791916422f4278f0b1d19201185710bbe67042dcd"
     },
     "suno_recipe/test_recipes_instruction_payload.py": {
-      "canonical_sha256": "eac803c594fd0135f885c102dcba33b7c1332645fbb85a27abc78b6d25137f9d",
-      "match": false,
+      "canonical_sha256": "2bc514d57852e5b62d2f64d8f32d9e6ec2dfd6a8ae427b2824540f5f9c212dcd",
+      "match": true,
       "packaged_sha256": "2bc514d57852e5b62d2f64d8f32d9e6ec2dfd6a8ae427b2824540f5f9c212dcd"
     },
     "suno_recipe/test_suno_recipe.py": {
@@ -5457,15 +5457,15 @@
       "packaged_sha256": "8340b67b35f126861b29cf1cf98fa2d6e0f94980b9d5acbc33f0baa560e8c797"
     }
   },
-  "generated_by": "Pinned canonical git tree and packaged git base plus candidate patch. Raw file SHA256; tree SHA256 hashes path then hash, each newline-terminated in sorted path order.",
+  "generated_by": "regen_fp.py (headless): sha256 over the working-tree files of scripts/core (no caches), canonical = onboarding origin/main 7a192c478, packaged = 999 branch fix/wfc-f26-repkg75 (base origin/main aaa5fe8f5); tree_sha256 = sha256 of \"path\\nsha\\n\" lines in sorted path order",
   "layout_alias_added": {
     ".claude/skills/68-kie-audio": "symlink -> ../../installer-registration/helpers/68-kie-audio; makes scripts/core/test_music_createtask_ww30.py WW30-4a/4b (the INSTALLED skills-root layout) resolve in a bare checkout",
     "shared-bridge (adopted wave 1 layout)": "shared-bridge is a REAL directory in 999-setup, byte-identical to the canonical shared-bridge/ tree (the wave 1 layout). It is no longer a symlink to ../drama-studio, so no layout alias is needed for the studio channel lookup in scripts/core/choice_card/intake_card/channel_send.py."
   },
   "normalisation": "none - raw file bytes are hashed with sha256; the two exclusions above are applied identically on both sides. No line-ending, whitespace or generated-marker rewriting.",
   "packaged": {
-    "base_sha": "66d1d66bd17d5fa75a74624298ee158bdc5839d7",
-    "branch": "fix/skill75-h3-two-anchors (candidate patch applied to base)",
+    "base_sha": "aaa5fe8f517d8f55d06e2dac56c5467da5453f35",
+    "branch": "fix/wfc-f26-repkg75",
     "label": "999_PACKAGED",
     "repo": "trevorotts1/999-setup",
     "tree": ".claude/skills/drama-song-ad-factory/scripts/core/",
@@ -6215,11 +6215,11 @@
     "why": "The Option-3 runner (`.claude/skills/drama-studio/option3_runner.py`) puts `<skill root>/studio_bridge.py` in its scoped command, and with CLAUDE_PLUGIN_ROOT / DRAMA_STUDIO_SKILL_ROOT unset the skill root is the drama-studio folder itself. The bridge is the U5 shared studio bridge whose canonical home is onboarding skill 75's `shared-bridge/`; studio_bridge.py imports its sibling studio_claim.py, so both must be present. A 999 install must receive the actual bridge bytes, never a bare reference."
   },
   "summary": {
-    "differ": 11,
     "in_scope_files": 1088,
-    "match": 1070,
+    "match": 1081,
+    "differ": 0,
     "only_canonical": 0,
     "only_packaged": 7
   },
-  "unit": "S75-H3-TWO-ANCHORS-V2.9.222"
+  "unit": "S75-FFMPEG71-REPKG-V2.9.223"
 }
