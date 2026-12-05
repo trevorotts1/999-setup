@@ -6,22 +6,22 @@ byte copy. Do not edit it here: a local edit is drift, and `--check` fails
 on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `pd/fl13-999-version`
-- Source commit: `b624f61aa0e35af2dd89bc924108322885af5125`
-- Source version (S51 `skill-version.txt`): `v2.1.9`
+- Source ref: `main`
+- Source commit: `7a192c47817836618edf0d5fc850ba9e1dbb5094`
+- Source version (S51 `skill-version.txt`): `v2.1.12`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
   - `23-ai-workforce-blueprint/templates/role-library/presentations/scripts/` (excluding `tests/`)
   - `23-ai-workforce-blueprint/templates/role-library/presentations/intake/` (excluding `interview-app/`)
   - `23-ai-workforce-blueprint/templates/role-library/presentations/sops/`
-  - `23-ai-workforce-blueprint/templates/role-library/presentations/` — the 34 roster role files (read from its own
+  - `23-ai-workforce-blueprint/templates/role-library/presentations/` — the 35 roster role files (read from its own
     `00-START-HERE.md` roster table), `BUILDER-PROMPT.md`, `TOOLS.md`,
     `00-START-HERE.md`, `connection-manifest.json`
   - `universal-sops/presentation-design-system/`, `presentation-image-library/`,
     `presentation-slide-craft/` (the master QC ruleset included)
   - `shared-utils/kie_prompt_enforcer.py`, `prompt_policy.py`, `kie_prompt_gates.json`
-- Files vendored: 564
-- Tree digest: `sha256:d879c7c184a5eeed359d4103d85efbbf33557174fea56d5eb613587736a08d1a`
+- Files vendored: 569
+- Tree digest: `sha256:873e0437318d53f2363474953dcb8b62cf3d50e52cd95f07f45a1854967a4acf`
 
 The digest is the generator's: SHA-256 over the newline-terminated,
 path-sorted lines `<file sha256>  <relative path>`, relative to this root.
