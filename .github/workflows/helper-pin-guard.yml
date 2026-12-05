@@ -27,6 +27,11 @@ on:
       - '.github/workflows/helper-pin-guard.yml'
       - 'CONTROL/**'
       - '.claude/skills/**'
+      # F-27: the steps this workflow gained read these trees too (a change to the
+      # root prompt policy, the release-pin checker or the housekeeping test re-runs).
+      - 'shared-utils/**'
+      - 'scripts/**'
+      - 'tests/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -34,6 +39,9 @@ on:
       - '.github/workflows/helper-pin-guard.yml'
       - 'CONTROL/**'
       - '.claude/skills/**'
+      - 'shared-utils/**'
+      - 'scripts/**'
+      - 'tests/**'
   schedule:
     # openclaw-onboarding moving forward is the drift this guards against, and
     # it can move without any commit here — so this also runs on a clock
@@ -74,6 +82,24 @@ jobs:
         run: bash installer-registration/test-helper-install.sh
       - name: Signature page rules reference resolves from the installed skills root
         run: bash installer-registration/test-kie-rules-pointer.sh
+      # F-27 (I-22 wiring): three checks existed but no workflow ran them, so drift
+      # in the vendored presentation tree, the packaged Skill 75 core or the release
+      # pin reached main unseen. Each of the next four steps is one of those checks.
+      # They are expected RED until F-25 (presentation resync), F-26 (Skill 75 package,
+      # v2.9.223) and F-28 (digests + release pin) merge; this item merges LAST, in the
+      # Wave 3 batch with F-28, so main never carries a failing step.
+      - name: Presentation vendoring matches OpenClaw onboarding main
+        run: |
+          python3 "${{ github.workspace }}/openclaw-onboarding/scripts/sync_presentations_to_999.py" \
+            --check --onb-root openclaw-onboarding --nine-root .
+      - name: Packaged Skill 75 core equals the canonical onboarding core
+        run: python3 -I installer-registration/package_core.py --check --source "${{ github.workspace }}/openclaw-onboarding/75-drama-song-ad-factory/scripts/core"
+      - name: Release pin names the digests this tree carries
+        run: python3 -I scripts/check-release-pin.py --check
+      - name: Housekeeping - the four 999 items (bundle manifest, Skill 85, migrate flag, pin)
+        run: python3 -I tests/test_n999_housekeeping.py
+      - name: Root shared-utils/prompt_policy.py equals OpenClaw onboarding's bytes
+        run: cmp shared-utils/prompt_policy.py openclaw-onboarding/shared-utils/prompt_policy.py
       - name: Bundle hash parity and installer parity (T-37)
         run: python3 -I -B installer-registration/test_bundle_adapter.py
       - name: Recorded bundle digests equal the digests built from the tree

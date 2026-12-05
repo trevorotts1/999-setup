@@ -7,15 +7,20 @@
 # What it does, in order:
 #   1. Refuses on anything but macOS (uname -s != Darwin): exit 64, nothing touched.
 #   2. Finds the 999 checkout (--checkout, $NINE_999_CHECKOUT, ~/999-setup,
-#      ~/Documents/999-setup) and reads its installed version (VERSION file).
+#      ~/Documents/999-setup) and reads its installed version (VERSION file, for
+#      the result line only).
 #   3. Takes the shared box update lease (onboarding's scripts/box-update-lock.sh, lease file
 #      /tmp/openclaw-update.lock or $OPENCLAW_UPDATE_LEASE). When the auto-update run that
 #      launched this script owns the lease, this script rides it (a child never re-acquires and
 #      never releases it). A live foreign owner is polled every 30 s up to --lock-wait
 #      (default 1800 s), then exit 75 DEFERRED with nothing changed.
-#   4. Reads the latest version: git fetch origin main, then VERSION at origin/main.
-#   5. Installed >= latest  -> result=CURRENT, exit 0, nothing written.
-#      Installed <  latest  -> fast-forward the checkout to origin/main, then run
+#   4. Reads the latest commit: git fetch origin main, then rev-parse origin/main
+#      (and its VERSION, for the result line). BEHIND is decided on COMMITS, not on
+#      VERSION: VERSION has not moved while commits have, so comparing versions said
+#      CURRENT on a checkout many commits old (I-40). Equal HEAD -> CURRENT; a
+#      different HEAD is behind (a diverged checkout is refused, not merged).
+#   5. HEAD == origin/main -> result=CURRENT, exit 0, nothing written.
+#      HEAD != origin/main -> fast-forward the checkout to origin/main, then run
 #      setup-macos.sh --skills-only (the existing skills-only refresh path, with no
 #      other flag). That path never changes 9Router settings, tokens, models,
 #      providers or the claude-nine launcher. If it fails, the checkout is put back
@@ -82,20 +87,13 @@ fi
   || result FAILED 65 "no 999-setup git checkout with a VERSION file found (looked at --checkout, NINE_999_CHECKOUT, ~/999-setup, ~/Documents/999-setup)"
 CHECKOUT="$(cd "$CHECKOUT" && pwd -P)"
 
-# version helpers: "1.39.0" -> validated; is_behind A B = A < B numerically.
+# version helper: "1.39.0" -> validated (result-line shape only; BEHIND is decided on commits).
 valid_ver() { printf '%s' "$1" | /usr/bin/awk '/^[0-9]+(\.[0-9]+){1,3}$/ {ok=1} END {exit ok?0:1}'; }
-is_behind() {
-  /usr/bin/awk -v a="$1" -v b="$2" 'BEGIN {
-    na=split(a,x,"."); nb=split(b,y,"."); n=(na>nb)?na:nb
-    for(i=1;i<=n;i++){ xi=(i<=na)?x[i]+0:0; yi=(i<=nb)?y[i]+0:0
-      if(xi<yi) exit 0; if(xi>yi) exit 1 }
-    exit 1 }'
-}
 read_ver() { tr -d ' \t\r\n' < "$1" 2>/dev/null; }
 
 BEFORE="$(read_ver "$CHECKOUT/VERSION")"
 valid_ver "$BEFORE" || result FAILED 66 "installed VERSION is unreadable or not a version number (found: ${BEFORE:-empty})"
-RAW_BEFORE="$BEFORE"; BEFORE="v$BEFORE"
+BEFORE="v$BEFORE"
 
 take_lock() { # rc 0 held, 1 busy past the wait, 2 helper missing, 3 filesystem error
   [ -f "$LOCK_HELPER" ] || return 2
@@ -124,17 +122,24 @@ if [ "$CHECK" = 0 ]; then
   esac
 fi
 
-# 4. Latest version on GitHub main.
+# 4. Latest commit and version on GitHub main.
 git -C "$CHECKOUT" fetch --quiet origin main </dev/null >/dev/null 2>&1 \
   || result FAILED 67 "could not fetch origin main for the 999 checkout at $CHECKOUT"
+HEAD_COMMIT="$(git -C "$CHECKOUT" rev-parse HEAD 2>/dev/null)"
+LATEST_COMMIT="$(git -C "$CHECKOUT" rev-parse --verify --quiet "$ORIGIN_REF^{commit}" 2>/dev/null)"
+[ -n "$HEAD_COMMIT" ] && [ -n "$LATEST_COMMIT" ] \
+  || result FAILED 67 "could not resolve $ORIGIN_REF or HEAD for the 999 checkout at $CHECKOUT"
 RAW_LATEST="$(git -C "$CHECKOUT" show "$ORIGIN_REF:VERSION" 2>/dev/null | tr -d ' \t\r\n')"
 valid_ver "$RAW_LATEST" || result FAILED 66 "latest VERSION on $ORIGIN_REF is unreadable (found: ${RAW_LATEST:-empty})"
 LATEST="v$RAW_LATEST"
 
-# 5. Compare. Only behind updates.
-if ! is_behind "$RAW_BEFORE" "$RAW_LATEST"; then
+# 5. Compare COMMITS, never versions: VERSION can stand still across many commits
+# (I-40), so a version compare answers CURRENT on a checkout that is commits behind.
+# Any HEAD other than origin/main is behind; a diverged checkout then fails at the
+# fast-forward below (rc 68) instead of updating or being reported CURRENT.
+if [ "$HEAD_COMMIT" = "$LATEST_COMMIT" ]; then
   AFTER="$BEFORE"
-  result CURRENT 0 "installed $BEFORE is not behind latest $LATEST; nothing changed"
+  result CURRENT 0 "installed HEAD ${HEAD_COMMIT:0:7} equals latest $LATEST ($LATEST_COMMIT); nothing changed"
 fi
 if [ "$CHECK" = 1 ]; then
   result BEHIND 0 "installed $BEFORE is behind latest $LATEST; --check changed nothing"

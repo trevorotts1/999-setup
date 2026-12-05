@@ -5,7 +5,7 @@
   "tested_commit": "a9f1ccb2320d3ffd44d2b1c87552b78de9ef803d",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
-  "install_policy": "Install from tested_commit only. Never install from moving main; if NINE_SETUP_REF is unset or does not resolve to this commit or its tag, the install refuses rather than falling back to main.",
+  "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented. Wording only: F-28 re-mints tested_commit and every digest.",
   "basis": "CONTROL/bundle-digests.json",
   "skill_count": 23,
   "skills": {
