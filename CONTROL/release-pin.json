@@ -46,8 +46,8 @@
       "digest": "sha256:67e2c3c6f1f1cde9d1d60b086ea8330b316cf56ccddbb9748ef2271cdccb65b0"
     },
     "drama-song-ad-factory": {
-      "version": "v2.9.222",
-      "digest": "sha256:6ca8277eb40a482a11df18c4d5abafa564a857ebe8b87ef8be5005514c481d91"
+      "version": "v2.9.223",
+      "digest": "sha256:e072302b4adb8a5d6c8a88026aef352556d77ed4947a81ce9078f7c1c3351c63"
     },
     "drama-studio": {
       "version": "2.7.49",
