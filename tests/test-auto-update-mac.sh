@@ -106,6 +106,18 @@ publish 1.9.0; B="$(newbox numeric)"; publish 1.10.0
 run "$B" --check
 check "1.9.0 is behind 1.10.0 (numeric compare, not text)" "$(has "$LAST" 'result=BEHIND' 'before=v1.9.0' 'latest=v1.10.0' && echo 0 || echo 1)" "$OUT"
 
+# ---- 7b. same VERSION, different commit -> BEHIND (I-40: BEHIND is a commit compare) ----
+B="$(newbox samever)"; H0="$(headof "$B")"
+printf 'same-version commit\n' >> "$WORK/changes.txt"
+git -C "$WORK" add -A && git -C "$WORK" commit -q -m "no version bump" && git -C "$WORK" push -q origin HEAD:main 2>/dev/null
+[ "$(git -C "$ORIGIN" show main:VERSION)" = "$(cat "$B/999-setup/VERSION")" ]
+run "$B" --check
+check "same VERSION, different commit: result=BEHIND with unchanged before/latest" \
+  "$([ "$RC" = 0 ] && [ "$(headof "$B")" = "$H0" ] && has "$LAST" 'result=BEHIND' 'before=v1.10.0' 'latest=v1.10.0' && echo 0 || echo 1)" "$OUT"
+run "$B"
+check "same VERSION, different commit: a real run updates to the new commit" \
+  "$([ "$RC" = 0 ] && [ "$(headof "$B")" = "$(git -C "$ORIGIN" rev-parse main)" ] && has "$LAST" 'result=UPDATED' 'before=v1.10.0' 'after=v1.10.0' && echo 0 || echo 1)" "$OUT"
+
 # ---- 8. lock: a live foreign owner defers, nothing is changed ----
 B="$(newbox busy)"; publish 1.11.0; H0="$(headof "$B")"
 bash -c '. "$1"; box_update_lock_acquire "$2" holder-run other-role /x 2>/dev/null; echo ready; exec sleep 60' _ "$HELPER" "$B/lock" > "$ROOT/holder.out" &
