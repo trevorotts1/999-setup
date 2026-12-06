@@ -6,8 +6,8 @@ byte copy. Do not edit it here: a local edit is drift, and `--check` fails
 on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `given on the command line`
-- Source commit: `7a62a5a9376aced8705b0db75f068bbecc2a469b`
+- Source ref: `main`
+- Source commit: `ee5124be1ff5198cbfa8395148fbe4e5a394c37c`
 - Source version (S51 `skill-version.txt`): `v2.1.13`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
