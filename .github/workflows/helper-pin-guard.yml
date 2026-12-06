@@ -98,6 +98,8 @@ jobs:
         run: python3 -I scripts/check-release-pin.py --check
       - name: Housekeeping - the four 999 items (bundle manifest, Skill 85, migrate flag, pin)
         run: python3 -I tests/test_n999_housekeeping.py
+      - name: pins-follow discriminates - a newer stamp reports behind, never current
+        run: python3 -I -B tests/test_pins_follow.py
       - name: Root shared-utils/prompt_policy.py equals OpenClaw onboarding's bytes
         run: cmp shared-utils/prompt_policy.py openclaw-onboarding/shared-utils/prompt_policy.py
       - name: Bundle hash parity and installer parity (T-37)

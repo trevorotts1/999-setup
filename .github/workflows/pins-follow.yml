@@ -1,0 +1,165 @@
+name: pins-follow
+
+# The 999 pins follow their newest version, hourly, and the bump arrives as
+# ONE pull request. This workflow never merges: the batch merger owns main.
+#
+#   pins-follow.py --check   newest vs pinned for every pin kind
+#   pins-follow.py --bump    revendor stale helpers from onboarding origin/main,
+#                            repin, recompute bundle digests, sync component
+#                            versions (the release pin is NOT touched here)
+#   pins-follow.py --mint    CONTROL/release-pin.json names the content commit
+#
+# The PR body carries the pin-kind table (kind | newest command | pinned
+# command | covered) exactly as scripts/pins-follow.py --table renders it, plus
+# the old -> new list. The ordinary guards (check-helper-pins.py,
+# check-release-pin.py, bundle_adapter --check, test_n999_housekeeping.py) run
+# as CI on that PR.
+#
+# ENGINE-PIN.sha256 is EXCLUDED: it belongs to the Sonnet lane (PR #4074).
+#
+# A run with nothing behind exits 0 and opens nothing.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: pins-follow
+  cancel-in-progress: false
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 999 main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Checkout trevorotts1/openclaw-onboarding (the helper pin source)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: trevorotts1/openclaw-onboarding
+          ref: main
+          path: ${{ runner.temp }}/openclaw-onboarding
+
+      - name: Make origin/main resolvable in the pin source
+        run: |
+          onb="$RUNNER_TEMP/openclaw-onboarding"
+          git -C "$onb" fetch --depth=1 origin "+refs/heads/main:refs/remotes/origin/main"
+          git -C "$onb" rev-parse origin/main
+
+      - name: Newest vs pinned
+        id: check
+        run: |
+          set +e
+          python3 -I -B scripts/pins-follow.py --check --onboarding "$RUNNER_TEMP/openclaw-onboarding" > "$RUNNER_TEMP/pins-check.txt" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/pins-check.txt"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          # 0 current, 10 behind, 2 undetermined. Undetermined is NOT a pass and
+          # not a reason to open a bump PR: report it and stop.
+          if [ "$rc" -eq 2 ]; then
+            echo "::warning::pin check UNDETERMINED - not a pass, not a bump"
+            exit 1
+          fi
+
+      - name: Bump content (helpers, digests, component versions)
+        if: steps.check.outputs.rc == '10'
+        run: |
+          set -euo pipefail
+          python3 -I -B scripts/pins-follow.py --bump --onboarding "$RUNNER_TEMP/openclaw-onboarding" | tee "$RUNNER_TEMP/pins-bump.txt"
+          git config user.name "pins-follow[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no content change (pin-only drift)"
+          else
+            git commit -m "pins: follow newest — helper deps + bundle digests + component versions"
+          fi
+          git rev-parse HEAD > "$RUNNER_TEMP/tested-sha.txt"
+
+      - name: Mint the release pin at the content commit
+        if: steps.check.outputs.rc == '10'
+        run: |
+          set -euo pipefail
+          python3 -I -B scripts/pins-follow.py --mint --commit "$(cat "$RUNNER_TEMP/tested-sha.txt")" | tee "$RUNNER_TEMP/pins-mint.txt"
+          git add CONTROL/release-pin.json
+          if git diff --cached --quiet; then
+            echo "release pin already current"
+          else
+            git commit -m "pins: re-mint CONTROL/release-pin.json at $(cat "$RUNNER_TEMP/tested-sha.txt")"
+          fi
+
+      - name: Open or update ONE PR (never merge)
+        if: steps.check.outputs.rc == '10'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch="pins-bump"
+          git fetch origin "$branch" 2>/dev/null || true
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            if git diff --quiet "origin/$branch" HEAD; then
+              echo "branch $branch already carries exactly this bump; nothing to push"
+              exit 0
+            fi
+          fi
+          # The bot branch is rewritten, never merged into: force-with-lease only
+          # after the fetch above so a human push is never overwritten blindly.
+          git push --force-with-lease origin "HEAD:refs/heads/$branch"
+
+          body_file="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "Hourly pin-follow (\`pins-follow.yml\`). Newest vs pinned, and what moved."
+            echo
+            echo "## Pin kinds"
+            echo
+            python3 -I -B scripts/pins-follow.py --table --onboarding "$RUNNER_TEMP/openclaw-onboarding"
+            echo
+            echo "## Old -> new in this PR"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/pins-check.txt"
+            [ -f "$RUNNER_TEMP/pins-bump.txt" ] && cat "$RUNNER_TEMP/pins-bump.txt" || true
+            [ -f "$RUNNER_TEMP/pins-mint.txt" ] && cat "$RUNNER_TEMP/pins-mint.txt" || true
+            echo '```'
+            echo
+            echo "## Not covered here"
+            echo
+            echo "- \`ENGINE-PIN.sha256\` — EXCLUDED by order: Sonnet's lane owns it (PR #4074)."
+            echo "- \`SF-PROVER-PIN.sha256\` — one minting authority (\`sf-prover-pin-authority.yml\`)."
+            echo "- \`CANONICAL-RENDERER-PIN.sha256\` — owned by the onboarding -> 999 presentation sync."
+            echo "- \`vercel\` — a MINIMUM floor, never moved automatically (Item 28 bootstrap decision)."
+            echo "- \`council-vendoring.json\` — re-vendor replays 999-local patches and needs the canonical .skill archive."
+            echo "- \`DIST-02-PACKAGING-MANIFEST.json\` \`sources[].commit\` — a provenance record, not a follow-newest pin."
+            echo
+            echo "Never merged by this workflow. Guards (\`check-helper-pins.py\`, \`check-release-pin.py\`, \`bundle_adapter --check\`, \`test_n999_housekeeping.py\`) run as CI on this PR."
+          } > "$body_file"
+
+          if gh pr view "$branch" --json number --jq .number >/dev/null 2>&1; then
+            gh pr edit "$branch" --title "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" --body-file "$body_file"
+            echo "updated the open pins-bump PR"
+          else
+            gh pr create --base main --head "$branch" \
+              --title "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" \
+              --body-file "$body_file"
+          fi
+
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo "pins-follow rc=${{ steps.check.outputs.rc }}"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/pins-check.txt" 2>/dev/null || echo "(check did not run)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
