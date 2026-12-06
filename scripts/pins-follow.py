@@ -72,6 +72,10 @@ PIN_KINDS = [
      "`python3 -I installer-registration/check-helper-pins.py --onboarding {onb} --ref origin/main` (exit 0 = every pin equals onboarding origin/main; exit 1 names each stale pin old vs new) and per skill `git -C {onb} show origin/main:66-kie-image/skill-version.txt`",
      "`python3 -c \"import json;d=json.load(open('installer-registration/helper-dependencies.json'));print('\\n'.join(f\\\"{h['name']} {h['version']} {h['treeSha256']}\\\" for h in d['helpers']))\"`",
      "yes", "revendored from onboarding origin/main + `helper-deps.py repin` by --bump; guard `check-helper-pins.py`"),
+    ("presentation-vendoring", "`.claude/skills/signature-presentation/VENDORED.md` (source commit + tree digest)",
+     "`git -C {onb} rev-parse HEAD`",
+     "`python3 -c \"import re;print(re.search(r'Source commit: `(\\w+)`', open('.claude/skills/signature-presentation/VENDORED.md').read()).group(1))\"`",
+     "yes", "record-only re-stamp by --bump (`{onb}/scripts/sync_presentations_to_999.py --source-commit <head>`); guard = helper-pin-guard's presentation step, which fails SOURCE MOVED"),
     ("vercel", "`CONTROL/bundled-components.json` `runtimePins.vercel` + `.claude/skills/blackceo-signature-page/references/vercel-cli-pin.json`",
      "`curl -fsS https://registry.npmjs.org/vercel/latest | python3 -c \"import json,sys;print(json.load(sys.stdin)['version'])\"`",
      "`python3 -c \"import json;print(json.load(open('.claude/skills/blackceo-signature-page/references/vercel-cli-pin.json'))['pinned_version'])\"` (floor also in `scripts/vercel_deploy.py` `MIN_VERCEL_CLI`)",
@@ -203,9 +207,12 @@ def compare(onb, ref):
     # 4 helper-deps
     details = None
     pinned_text = newest_text = "unreadable"
+    onb_head = None
     if onb is None:
         rows.append(("helper-deps", "undetermined", "not read (no --onboarding checkout)",
                      "not read", ["not checked: every helper pin vs onboarding --ref"]))
+        rows.append(("presentation-vendoring", "undetermined", "not read (no --onboarding checkout)",
+                     "not read", ["not checked: VENDORED.md source commit vs onboarding HEAD"]))
     else:
         cp = load_module(CHECK_HELPERS, "check_helper_pins")
         try:
@@ -222,6 +229,31 @@ def compare(onb, ref):
                 pinned_text = "unreadable"
             newest_text = f"openclaw-onboarding {ref} (check-helper-pins.py)"
             row("helper-deps", details, newest_text, pinned_text)
+
+        # 5 presentation-vendoring (VENDORED.md: source commit + tree digest)
+        details = []
+        newest_text = pinned_text = "unreadable"
+        try:
+            onb_head = subprocess.run(["git", "-C", str(onb), "rev-parse", ref],
+                                      capture_output=True, text=True, check=True).stdout.strip()
+        except subprocess.SubprocessError as exc:
+            rows.append(("presentation-vendoring", "undetermined", "not read", "not read", [str(exc)]))
+        else:
+            vendored = ROOT / ".claude/skills/signature-presentation/VENDORED.md"
+            pinned_text = "VENDORED.md unreadable"
+            if vendored.is_file():
+                match = re.search(r"Source commit: `([0-9a-f]{40})`", vendored.read_text(encoding="utf-8"))
+                if not match:
+                    details.append("VENDORED.md has no Source commit line")
+                    pinned_text = "no Source commit line"
+                else:
+                    pinned_text = match.group(1)
+                    if pinned_text != onb_head:
+                        details.append(f"source commit {pinned_text[:12]} -> {onb_head[:12]} (record-only re-stamp)")
+            else:
+                details.append("VENDORED.md is missing")
+            newest_text = onb_head or "unreadable"
+            row("presentation-vendoring", details, newest_text, pinned_text)
 
     return rows
 
@@ -285,6 +317,22 @@ def bump(onb, ref):
         changes = revendor(onb, ref)
         report.append(f"BUMP helper-deps: revendored {len(changes)} file(s) from openclaw-onboarding {ref} + repin")
         report.extend("  " + line for line in changes)
+    if rows.get("presentation-vendoring") == "behind":
+        # Record-only re-stamp: the sync copies nothing when the tree already
+        # matches and writes VENDORED.md with the current source commit; a real
+        # byte difference is caught by the guard on the PR, not papered over.
+        sync = Path(onb) / "scripts/sync_presentations_to_999.py"
+        if not sync.is_file():
+            raise SystemExit(f"pins-follow: {sync} not found; cannot re-stamp presentation vendoring")
+        head = subprocess.run(["git", "-C", str(onb), "rev-parse", ref],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        result = subprocess.run([sys.executable, "-I", str(sync), "--onb-root", str(onb),
+                                 "--nine-root", str(ROOT), "--source-commit", head],
+                                capture_output=True, text=True)
+        report.append(f"BUMP presentation-vendoring: re-stamped at {head[:12]} "
+                      f"({result.stdout.strip().splitlines()[0] if result.stdout.strip() else 'no copy output'})")
+        if result.returncode != 0:
+            report.append("  REFUSED: " + (result.stderr or result.stdout).strip()[-400:])
     if rows.get("bundle-digests") == "behind":
         subprocess.run([sys.executable, "-I", "-B", str(ROOT / ADAPTER), "--write-digests"],
                        cwd=str(ROOT), check=True)
