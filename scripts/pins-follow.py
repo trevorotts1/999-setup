@@ -109,6 +109,9 @@ PIN_KINDS = [
 def load_module(rel, name):
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
     module = importlib.util.module_from_spec(spec)
+    # Register before exec: bundle_adapter uses @dataclass, and dataclasses on
+    # Python 3.9 resolves cls.__module__ through sys.modules (absent -> crash).
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
