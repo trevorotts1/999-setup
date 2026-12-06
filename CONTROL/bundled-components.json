@@ -1,6 +1,6 @@
 {
   "schema": "bundled-components@1",
-  "generatedBy": "CONTROL/bundled-skills.txt — surviving bundled skills registry (23; reconciled from the shipped tree)",
+  "generatedBy": "CONTROL/bundled-skills.txt \u2014 surviving bundled skills registry (23; reconciled from the shipped tree)",
   "generatedAt": "2026-11-13T00:00:00.000Z",
   "channel": {
     "default": "github-releases",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.12",
+        "version": "v2.1.13",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",

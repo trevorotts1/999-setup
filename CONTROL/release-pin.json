@@ -98,8 +98,8 @@
       "digest": "sha256:335e403ed732bdb79287f9af2a35d9d78d15a8855f9b7617b11b96bd82ae98fb"
     },
     "signature-presentation": {
-      "version": "v2.1.12",
-      "digest": "sha256:47a5c9a01b64d1670dff272fc580e3312814add8d69333b847217a80acf5adec"
+      "version": "v2.1.13",
+      "digest": "sha256:091ed264c54417b555330e8b6515c2435b8f178c9d38fc0eed4f7afb0b0c0424"
     }
   }
 }
