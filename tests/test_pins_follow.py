@@ -61,6 +61,48 @@ def main():
     assert "kiss 1.0.0 -> 9.9.9" in behind.stdout, behind.stdout
     assert run("--check").returncode in (0, 2), "restored tree must not be behind"
     print("PASS pins-follow discriminates (behind on a newer stamp, current when restored)")
+    presentation_bytes_rule()
+
+
+def presentation_bytes_rule():
+    """Set PINS_ONBOARDING to an Onboarding checkout (any commit whose vendored
+    Presentations bytes equal this tree). A record-only commit move must read
+    current; one changed vendored byte must read behind. Skipped without it."""
+    onb = os.environ.get("PINS_ONBOARDING")
+    if not onb:
+        print("SKIP presentation-vendoring byte rule (set PINS_ONBOARDING to an onboarding checkout)")
+        return
+    vendored = os.path.join(ROOT, ".claude", "skills", "signature-presentation", "VENDORED.md")
+    text = open(vendored, encoding="utf-8").read()
+    fake = "0" * 40
+    other = re.sub(r"(Source commit: `)[0-9a-f]{40}", r"\g<1>" + fake, text)
+    assert other != text, "VENDORED.md has no Source commit line"
+    victim = None
+    for base, _dirs, files in os.walk(os.path.join(ROOT, ".claude", "skills", "signature-presentation")):
+        for name in sorted(files):
+            if name.endswith(".md") and name != "VENDORED.md":
+                victim = os.path.join(base, name)
+                break
+        if victim:
+            break
+    assert victim, "no vendored file to mutate"
+    original = open(victim, "rb").read()
+    try:
+        with open(vendored, "w", encoding="utf-8") as handle:
+            handle.write(other)  # recorded commit differs from onboarding HEAD, bytes equal
+        rec = run("--check", "--onboarding", onb, "--ref", "HEAD")
+        assert "KIND presentation-vendoring status=current" in rec.stdout, rec.stdout
+        with open(victim, "wb") as handle:
+            handle.write(original + b"x")
+        mut = run("--check", "--onboarding", onb, "--ref", "HEAD")
+        assert "KIND presentation-vendoring status=behind" in mut.stdout, mut.stdout
+        assert run("--presentation-bytes", "--onboarding", onb).returncode == 1
+    finally:
+        with open(victim, "wb") as handle:
+            handle.write(original)
+        with open(vendored, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    print("PASS presentation-vendoring: record-only move is current, one changed byte is behind")
 
 
 if __name__ == "__main__":

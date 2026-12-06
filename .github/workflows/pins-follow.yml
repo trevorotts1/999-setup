@@ -41,6 +41,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          # With the PIN_FOLLOW_TOKEN secret the bump branch push and PR get CI;
+          # without it, falls back to the default token (no CI; hand-in fires it).
+          token: ${{ secrets.PIN_FOLLOW_TOKEN || github.token }}
 
       - name: Checkout trevorotts1/openclaw-onboarding (the helper pin source)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -101,7 +104,7 @@ jobs:
       - name: Open or update ONE PR (never merge)
         if: steps.check.outputs.rc == '10'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PIN_FOLLOW_TOKEN || github.token }}
         run: |
           set -euo pipefail
           branch="pins-bump"
@@ -141,7 +144,7 @@ jobs:
             echo "- \`council-vendoring.json\` — re-vendor replays 999-local patches and needs the canonical .skill archive."
             echo "- \`DIST-02-PACKAGING-MANIFEST.json\` \`sources[].commit\` — a provenance record, not a follow-newest pin."
             echo
-            echo "Never merged by this workflow. Guards (\`check-helper-pins.py\`, \`check-release-pin.py\`, \`bundle_adapter --check\`, \`test_n999_housekeeping.py\`) run as CI on this PR."
+            echo "Never merged by this workflow. A pull request opened with the default \`GITHUB_TOKEN\` does not start CI; with the \`PIN_FOLLOW_TOKEN\` secret it does. Without it, the operator hand-in tool closes and reopens this PR to fire CI, and the batch merger's own batch PR runs the guards (\`check-helper-pins.py\`, \`check-release-pin.py\`, \`bundle_adapter --check\`, \`test_n999_housekeeping.py\`) before anything lands."
           } > "$body_file"
 
           if gh pr view "$branch" --json number --jq .number >/dev/null 2>&1; then

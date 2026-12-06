@@ -116,6 +116,40 @@ def load_module(rel, name):
     return module
 
 
+def presentation_byte_divergences(onb):
+    """Bytes-only comparison of the vendored Presentations tree against onboarding.
+
+    Uses onboarding's own sync script (plan, hashing, digest) but ignores the
+    recorded Source commit: an Onboarding merge that touched no vendored byte
+    is a record-only move and must read as current. Returns a list of
+    divergence strings; empty means every vendored byte, the file count and
+    the tree digest match. Raises SystemExit when the sync script is unusable."""
+    sync = Path(onb) / "scripts/sync_presentations_to_999.py"
+    if not sync.is_file():
+        raise SystemExit(f"{sync} not found")
+    spec = importlib.util.spec_from_file_location("sync_presentations_to_999", sync)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["sync_presentations_to_999"] = mod
+    spec.loader.exec_module(mod)
+    dest = ROOT / mod.DEST_REL
+    try:
+        rows = mod.plan(Path(onb))
+        count, tree, _sha = mod.recorded(dest)
+    except mod.Refused as exc:
+        raise SystemExit(str(exc))
+    out = [f"MISSING {p}" for p in sorted(rows) if not (dest / p).is_file()]
+    if out:
+        return out
+    expected = dict(mod.plan_rows(rows))
+    actual = mod.file_rows(rows, dest)
+    out = [f"CHANGED {p}" for p, h in actual if expected[p] != h]
+    if len(rows) != count:
+        out.append(f"plan has {len(rows)} file(s), VENDORED.md records {count}")
+    if mod.digest(actual) != tree:
+        out.append(f"tree digest sha256:{mod.digest(actual)[:12]} != recorded sha256:{tree[:12]}")
+    return out
+
+
 def jload(rel):
     with open(ROOT / rel, encoding="utf-8") as handle:
         return json.load(handle)
@@ -252,7 +286,17 @@ def compare(onb, ref):
                 else:
                     pinned_text = match.group(1)
                     if pinned_text != onb_head:
-                        details.append(f"source commit {pinned_text[:12]} -> {onb_head[:12]} (record-only re-stamp)")
+                        # Behind only when a vendored byte differs. A record-only
+                        # Onboarding commit move (zero bytes differ) is current,
+                        # otherwise every Onboarding merge reds helper-pins and
+                        # spawns a bump PR.
+                        try:
+                            diverged = presentation_byte_divergences(onb)
+                        except SystemExit as exc:
+                            diverged = [f"bytes not compared: {exc}"]
+                        if diverged:
+                            details.append(f"source commit {pinned_text[:12]} -> {onb_head[:12]} "
+                                           f"({len(diverged)} byte divergence(s): {'; '.join(diverged[:3])})")
             else:
                 details.append("VENDORED.md is missing")
             newest_text = onb_head or "unreadable"
@@ -420,6 +464,9 @@ def main(argv=None):
     mode.add_argument("--bump", action="store_true")
     mode.add_argument("--mint", action="store_true")
     mode.add_argument("--table", action="store_true")
+    mode.add_argument("--presentation-bytes", action="store_true",
+                      help="exit 0 when every vendored Presentations byte equals --onboarding "
+                           "(the recorded Source commit is ignored); 1 and name each divergence otherwise")
     ap.add_argument("--onboarding", default=None, help="checkout of trevorotts1/openclaw-onboarding")
     ap.add_argument("--ref", default="origin/main")
     ap.add_argument("--commit", default=None, help="--mint: the commit whose skill content this pin names")
@@ -428,6 +475,13 @@ def main(argv=None):
     if args.table:
         print(table(args.onboarding))
         return 0
+    if args.presentation_bytes:
+        if not args.onboarding:
+            print("pins-follow: --presentation-bytes needs --onboarding")
+            return 2
+        diverged = presentation_byte_divergences(args.onboarding)
+        print("\n".join(diverged) if diverged else "PRESENTATION BYTES OK: every vendored byte equals onboarding")
+        return 1 if diverged else 0
     if args.mint:
         return mint(args.commit or subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
                                                   capture_output=True, text=True, check=True).stdout.strip())
