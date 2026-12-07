@@ -19,6 +19,8 @@ if _s75o.path.isfile(_s75f):
     _s75m.ensure_armed()
 del _s75u, _s75o
 # --- end s75 test isolation ---
+import contextlib
+import io
 import os
 import sys
 import tempfile
