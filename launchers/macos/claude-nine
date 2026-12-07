@@ -293,6 +293,42 @@ if ! /usr/bin/nc -z 127.0.0.1 "$PORT" >/dev/null 2>&1; then
   fi
 fi
 
+# >>> cc-waiting-hint — E12: the pull side of "things waiting on you".
+# A terminal cannot be pushed to, so the start line asks once. E8's `waiting`
+# (cc_owner_questions.py, Onboarding tree, merged into the installed
+# shared-utils helper) owns the list and the Command Center address; nothing is
+# duplicated here. The hint prints ONLY when the box has a Command Center
+# address set (the same env names E8 resolves) — with none set this whole block
+# is inert: no helper run, no network call, no line, and the launch is exactly
+# as before. Bounded by an alarm so an unreachable Command Center can never
+# stall the start line, and every failure is silent.
+cc_waiting_hint() {
+  local base h json n
+  base="${CC_OWNER_QUESTIONS_URL:-${MC_ROUTE_INGEST_URL:-${MISSION_CONTROL_URL:-}}}"
+  [ -n "$base" ] || return 0
+  h=""
+  for h in "$CLAUDE_CONFIG_DIR/skills/shared-utils/cc_owner_questions/cc_owner_questions.py" \
+           "$SELF_DIR/../../.claude/skills/shared-utils/cc_owner_questions/cc_owner_questions.py"; do
+    [ -f "$h" ] && break
+    h=""
+  done
+  [ -n "$h" ] || return 0
+  if command -v perl >/dev/null 2>&1; then
+    json="$(perl -e 'alarm 3; exec @ARGV' python3 -I "$h" waiting --json 2>/dev/null || true)"
+  else
+    json="$(python3 -I "$h" waiting --json 2>/dev/null || true)"
+  fi
+  n="$(printf '%s' "$json" | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: raise SystemExit(1)
+c=d.get("count") if isinstance(d,dict) else None
+print(c if isinstance(c,int) else len((d or {}).get("items") or []))' 2>/dev/null || true)"
+  case "$n" in ''|0|*[!0-9]*) return 0 ;; esac
+  printf '%s things are waiting on you. Type: what is waiting.\n' "$n" >&2
+}
+cc_waiting_hint
+# <<< cc-waiting-hint
+
 echo "🚀 Claude Code via 9Router (config: ~/.claude-nine)" >&2
 # Per-box banner/limits notice: a box keeps its own text in this file; never overwritten.
 [ -r "$CLAUDE_CONFIG_DIR/launcher-banner.txt" ] && cat "$CLAUDE_CONFIG_DIR/launcher-banner.txt" >&2
