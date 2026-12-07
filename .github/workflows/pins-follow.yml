@@ -50,11 +50,15 @@ jobs:
         with:
           repository: trevorotts1/openclaw-onboarding
           ref: main
-          path: ${{ runner.temp }}/openclaw-onboarding
+          # actions/checkout requires a path under the workspace.
+          path: _onb
 
       - name: Make origin/main resolvable in the pin source
         run: |
-          onb="$RUNNER_TEMP/openclaw-onboarding"
+          onb="$GITHUB_WORKSPACE/_onb"
+          # The pin source lives inside the workspace: keep it out of every
+          # git add -A / bump commit.
+          echo "/_onb/" >> "$GITHUB_WORKSPACE/.git/info/exclude"
           git -C "$onb" fetch --depth=1 origin "+refs/heads/main:refs/remotes/origin/main"
           git -C "$onb" rev-parse origin/main
 
@@ -62,7 +66,7 @@ jobs:
         id: check
         run: |
           set +e
-          python3 -I -B scripts/pins-follow.py --check --onboarding "$RUNNER_TEMP/openclaw-onboarding" > "$RUNNER_TEMP/pins-check.txt" 2>&1
+          python3 -I -B scripts/pins-follow.py --check --onboarding "$GITHUB_WORKSPACE/_onb" > "$RUNNER_TEMP/pins-check.txt" 2>&1
           rc=$?
           set -e
           cat "$RUNNER_TEMP/pins-check.txt"
@@ -78,7 +82,7 @@ jobs:
         if: steps.check.outputs.rc == '10'
         run: |
           set -euo pipefail
-          python3 -I -B scripts/pins-follow.py --bump --onboarding "$RUNNER_TEMP/openclaw-onboarding" | tee "$RUNNER_TEMP/pins-bump.txt"
+          python3 -I -B scripts/pins-follow.py --bump --onboarding "$GITHUB_WORKSPACE/_onb" | tee "$RUNNER_TEMP/pins-bump.txt"
           git config user.name "pins-follow[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -125,7 +129,7 @@ jobs:
             echo
             echo "## Pin kinds"
             echo
-            python3 -I -B scripts/pins-follow.py --table --onboarding "$RUNNER_TEMP/openclaw-onboarding"
+            python3 -I -B scripts/pins-follow.py --table --onboarding "$GITHUB_WORKSPACE/_onb"
             echo
             echo "## Old -> new in this PR"
             echo

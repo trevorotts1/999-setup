@@ -20,6 +20,15 @@ run_helper() { # run_helper <fixture-home> <args...>
   HOME="$home" node "$HELPER" "$@"
 }
 
+mtime() { # mtime <file> — modification time in epoch seconds on GNU (Linux) and BSD (macOS) stat.
+  # GNU `stat -f` means --file-system: `stat -f %m` on Linux prints the file
+  # system's free-block counts, never the file's mtime, so the "mtime
+  # unchanged" check compared disk usage and went red whenever anything else
+  # wrote to the same disk between the two reads. `stat -c %Y` is GNU; BSD
+  # stat rejects -c, so it falls through to the BSD form.
+  stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"
+}
+
 json_keys() { # json_keys <file> <key> — prints the value of a top-level key
   node -e 'const fs=require("fs");const o=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));process.stdout.write(JSON.stringify(o[process.argv[2]]))' "$1" "$2"
 }
@@ -66,10 +75,10 @@ fi
 F3="$(mktemp -d)"
 mkdir -p "$F3/.claude"
 printf '{\n  "permissions": {"allow": []},\n  "autoCompactEnabled": true,\n  "autoCompactWindow": 500000\n}\n' > "$F3/.claude/settings.json"
-MT3_BEFORE="$(stat -f %m "$F3/.claude/settings.json")"
+MT3_BEFORE="$(mtime "$F3/.claude/settings.json")"
 OUT3="$(run_helper "$F3" --settings "$F3/.claude/settings.json")"
 RC3=$?
-MT3_AFTER="$(stat -f %m "$F3/.claude/settings.json")"
+MT3_AFTER="$(mtime "$F3/.claude/settings.json")"
 BAKS3="$(find "$F3/.claude" -name 'settings.json.bak-pre-autocompact-*' | wc -l | tr -d ' ')"
 if [ "$RC3" -eq 0 ] && [ "$MT3_BEFORE" = "$MT3_AFTER" ] && [ "$BAKS3" = "0" ] \
    && [ "$OUT3" = "already set: $F3/.claude/settings.json" ]; then
