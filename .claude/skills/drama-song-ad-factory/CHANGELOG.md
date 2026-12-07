@@ -4,6 +4,20 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
+## v2.9.228 - 2026-12-07 - the storyboard GO is the go for the video
+
+- One reader of "yes": every Skill 75 gate (storyboard GO, character
+  approval, client final, song choices) reads approved state through
+  the shared `client_yes.py` store, and a chat reply counts as the
+  production Go only with an explicit go or start word.
+- Storyboard GO: a chat GO at the storyboard gate is the go for the
+  video; the approval runner settles it straight to approved (`final`,
+  `storyboard_director/approval_runner.py`) and the factory moves from
+  `storyboard-approval` to shot planning on it (`factory.py`).
+- Mirror of the DEC6 F5/F6 build; `skill-version.txt` and the
+  `SKILL.md` frontmatter carry v2.9.228. Confirmed against offline
+  fixtures only; no render, upload, or KIE billing.
+
 ## v2.9.223 - 2026-12-05 - ffmpeg 7.1 (arm64) assembler and song-tolerance fixes ported from 999
 
 - The assembler declares the master frame rate on every filter chain that feeds an `xfade` or `concat`. ffmpeg 7.1 on arm64 refuses a link whose declared rate is still `1/0` after `trim`+`settb` ("The inputs needs to be a constant frame rate; current rate of 1/0 is invalid", `FFMPEG_FAILED`, zero frames); ffmpeg 8/9 dropped that check, which is why the same test was green on the operator box. `fps=<master>` is an identity copy on a chain already at that rate, so an H3 clip still passes through untouched.
