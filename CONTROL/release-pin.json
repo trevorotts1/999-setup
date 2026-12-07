@@ -1,7 +1,7 @@
 {
   "schema": "blackceo.n999.release-pin/1",
   "pin_id": "n999-2026-12-07-7d7cd27",
-  "tested_at": "2026-12-07T19:34:05Z",
+  "tested_at": "2026-12-07T19:53:15Z",
   "tested_commit": "7d7cd27fd71a1f579f725482b29d92662b057f1e",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.228",
-      "digest": "sha256:e4567877cbd1f858c6c9b19fa2f891fb1b38e442703d8df22b6cb4ac81f956cf"
+      "digest": "sha256:b78216e3a5672cffda3a229e2f3f577f7cde877c5eb7a70de24be64bffd42ccc"
     },
     "drama-studio": {
       "version": "2.7.49",
