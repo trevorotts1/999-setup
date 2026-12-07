@@ -5,20 +5,19 @@
 # entry */5 * * * *). If the boss cron itself dies — crontab line removed, script
 # deleted, gateway stuck, clock stopped — the ledger stops gaining BOSSCYCLE-*
 # lines. This watchdog runs on an INDEPENDENT cadence (every 2 minutes, separate
-# crontab line) and fires a heartbeat alert through the operator's Telegram
-# channel the moment two boss intervals pass without a cycle line (PART 4:
-# "no BOSSCYCLE-* line within two intervals -> alert through the operator's
-# Telegram bot chat id (wired channel)").
+# crontab line) and fires a heartbeat alert email to support@blackceo.com the moment two boss intervals pass without a cycle line (PART 4:
+# "no BOSSCYCLE-* line within two intervals -> alert"; the channel is now email).
 #
-# Alert transport = the operator's established alert doctrine (fleet-heartbeat):
-#   - ALWAYS through the OpenClaw gateway: `openclaw message send` — never a raw
-#     api.telegram.org call (never bypass the gateway; rescue-rangers-bridge
-#     history: the raw-curl path broke with a malformed bot URL and 404s).
-#   - Default channel = Rescue Rangers group (RESCUE_RANGERS_HELP_CHAT_ID from
-#     the operator secret store), account rescue-rangers (the operator's own bot
-#     identity for this box's alerts).
-#   - TEST MODE = pinned to the operator DM / explicit test sink, NEVER the live
-#     group (operator doctrine: test only on the operator account).
+# Alert transport (changed 2026-12-06: Rescue Rangers Telegram is retired):
+#   - EMAIL to support@blackceo.com, sent AS support@blackceo.com through the
+#     Gmail API using the Google Workspace service account with domain-wide
+#     delegation (the same route the n8n mail slot uses). Never trevor@.
+#   - Subject "OpenClaw Heartbeat Alert - <box>". Deliberately NOT the
+#     "OpenClaw Repair Request" subject, so the rescue desk does not open a
+#     repair ticket from a watchdog alarm; a human reads it.
+#   - No Telegram, no gateway call: nothing here touches the Rescue Rangers group.
+#   - TEST MODE = never sends to support@; goes only to an explicit test sink
+#     address (BOSS_ALERT_TEST_SINK_EMAIL), or is only logged when none is set.
 #
 # Invariants:
 #   * The watchdog itself writes NOTHING to the ledger (it is the boss's alarm,
@@ -59,7 +58,12 @@ MAX_AGE_MIN="${BOSS_ALERT_MAX_AGE_MIN:-10}"
 ALERT_COOLDOWN_MIN="${BOSS_ALERT_COOLDOWN_MIN:-60}"
 # Hard per-attempt cap on the send, so a hung gateway cannot wedge the watchdog.
 SEND_TIMEOUT_SEC="${BOSS_ALERT_SEND_TIMEOUT_SEC:-45}"
-OPENCLAW_BIN="${OPENCLAW_BIN:-$HOME/.local/bin/openclaw}"
+ALERT_TO="${BOSS_ALERT_TO:-support@blackceo.com}"
+ALERT_FROM="${BOSS_ALERT_FROM:-support@blackceo.com}"
+BOX_NAME="${BOSS_ALERT_BOX_NAME:-$(hostname -s 2>/dev/null || echo unknown-box)}"
+SUBJECT="OpenClaw Heartbeat Alert - ${BOX_NAME}"
+# Gmail DWD helper (python3 stdlib + openssl). Overridable so tests never hit Google.
+MAIL_HELPER="${BOSS_ALERT_MAIL_HELPER:-$SCRIPT_DIR/boss-heartbeat-mail.py}"
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 say() { printf '%s %s\n' "$(now_iso)" "$*" >>"${LOG}"; }
@@ -68,19 +72,15 @@ say() { printf '%s %s\n' "$(now_iso)" "$*" >>"${LOG}"; }
 set +u
 [ -f "$HOME/.openclaw/secrets/.env" ] && source "$HOME/.openclaw/secrets/.env" 2>/dev/null
 [ -f "$HOME/clawd/secrets/.env" ] && source "$HOME/clawd/secrets/.env" 2>/dev/null
+export GOOGLE_SA_KEY_FILE GOOGLE_APPLICATION_CREDENTIALS 2>/dev/null || true
 set -u
 
-# --- Test-mode isolation: pinned to the operator DM / an explicit test sink,
-#     NEVER the live Rescue Rangers group (fleet-heartbeat smoke-test pattern).
+# --- Test-mode isolation: never the live support inbox.
 if [ "${BOSS_ALERT_TEST_MODE:-0}" = "1" ]; then
-  TARGET_CHAT="${BOSS_ALERT_TEST_SINK_CHAT_ID:-${OWNER_CHAT_ID:-5252140759}}"
-  say "test mode: target pinned to operator DM/test sink (${TARGET_CHAT}); live group suppressed"
+  TARGET="${BOSS_ALERT_TEST_SINK_EMAIL:-}"
+  say "test mode: live ${ALERT_TO} suppressed; sink='${TARGET:-none (log only)}'"
 else
-  TARGET_CHAT="${RESCUE_RANGERS_HELP_CHAT_ID:-${RESCUE_RANGERS_CHAT_ID:-}}"
-  if [ -z "${TARGET_CHAT}" ]; then
-    say "FATAL: no rescue channel chat id (RESCUE_RANGERS_HELP_CHAT_ID/RESCUE_RANGERS_CHAT_ID unset); alert cannot route"
-    exit 2
-  fi
+  TARGET="${ALERT_TO}"
 fi
 
 # --- Read the newest BOSSCYCLE-* line timestamp: heartbeat file first, then
@@ -130,10 +130,10 @@ if [ -n "${last_alert}" ] && [ "${last_alert}" != "none" ]; then
   fi
 fi
 
-MSG="[BOSS HEARTBEAT ALERT] boss-cron went silent — no BOSSCYCLE-* line for ${age_min} min (max ${MAX_AGE_MIN}). The enforcer is down; check the crontab entry, tools/boss-cron, and ${LEDGER}."
+MSG="[BOSS HEARTBEAT ALERT] box ${BOX_NAME}: boss-cron went silent — no BOSSCYCLE-* line for ${age_min} min (max ${MAX_AGE_MIN}). The enforcer is down; check the crontab entry, tools/boss-cron, and ${LEDGER}."
 
 if [ "${BOSS_ALERT_DRY_RUN:-0}" = "1" ]; then
-  say "DRY-RUN: would send to ${TARGET_CHAT}: ${MSG}"
+  say "DRY-RUN: would email ${TARGET:-nobody (test mode, no sink)} subject '${SUBJECT}': ${MSG}"
   # A dry run must NOT arm the cooldown. Writing STATE here silenced the real
   # alarm for ALERT_COOLDOWN_MINUTES after every rehearsal — so testing the
   # watchdog disabled the watchdog, exactly when someone is most likely to be
@@ -141,30 +141,33 @@ if [ "${BOSS_ALERT_DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
-# Resilient send (fleet-heartbeat pattern): bounded attempts, per-attempt hard
-# timeout via the shell, growing backoff. Never bypasses the OpenClaw gateway.
+if [ -z "${TARGET}" ]; then
+  # Test mode with no sink: log only, and do not arm the cooldown.
+  say "test mode, no sink: alert logged only: ${SUBJECT}: ${MSG}"
+  exit 0
+fi
+
+# Resilient send: bounded attempts, per-attempt hard timeout, growing backoff.
+# The body goes on stdin; credentials are read by the helper, never printed.
 attempt=1
 send_rc=1
 while [ "${attempt}" -le 3 ]; do
-  say "sending attempt ${attempt}/3 to ${TARGET_CHAT} (age ${age_min}m)"
-  timeout "${SEND_TIMEOUT_SEC}" "${OPENCLAW_BIN}" message send \
-    --channel telegram \
-    --account "${BOSS_ALERT_TG_ACCOUNT:-rescue-rangers}" \
-    -t "${TARGET_CHAT}" \
-    -m "${MSG}" >>"${LOG}" 2>&1
+  say "emailing ${TARGET} attempt ${attempt}/3 (age ${age_min}m)"
+  printf '%s\n' "${MSG}" | timeout "${SEND_TIMEOUT_SEC}" python3 "${MAIL_HELPER}" \
+    --from "${ALERT_FROM}" --to "${TARGET}" --subject "${SUBJECT}" >>"${LOG}" 2>&1
   send_rc=$?
   if [ "${send_rc}" -eq 0 ]; then
     break
   fi
-  sleep "$(( attempt * 3 ))"
+  sleep "$(( attempt * ${BOSS_ALERT_RETRY_SLEEP_UNIT:-3} ))"
   attempt=$(( attempt + 1 ))
 done
 
 if [ "${send_rc}" -ne 0 ]; then
-  say "ALERT SEND FAILED after ${attempt} attempts, last rc=${send_rc} — payload NOT delivered to ${TARGET_CHAT}"
+  say "ALERT SEND FAILED after ${attempt} attempts, last rc=${send_rc} - email NOT delivered to ${TARGET}; alert text: ${SUBJECT}: ${MSG}"
   exit 2
 fi
 
 echo "$(now_iso)" >"${STATE}"
-say "ALERT SENT to ${TARGET_CHAT} (age ${age_min}m); cooldown ${ALERT_COOLDOWN_MIN}m armed"
+say "ALERT EMAILED to ${TARGET} (age ${age_min}m); cooldown ${ALERT_COOLDOWN_MIN}m armed"
 exit 0
