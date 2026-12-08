@@ -16,6 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 G="$HERE/../assets/guards"; I="$HERE/../scripts/macos/install-9router-guards.sh"; FX="$HERE/fixtures/9router-bundles/0.5.128"
 T="$(mktemp -d "${TMPDIR:-/tmp}/nineguards-fleetfix.XXXXXX")" || exit 2
 trap 'rm -rf "$T"' EXIT
+T="$(cd "$T" && pwd -P)"   # the installer reports physical paths (macOS /var -> /private/var)
 export PYTHONDONTWRITEBYTECODE=1
 export NINEROUTER_BIN_DIR="$T/bin" NINEROUTER_PATCH_DIR="$T/patches"
 # Port 1: nothing listens there, so the --upgrade health probe can never reach a real router (nor run the claude-nine request that follows it).
