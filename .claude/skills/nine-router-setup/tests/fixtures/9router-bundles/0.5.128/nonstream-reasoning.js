@@ -1,0 +1,2 @@
+// VERBATIM excerpt of 9router@0.5.128 (MIT, https://www.npmjs.com/package/9router), chunks/8895.js, the statement that reads the reasoning text of a non-stream reply (GLM 5.3 guard, part F; the surrounding function is not included). Wrapped only so it parses.
+exports.id=0;exports.ids=[0];exports.modules={1:(a,b,c)=>{function x(c){let g=[],h=c.reasoning_content||c.provider_specific_fields?.reasoning_content||("string"==typeof c.reasoning?c.reasoning:"");return h}}};

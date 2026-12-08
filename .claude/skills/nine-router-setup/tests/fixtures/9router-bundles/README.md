@@ -18,3 +18,10 @@ Versions: `0.5.104` (last version the guards were written against), `0.5.111`, `
 and `serializer.js` differ from 0.5.112 (the serializer call has six arguments up to 0.5.111, seven from 0.5.112); the
 0.5.111 converter and combo modules are byte-identical to 0.5.112's (compared with `cmp` when these fixtures were cut),
 so the test runs 0.5.111 against the 0.5.112 copies of those.
+
+## 0.5.128
+
+Added for `tests/test-9router-nineguards-fleetfix.sh` (verbatim excerpts, same wrapping rule). They carry the shapes introduced in 0.5.116 and still current in 0.5.128:
+`cli-kill.js` (`killAllAppProcesses()` with no parameter; nextserver guard), `cachecontrol.js` (the `preserveCacheControl` literal gated on the OPENAI target),
+`transport.js` (transformRequest with the stream_options clause and the extra `(provider, format, credentials)` call; GLM 5.3 part C), `serializer.js` (the applier whose
+call carries the eighth `String(...).startsWith("openai-compatible-")` argument; part D) and `nonstream-reasoning.js` (the string `reasoning` read; part F).

@@ -57,7 +57,8 @@
 # Exit codes: 0 = patch present (already, or re-applied). 1 = could not apply.
 set -uo pipefail
 
-QUIET="${1:-}"
+QUIET=""; ROOT_ARG=""
+for a in "$@"; do case "$a" in --quiet) QUIET="--quiet" ;; -*) ;; *) ROOT_ARG="$a" ;; esac; done
 say() { [ "$QUIET" = "--quiet" ] || echo "$@" >&2; }
 
 # Resolve npm by ABSOLUTE PATH first: a non-login SSH shell has
@@ -76,9 +77,12 @@ fi
 
 SEARCH_DIRS="$HOME/.npm-global/lib/node_modules/9router /opt/homebrew/lib/node_modules/9router /usr/local/lib/node_modules/9router /usr/lib/node_modules/9router $HOME/.local/share/999/npm/lib/node_modules/9router"
 [ -n "$NPM_ROOT" ] && SEARCH_DIRS="$SEARCH_DIRS $NPM_ROOT/9router"
+# A 9Router package dir given on the command line (install-9router-guards.sh passes it) is THE install: the fixed
+# prefixes above are never consulted, so a scratch copy can not patch another install and one under any prefix is found.
+if [ -n "$ROOT_ARG" ]; then SEARCH_DIRS="$ROOT_ARG"; CANDS=("$ROOT_ARG"); else CANDS=($SEARCH_DIRS); fi   # array: a path with spaces stays one word
 
 CHUNKS=""
-for d in $SEARCH_DIRS; do
+for d in "${CANDS[@]}"; do
   if [ -d "$d/app/.next-cli-build/server/chunks" ]; then
     CHUNKS="$d/app/.next-cli-build/server/chunks"
     break

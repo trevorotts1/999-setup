@@ -45,6 +45,10 @@ jobs:
         run: bash .claude/skills/nine-router-setup/tests/test-skills-only.sh
       - name: claude-nine launcher fleet-safety (loopback bind, key file, prefix, installer --check)
         run: bash .claude/skills/nine-router-setup/tests/test-launcher-safe.sh
+      - name: 9Router guards - launchd-aware autodetect, regression-suite dependencies, 0.5.116+ shapes, rollback log (sandbox installs; packs the real published bundles)
+        env:
+          REQUIRE_NETWORK: '1'
+        run: bash .claude/skills/nine-router-setup/tests/test-9router-nineguards-fleetfix.sh
 
   windows-tests:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false

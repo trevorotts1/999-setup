@@ -6,6 +6,9 @@
 'use strict';
 const fs=require('fs'),path=require('path'),os=require('os');
 const ROOT=process.argv[2]||path.join(os.homedir(),'.npm-global/lib/node_modules/9router');
+// Resolve the router's own dependencies (undici, ...) from the TARGET install's node_modules, not from wherever this suite lives.
+(()=>{ const M=require('module'),P=require('path'); const add=['app/node_modules','node_modules'].map(d=>P.join(ROOT,d));
+  process.env.NODE_PATH=add.concat(process.env.NODE_PATH?[process.env.NODE_PATH]:[]).join(P.delimiter); M._initPaths(); })();
 const chunkDir=path.join(ROOT,'app/.next-cli-build/server/chunks');
 const factories={};
 for(const f of fs.readdirSync(chunkDir).sort()){ if(!f.endsWith('.js'))continue;

@@ -37,11 +37,13 @@
 # 9router-agnes30-caps-guard.sh's convention.
 set -uo pipefail
 
-CHECK=0; QUIET=""
+CHECK=0; QUIET=""; ROOT_ARG=""
 for a in "$@"; do
   case "$a" in
     --check) CHECK=1 ;;
     --quiet) QUIET="--quiet" ;;
+    -*) ;;
+    *) ROOT_ARG="$a" ;;
   esac
 done
 say() { [ "$QUIET" = "--quiet" ] || echo "$@" >&2; }
@@ -67,9 +69,12 @@ fi
 
 SEARCH_DIRS="$HOME/.npm-global/lib/node_modules/9router /opt/homebrew/lib/node_modules/9router /usr/local/lib/node_modules/9router /usr/lib/node_modules/9router $HOME/.local/share/999/npm/lib/node_modules/9router"
 [ -n "$NPM_ROOT" ] && SEARCH_DIRS="$SEARCH_DIRS $NPM_ROOT/9router"
+# A 9Router package dir given on the command line (install-9router-guards.sh passes it) is THE install: the fixed
+# prefixes above are never consulted, so a scratch copy can not patch another install and one under any prefix is found.
+if [ -n "$ROOT_ARG" ]; then SEARCH_DIRS="$ROOT_ARG"; CANDS=("$ROOT_ARG"); else CANDS=($SEARCH_DIRS); fi   # array: a path with spaces stays one word
 
 CHUNKS=""
-for d in $SEARCH_DIRS; do
+for d in "${CANDS[@]}"; do
   if [ -d "$d/app/.next-cli-build/server/chunks" ]; then
     CHUNKS="$d/app/.next-cli-build/server/chunks"
     break
