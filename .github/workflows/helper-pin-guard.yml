@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: pin follower opens a NEW PR when none is open (fake gh)
+        run: python3 -I -B tests/test_pin_follow_open_pr.py
       - name: Checkout trevorotts1/openclaw-onboarding (the pin source)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -103,8 +105,6 @@ jobs:
         env:
           PINS_ONBOARDING: openclaw-onboarding
         run: python3 -I -B tests/test_pins_follow.py
-      - name: pin follower opens a NEW PR when none is open (fake gh)
-        run: python3 -I -B tests/test_pin_follow_open_pr.py
       - name: Root shared-utils/prompt_policy.py equals OpenClaw onboarding's bytes
         run: cmp shared-utils/prompt_policy.py openclaw-onboarding/shared-utils/prompt_policy.py
       - name: Bundle hash parity and installer parity (T-37)
