@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.115",
+        "version": "v27.1.116",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
