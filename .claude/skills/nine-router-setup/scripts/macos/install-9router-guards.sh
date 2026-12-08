@@ -12,8 +12,10 @@
 #   (no guard names)  all guards, in the order they must run
 #   --check           copy nothing, patch nothing: print what the bundle has and has not
 #   --root DIR        9Router package dir, or an npm prefix / node_modules dir containing it. Omit it, or pass
-#                     ~/.9router (the data folder), to auto-detect: first of ~/.npm-global, /opt/homebrew,
-#                     /usr/local, /usr/lib, ~/.local/share/999/npm, then `npm root -g`, then the running process.
+#                     ~/.9router (the data folder), to auto-detect: first the install the 9Router launchd job
+#                     (com.blackceo.999.9router, else com.blackceo.9router-localhost) actually executes (its
+#                     ProgramArguments), then the install of a running 9Router process, then the first of
+#                     ~/.npm-global, /opt/homebrew, /usr/local, /usr/lib, ~/.local/share/999/npm, then `npm root -g`.
 #                     Any other DIR that is not a 9Router package is an error (exit 2).
 #   --upgrade [VER]   npm-install 9router@VER (default latest) into the same prefix first, then re-apply
 #   --no-restart      do not kickstart the launchd job after a change
@@ -54,9 +56,20 @@ if [ "$UPGRADE_REQ" = 1 ]; then trap nr_result_line EXIT; fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$HERE/../../assets/guards"
-BIN_DIR="$HOME/.local/bin"
-PATCH_DIR="$HOME/.9router/patches"
-LABEL="com.blackceo.9router-localhost"
+# NINEROUTER_BIN_DIR / NINEROUTER_PATCH_DIR: where the guard scripts and their patch assets are installed (test seams; the
+# defaults are the real ones). The patch dir is exported so the guards that read their assets from it use the same place.
+BIN_DIR="${NINEROUTER_BIN_DIR:-$HOME/.local/bin}"
+PATCH_DIR="${NINEROUTER_PATCH_DIR:-$HOME/.9router/patches}"
+export NINEROUTER_PATCH_DIR="$PATCH_DIR"
+# launchd job labels a 9Router can run under: the 999 setup uses com.blackceo.999.9router, older installs
+# com.blackceo.9router-localhost. LABEL is resolved (below) to the one that actually exists on this Mac.
+LABELS=(com.blackceo.999.9router com.blackceo.9router-localhost)
+LABEL="${LABELS[0]}"
+# Test seams: NINEROUTER_LAUNCHCTL / NINEROUTER_PS replace launchctl / ps, NINEROUTER_LAUNCHD_DIR replaces
+# ~/Library/LaunchAgents (where the job's plist is read when launchctl cannot print it).
+LAUNCHCTL="${NINEROUTER_LAUNCHCTL:-launchctl}"
+PSBIN="${NINEROUTER_PS:-ps}"
+LAUNCHD_DIR="${NINEROUTER_LAUNCHD_DIR:-$HOME/Library/LaunchAgents}"
 # agent-pull-fix: R13
 PORT="${NINEROUTER_PORT:-20128}"
 BASE="http://127.0.0.1:$PORT"
@@ -93,17 +106,66 @@ find_pkg() {  # $1 = user-supplied path, echoes the package dir it names (if any
   local c; for c in "$1" "$1/lib/node_modules/9router" "$1/node_modules/9router" "$1/9router"; do
     is_pkg "$c" && { (cd "$c" && pwd); return 0; }; done; return 1
 }
+# Package dirs named by one line of text (a launchd argument, a plist string, a ps command): every path in it that
+# resolves, through symlinks, into a .../node_modules/9router/ tree.
+pkg_from_line() {
+  local line="$1" p real
+  p="${line#"${line%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"          # trim
+  p="$(printf '%s' "$p" | sed 's#^[^/]*##; s#[<"].*$##')"                       # "0 => \"/x\"" / "<string>/x</string>" -> /x
+  [ -n "$p" ] || return 1
+  for real in "$p" "$(/usr/bin/python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$p" 2>/dev/null)"; do
+    case "$real" in
+      */node_modules/9router/*) is_pkg "${real%%/node_modules/9router/*}/node_modules/9router" \
+                                  && { echo "${real%%/node_modules/9router/*}/node_modules/9router"; return 0; } ;;
+    esac
+  done; return 1
+}
+# The 9Router launchd job label that exists on this Mac (first of LABELS), else the default.
+job_label() {
+  local l; for l in "${LABELS[@]}"; do
+    "$LAUNCHCTL" print "gui/$(id -u)/$l" >/dev/null 2>&1 && { echo "$l"; return 0; }
+  done; echo "${LABELS[0]}"; return 1
+}
+# The install the launchd job executes: ProgramArguments from `launchctl print`, else the job's plist.
+launchd_pkg() {
+  local l line d txt
+  for l in "${LABELS[@]}"; do
+    txt="$("$LAUNCHCTL" print "gui/$(id -u)/$l" 2>/dev/null | sed -n '/arguments = {/,/}/p')"
+    if [ -z "$txt" ] && [ -f "$LAUNCHD_DIR/$l.plist" ]; then
+      txt="$(plutil -p "$LAUNCHD_DIR/$l.plist" 2>/dev/null || sed 's#<#\n<#g' "$LAUNCHD_DIR/$l.plist" 2>/dev/null)"   # raw XML: one tag per line
+    fi
+    [ -n "$txt" ] || continue
+    while IFS= read -r line; do
+      d="$(pkg_from_line "$line")" && { echo "$d"; return 0; }
+    done <<<"$txt"
+  done; return 1
+}
 autodetect_pkg() {
-  local d npmbin
-  for d in "$HOME/.npm-global/lib/node_modules/9router" /opt/homebrew/lib/node_modules/9router \
-           /usr/local/lib/node_modules/9router /usr/lib/node_modules/9router \
-           "$HOME/.local/share/999/npm/lib/node_modules/9router"; do
+  local d npmbin line
+  d="$(launchd_pkg || true)"; [ -n "$d" ] && { echo "$d"; return 0; }
+  # A running process: the text before the first /node_modules/9router/ holds the package's parent path, possibly after
+  # other words (node binary, flags) and possibly with spaces in it, so try each space-separated suffix until one is a package.
+  local pre
+  while IFS= read -r line; do
+    case "$line" in *"/node_modules/9router/"*) ;; *) continue ;; esac
+    pre="${line%%/node_modules/9router/*}"
+    while :; do
+      case "$pre" in /*) is_pkg "$pre/node_modules/9router" && { echo "$pre/node_modules/9router"; return 0; } ;; esac
+      case "$pre" in *" "*) pre="${pre#* }" ;; *) break ;; esac
+    done
+  done < <("$PSBIN" -axo command= 2>/dev/null)
+  # Last resorts, in the old fixed order. NINEROUTER_KNOWN_PKGS (colon-separated package dirs) replaces the list (test seam).
+  local known IFS=:
+  if [ -n "${NINEROUTER_KNOWN_PKGS:-}" ]; then known=($NINEROUTER_KNOWN_PKGS)
+  else known=("$HOME/.npm-global/lib/node_modules/9router" /opt/homebrew/lib/node_modules/9router \
+              /usr/local/lib/node_modules/9router /usr/lib/node_modules/9router \
+              "$HOME/.local/share/999/npm/lib/node_modules/9router"); fi
+  IFS=$' \t\n'
+  for d in "${known[@]}"; do
     is_pkg "$d" && { echo "$d"; return 0; }; done
   for npmbin in /opt/homebrew/bin/npm /usr/local/bin/npm "$(command -v npm 2>/dev/null)"; do
     [ -x "$npmbin" ] || continue
     d="$("$npmbin" root -g 2>/dev/null)/9router"; is_pkg "$d" && { echo "$d"; return 0; }; done
-  d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
-  [ -n "$d" ] && is_pkg "$d" && { echo "$d"; return 0; }
   return 1
 }
 if [ -n "$ROOT" ]; then
@@ -119,6 +181,10 @@ if [ -n "$ROOT" ]; then
 fi
 [ -n "$ROOT" ] || ROOT="$(autodetect_pkg || true)"
 [ -n "$ROOT" ] && [ -f "$ROOT/package.json" ] || { echo "no 9Router install found (use --root DIR)" >&2; exit 2; }
+LABEL="$(job_label || true)"
+# The guards' regression suites load the router's own modules, which require its dependencies (undici, ...). Those
+# live in the target install (app/node_modules), not beside the suite in ~/.9router/patches: resolve them there.
+export NODE_PATH="$ROOT/app/node_modules:$ROOT/node_modules${NODE_PATH:+:$NODE_PATH}"
 CHUNKS="$ROOT/app/.next-cli-build/server/chunks"
 STREAM="$ROOT/app/.next-cli-build/server/app/api/usage/stream/route.js"  # usage-stream guard patches the route, not a chunk
 
@@ -191,15 +257,19 @@ rollback_upgrade() {
     || { echo "[guards] ROLLBACK FAILED: package at $ROOT reports $(pkg_version), expected $UP_FROM; guards NOT re-applied" >&2; exit 4; }
   up_rb=1
   for g in "${SEL[@]}"; do
-    run_guard "$g" >/dev/null 2>&1 || true
+    rb_out="$(run_guard "$g" 2>&1)"; rb_rc=$?
+    echo "[guards] rollback re-apply $g: rc=$rb_rc" >&2
+    [ "$rb_rc" -eq 0 ] || printf '%s\n' "$rb_out" | tail -8 | sed 's/^/    /' >&2
   done
-  if [ "$RESTART" = 1 ] && launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
-    launchctl kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
+  if [ "$RESTART" = 1 ] && "$LAUNCHCTL" print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+    "$LAUNCHCTL" kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "[guards] kickstart of $LABEL failed" >&2
   fi
-  if bash "$SELF" --check --root "$ROOT" "${SEL[@]}" >/dev/null 2>&1; then
+  rb_chk="$(bash "$SELF" --check --root "$ROOT" "${SEL[@]}" 2>&1)"; rb_chk_rc=$?
+  printf '%s\n' "$rb_chk" | sed 's/^/    [rollback check] /' >&2
+  if [ "$rb_chk_rc" -eq 0 ]; then
     echo "[guards] rollback OK: 9router@$UP_FROM reinstalled, patches re-proven present" >&2
   else
-    echo "[guards] ROLLBACK INCOMPLETE: 9router@$UP_FROM reinstalled but patches are NOT proven present" >&2
+    echo "[guards] ROLLBACK INCOMPLETE: 9router@$UP_FROM reinstalled but patches are NOT proven present (check rc=$rb_chk_rc, output above)" >&2
     up_rb=0
   fi
   [ "$up_rb" = 1 ] && exit 3
@@ -334,9 +404,9 @@ if [ "$rc" = 0 ] && case " ${SEL[*]} " in *" glm53-thinking "*) true ;; *) false
 fi
 
 if [ "$CHECK" = 0 ] && [ "$rc" = 0 ] && [ "$RESTART" = 1 ] && [ "$before" != "$after" ] \
-   && launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+   && "$LAUNCHCTL" print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   echo "[guards] bundle changed; restarting $LABEL"
-  launchctl kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "[guards] kickstart failed" >&2
+  "$LAUNCHCTL" kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "[guards] kickstart of $LABEL failed" >&2
 fi
 [ "$CHECK" = 0 ] && [ "$before" = "$after" ] && echo "[guards] bundle unchanged (already applied)"
 
