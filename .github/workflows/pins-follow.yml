@@ -22,11 +22,15 @@ name: pins-follow
 on:
   schedule:
     - cron: '23 * * * *'
+    # Second slot: GitHub drops or delays scheduled runs under load (a 9 hour
+    # gap was seen on 2026-12-07); the concurrency group makes an extra run safe.
+    - cron: '53 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: pins-follow
@@ -122,6 +126,7 @@ jobs:
           # The bot branch is rewritten, never merged into: force-with-lease only
           # after the fetch above so a human push is never overwritten blindly.
           git push --force-with-lease origin "HEAD:refs/heads/$branch"
+          touch "$RUNNER_TEMP/branch-pushed"
 
           body_file="$RUNNER_TEMP/pr-body.md"
           {
@@ -159,6 +164,30 @@ jobs:
               --title "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" \
               --body-file "$body_file"
           fi
+
+      - name: Fire the required CI on the bump branch (no CI-triggering token)
+        if: steps.check.outputs.rc == '10'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAVE_PIN_TOKEN: ${{ secrets.PIN_FOLLOW_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          # Pushes and PRs made with GITHUB_TOKEN do not start pull_request CI.
+          # workflow_dispatch is the one event GITHUB_TOKEN may start, so when
+          # PIN_FOLLOW_TOKEN is absent, dispatch the guards on the branch. The
+          # runs attach to the branch head sha, which is what the PR shows.
+          if [ ! -f "$RUNNER_TEMP/branch-pushed" ]; then
+            echo "branch unchanged this run: CI already ran on it"
+            exit 0
+          fi
+          if [ "$HAVE_PIN_TOKEN" = "true" ]; then
+            echo "PIN_FOLLOW_TOKEN present: the PR already triggers CI"
+            exit 0
+          fi
+          for wf in helper-pin-guard.yml skill71-parity.yml council-vendor-tests.yml; do
+            gh workflow run "$wf" --ref pins-bump
+            echo "dispatched $wf on pins-bump"
+          done
 
       - name: Step summary
         if: always()
