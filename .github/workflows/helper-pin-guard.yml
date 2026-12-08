@@ -103,6 +103,8 @@ jobs:
         env:
           PINS_ONBOARDING: openclaw-onboarding
         run: python3 -I -B tests/test_pins_follow.py
+      - name: pin follower opens a NEW PR when none is open (fake gh)
+        run: python3 -I -B tests/test_pin_follow_open_pr.py
       - name: Root shared-utils/prompt_policy.py equals OpenClaw onboarding's bytes
         run: cmp shared-utils/prompt_policy.py openclaw-onboarding/shared-utils/prompt_policy.py
       - name: Bundle hash parity and installer parity (T-37)
