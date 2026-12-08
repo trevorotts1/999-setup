@@ -113,15 +113,21 @@ jobs:
           set -euo pipefail
           branch="pins-bump"
           git fetch origin "$branch" 2>/dev/null || true
-          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-            if git diff --quiet "origin/$branch" HEAD; then
-              echo "branch $branch already carries exactly this bump; nothing to push"
-              exit 0
-            fi
+          # The branch is rebuilt from main every run (this job checks out main and
+          # re-bumps), so it is always main + this bump. Push only when it differs from
+          # what is already there, but ALWAYS go through the PR door below: an identical
+          # branch whose pull request merged or closed still needs a NEW open PR.
+          if [ "$(git rev-list --count origin/main..HEAD)" = "0" ]; then
+            echo "nothing beyond main; no pull request to open"; exit 0
           fi
-          # The bot branch is rewritten, never merged into: force-with-lease only
-          # after the fetch above so a human push is never overwritten blindly.
-          git push --force-with-lease origin "HEAD:refs/heads/$branch"
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch" \
+             && git diff --quiet "origin/$branch" HEAD; then
+            echo "branch $branch already carries exactly this bump; not pushing"
+          else
+            # The bot branch is rewritten, never merged into: force-with-lease only
+            # after the fetch above so a human push is never overwritten blindly.
+            git push --force-with-lease origin "HEAD:refs/heads/$branch"
+          fi
 
           body_file="$RUNNER_TEMP/pr-body.md"
           {
@@ -151,14 +157,10 @@ jobs:
             echo "Never merged by this workflow. A pull request opened with the default \`GITHUB_TOKEN\` does not start CI; with the \`PIN_FOLLOW_TOKEN\` secret it does. Without it, the operator hand-in tool closes and reopens this PR to fire CI, and the batch merger's own batch PR runs the guards (\`check-helper-pins.py\`, \`check-release-pin.py\`, \`bundle_adapter --check\`, \`test_n999_housekeeping.py\`) before anything lands."
           } > "$body_file"
 
-          if gh pr view "$branch" --json number --jq .number >/dev/null 2>&1; then
-            gh pr edit "$branch" --title "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" --body-file "$body_file"
-            echo "updated the open pins-bump PR"
-          else
-            gh pr create --base main --head "$branch" \
-              --title "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" \
-              --body-file "$body_file"
-          fi
+          # Update the OPEN pull request, or create a NEW one when none is open
+          # (the last one merged or closed). Never edit a merged or closed one.
+          bash scripts/pin-follow-open-pr.sh "$branch" \
+            "WFC (999 pins): hourly pin-follow — release + helper-deps pins follow newest" "$body_file"
 
       - name: Step summary
         if: always()
