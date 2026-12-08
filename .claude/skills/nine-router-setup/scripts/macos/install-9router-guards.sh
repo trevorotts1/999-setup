@@ -132,7 +132,7 @@ launchd_pkg() {
   for l in "${LABELS[@]}"; do
     txt="$("$LAUNCHCTL" print "gui/$(id -u)/$l" 2>/dev/null | sed -n '/arguments = {/,/}/p')"
     if [ -z "$txt" ] && [ -f "$LAUNCHD_DIR/$l.plist" ]; then
-      txt="$(plutil -p "$LAUNCHD_DIR/$l.plist" 2>/dev/null || cat "$LAUNCHD_DIR/$l.plist" 2>/dev/null)"
+      txt="$(plutil -p "$LAUNCHD_DIR/$l.plist" 2>/dev/null || sed 's#<#\n<#g' "$LAUNCHD_DIR/$l.plist" 2>/dev/null)"   # raw XML: one tag per line
     fi
     [ -n "$txt" ] || continue
     while IFS= read -r line; do
