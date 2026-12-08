@@ -78,6 +78,8 @@ for a in "$@"; do
   case "$a" in
     --check) CHECK=1 ;;
     --quiet) QUIET="--quiet" ;;
+    -*) ;;
+    *) R9_DIR="${R9_DIR:-$a}" ;;   # a 9Router package dir on the command line is THE install (as R9_DIR)
   esac
 done
 say() { [ "$QUIET" = "--quiet" ] || echo "$@" >&2; }
@@ -141,7 +143,7 @@ if [ -z "$TARGET" ]; then
 fi
 
 /usr/bin/python3 - "$TARGET" "$QUIET" "$CHECK" <<'PY'
-import os, shutil, subprocess, sys, time
+import os, re, shutil, subprocess, sys, time
 
 target, quiet, check = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 def say(*a):
@@ -170,7 +172,9 @@ PATCHED_SPLIT = (
     "          const __r9OwnNext = __r9OwnNextServerPids();"
 )
 
-ANCHOR_FUNC = "function killAllAppProcesses(appPort) {"
+# 0.5.45-0.5.112 declare it killAllAppProcesses(appPort); 0.5.116 and later killAllAppProcesses() (no argument).
+# The helper is inserted ahead of the declaration and never touches its parameters, so either spelling anchors it.
+ANCHOR_FUNC_RE = re.compile(r"function killAllAppProcesses\((?:appPort)?\) \{")
 HELPER = r'''// [9router-nextserver-guard] --------------------------------------------------
 // Returns the set of next-server PIDs that belong to THIS package.
 //
@@ -245,7 +249,9 @@ if MARKER in text:
 # --- absence must be LOUD --------------------------------------------------
 missing = [name for name, a in (("clause", ANCHOR_CLAUSE),
                                 ("snapshot point", ANCHOR_SPLIT),
-                                ("function", ANCHOR_FUNC)) if text.count(a) != 1]
+                                ) if text.count(a) != 1]
+if len(ANCHOR_FUNC_RE.findall(text)) != 1:
+    missing.append("function")
 if missing:
     if check:
         print(f"AMBIGUOUS: {base} — expected anchor(s) not found exactly once: {', '.join(missing)}")
@@ -268,7 +274,8 @@ stamp = time.strftime("%Y%m%d-%H%M%S")
 backup = f"{target}.pre-nextserver-{stamp}"
 shutil.copy2(target, backup)
 
-out = text.replace(ANCHOR_FUNC, HELPER + ANCHOR_FUNC, 1)
+_fm = ANCHOR_FUNC_RE.search(text)
+out = text[:_fm.start()] + HELPER + text[_fm.start():]
 out = out.replace(ANCHOR_SPLIT, PATCHED_SPLIT, 1)
 out = out.replace(ANCHOR_CLAUSE, PATCHED_CLAUSE, 1)
 

@@ -19,7 +19,7 @@
 const fs=require('fs'), path=require('path'), os=require('os');
 const FIXTURE_ID='glm53-regression-v2', FIXTURE_REV='2026-11-05';
 const FIXTURE_SHA=require('crypto').createHash('sha256').update(fs.readFileSync(__filename)).digest('hex').slice(0,12);
-console.log('fixture      : '+FIXTURE_ID+'@'+FIXTURE_REV+'+sha256:'+FIXTURE_SHA+' (9Router 0.5.111 / 0.5.112)');
+console.log('fixture      : '+FIXTURE_ID+'@'+FIXTURE_REV+'+sha256:'+FIXTURE_SHA+' (9Router 0.5.111 / 0.5.112 / 0.5.116-0.5.128)');
 // Any throw while resolving or driving the bundle is the STALE/unloadable class (exit 2), never a
 // behavioural FAIL: the assertions only run after every module and applier has resolved.
 // Counters live above the handler: typeof does NOT protect a let in TDZ, so an early throw
@@ -75,12 +75,15 @@ function makeLoader(root){
 }
 
 const ROOT=process.argv[2]||path.join(os.homedir(),'.npm-global/lib/node_modules/9router');
+// Resolve the router's own dependencies (undici, ...) from the TARGET install's node_modules, not from wherever this suite lives.
+(()=>{ const M=require('module'),P=require('path'); const add=['app/node_modules','node_modules'].map(d=>P.join(ROOT,d));
+  process.env.NODE_PATH=add.concat(process.env.NODE_PATH?[process.env.NODE_PATH]:[]).join(P.delimiter); M._initPaths(); })();
 const BUILD=path.join(ROOT,'app/.next-cli-build');
 const req=makeLoader(BUILD);
 // ponytail: only the translator is found by export signature; CAPS/LEVELS/FMT/REG/BASE stay pinned by
 // webpack id. If a future build renumbers one, this exits 2 (STALE) and never a false behavioural FAIL.
 // Upgrade when a renumber actually bites: give the loader req.has(id) and fall back to req.find(sigs).
-const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(26070), BASE=req(96179);
+const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(req.find('xq:()=>','B$:()=>','vq:()=>','sr:()=>')), BASE=req(96179);
 if(!FMT||!FMT.OLLAMA){ console.error('FATAL: format enum not found'); process.exit(2); }
 
 // ---------------------------------------------------------------- harness ----
@@ -355,7 +358,7 @@ console.log('\n7. response-path repairs (final-form presence)');
   // E = the non-stream usage/choices finalizer exempts the Ollama upstream format from the delete;
   // F = the non-stream openai->claude converter falls back to reasoning / reasoning_details.
   const E_RX=/\(0,\w+\.\w+\)\(\(0,\w+\.\w+\)\(\w+\.usage\),\w+\)\),!\w+&&!\w+&&\w+!==\w+\.h\.OLLAMA&&\w+\?\.choices\)for\(let a of \w+\.choices\)a\?\.message\?\.reasoning_content&&a\.message\.content&&delete a\.message\.reasoning_content;/g;
-  const F_RX=/\w+\.provider_specific_fields\?\.reasoning_content\|\|\w+\.reasoning\|\|\(Array\.isArray\(\w+\.reasoning_details\)\?\w+\.reasoning_details\.map\(a=>"string"==typeof a\?a:a\?\.text\|\|a\?\.content\|\|""\)\.join\(""\):""\)\|\|"";/g;
+  const F_RX=/\w+\.provider_specific_fields\?\.reasoning_content\|\|(?:\w+\.reasoning|\(\"string\"==typeof \w+\.reasoning\?\w+\.reasoning:\"\"\))\|\|\(Array\.isArray\(\w+\.reasoning_details\)\?\w+\.reasoning_details\.map\(a=>"string"==typeof a\?a:a\?\.text\|\|a\?\.content\|\|""\)\.join\(""\):""\)\|\|"";/g;
   let all=[]; walk(BUILD, all);
   let ce=0, cf=0;
   for(const p of all){

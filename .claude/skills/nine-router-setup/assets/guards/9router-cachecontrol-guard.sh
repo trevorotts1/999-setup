@@ -38,7 +38,8 @@
 # Exit codes: 0 = patch present (already, or re-applied). 1 = could not apply.
 set -uo pipefail
 
-QUIET="${1:-}"
+QUIET=""; ROOT_ARG=""
+for a in "$@"; do case "$a" in --quiet) QUIET="--quiet" ;; -*) ;; *) ROOT_ARG="$a" ;; esac; done
 say() { [ "$QUIET" = "--quiet" ] || echo "$@" >&2; }
 
 NPM_BIN=""
@@ -51,9 +52,12 @@ if [ -n "$NPM_BIN" ]; then NPM_ROOT="$("$NPM_BIN" root -g 2>/dev/null || true)";
 
 SEARCH_DIRS="$HOME/.npm-global/lib/node_modules/9router /opt/homebrew/lib/node_modules/9router /usr/local/lib/node_modules/9router /usr/lib/node_modules/9router $HOME/.local/share/999/npm/lib/node_modules/9router"
 [ -n "$NPM_ROOT" ] && SEARCH_DIRS="$SEARCH_DIRS $NPM_ROOT/9router"
+# A 9Router package dir given on the command line (install-9router-guards.sh passes it) is THE install: the fixed
+# prefixes above are never consulted, so a scratch copy can not patch another install and one under any prefix is found.
+if [ -n "$ROOT_ARG" ]; then SEARCH_DIRS="$ROOT_ARG"; CANDS=("$ROOT_ARG"); else CANDS=($SEARCH_DIRS); fi   # array: a path with spaces stays one word
 
 CHUNK_DIR=""
-for d in $SEARCH_DIRS; do
+for d in "${CANDS[@]}"; do
   if [ -d "$d/app/.next-cli-build/server/chunks" ]; then
     CHUNK_DIR="$d/app/.next-cli-build/server/chunks"; break
   fi
@@ -69,7 +73,10 @@ import glob, os, pathlib, re, shutil, sys, time
 
 chunk_dir = os.environ["CHUNK_DIR"]
 # Shape-tolerant: minified identifiers (n, xq, q) may be renamed by any rebuild.
-CALLSITE = re.compile(r'preserveCacheControl:!!\w+\.\w+\[\w+\]\?\.quirks\?\.preserveCacheControl')
+# Up to 0.5.112 the flag is the bare per-provider quirk; from 0.5.116 upstream also gates it on the target format
+# (`<target>===<enum>.OPENAI&&<quirk>`). Both shapes are forced on; the newer one keeps its OPENAI-target gate so the
+# guard never widens what upstream decided (the gate expression is captured and re-emitted after the forced flag).
+CALLSITE = re.compile(r'preserveCacheControl:(?:(?P<gate>\w+===\w+\.\w+\.OPENAI)&&)?!!\w+\.\w+\[\w+\]\?\.quirks\?\.preserveCacheControl')
 PATCHED  = 'preserveCacheControl:!0/*cc-guard*/'
 
 already = 0
@@ -87,7 +94,7 @@ for f in sorted(glob.glob(os.path.join(chunk_dir, "*.js"))):
         continue
     bak = f + ".bak-cachecontrol-" + time.strftime("%Y%m%d-%H%M%S")
     shutil.copy2(f, bak)
-    new = CALLSITE.sub(PATCHED, s, count=1)
+    new = CALLSITE.sub(lambda m: PATCHED + ("&&" + m.group("gate") if m.group("gate") else ""), s, count=1)
     if new == s:
         print("FAIL substitution produced no change in " + p.name)
         sys.exit(1)

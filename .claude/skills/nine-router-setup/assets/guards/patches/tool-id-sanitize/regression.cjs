@@ -1,6 +1,9 @@
 // Loads the patched helper out of the live chunk and proves it: bad ids fixed, pairs kept, good ids untouched.
 const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert');
 const root=process.argv[2]||path.join(os.homedir(),'.npm-global/lib/node_modules/9router');
+// Resolve the router's own dependencies (undici, ...) from the TARGET install's node_modules, not from wherever this suite lives.
+(()=>{ const M=require('module'),P=require('path'); const add=['app/node_modules','node_modules'].map(d=>P.join(root,d));
+  process.env.NODE_PATH=add.concat(process.env.NODE_PATH?[process.env.NODE_PATH]:[]).join(P.delimiter); M._initPaths(); })();
 const dir=path.join(root,'app/.next-cli-build/server/chunks');
 const f=fs.readdirSync(dir).filter(n=>n.endsWith('.js')).map(n=>path.join(dir,n)).find(p=>fs.readFileSync(p,'utf8').includes('/*tool-id-sanitize-v1*/'));
 assert(f,'patch marker not found');const s=fs.readFileSync(f,'utf8');

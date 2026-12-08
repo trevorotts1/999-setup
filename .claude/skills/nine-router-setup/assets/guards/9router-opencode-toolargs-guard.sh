@@ -35,7 +35,7 @@ _resolve_9router_root() {
   echo "$HOME/.npm-global/lib/node_modules/9router"
 }
 ROOT="${ROOT:-$(_resolve_9router_root)}"
-P="$HOME/.9router/patches/opencode-toolargs"
+P="${NINEROUTER_PATCH_DIR:-$HOME/.9router/patches}/opencode-toolargs"
 say(){ [ "$QUIET" = 1 ] || echo "$@"; }
 
 PY=""; for c in /usr/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do [ -x "$c" ] && { PY="$c"; break; }; done
@@ -46,7 +46,7 @@ out1="$("$PY" "$P/apply.py" $CHECK "$ROOT" 2>&1)"; rc1=$?
 out2="$("$PY" "$P/failover-guard-apply.py" $CHECK "$ROOT" 2>&1)"; rc2=$?
 out3=""; rc3=1; [ $rc2 -eq 0 ] && { out3="$("$PY" "$P/ollama-overload-guard-apply.py" $CHECK "$ROOT" 2>&1)"; rc3=$?; }   # needs v2 in place
 out4="$("$PY" "$P/ollama-stream-error-apply.py" $CHECK "$ROOT" 2>&1)"; rc4=$?
-T="$HOME/.9router/patches/tool-id-sanitize"
+T="${NINEROUTER_PATCH_DIR:-$HOME/.9router/patches}/tool-id-sanitize"
 out5="$("$PY" "$T/apply.py" $CHECK "$ROOT" 2>&1)"; rc5=$?
 say "$out1"; say "$out2"; say "$out3"; say "$out4"; say "$out5"
 if [ $rc1 -ne 0 ] || [ $rc2 -ne 0 ] || [ $rc3 -ne 0 ] || [ $rc4 -ne 0 ] || [ $rc5 -ne 0 ]; then

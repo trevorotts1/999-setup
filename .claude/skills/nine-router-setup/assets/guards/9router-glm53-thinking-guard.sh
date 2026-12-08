@@ -219,9 +219,14 @@ def part_B(t):
 
 # ---- C: OpenRouter reasoning envelope, on the transport class that actually runs -------------
 # 0.5.91/0.5.95 declare transformRequest(model,body) only; 0.5.104 declares (model,body,stream,credentials).
+# 0.5.116+ also strips stream_options for non-stream calls first and wraps the built body in a third helper call.
 C_RX = R(r'transformRequest\((?P<a>[\w$]+),(?P<b>[\w$]+)(?:,(?P<c>[\w$]+),(?P<d>[\w$]+))?\)\{let (?P<e>[\w$]+)=this\.applyJsonSchemaFallback\([^;]*?\);'
-         r'return (?P=e)&&"object"==typeof (?P=e)&&\(this\.config\.quirks\?\.dropClientMetadata&&delete (?P=e)\.client_metadata,'
-         r'\(0,[\w$]+\.[\w$]+\)\(this\.provider,(?P=a),(?P=e)\)\),(?P<fin>\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\))\}')
+         r'return (?P=e)&&"object"==typeof (?P=e)&&\((?:!0!==(?P<sc>[\w$]+)&&void 0!==(?P=e)\.stream_options&&!0!==(?P=e)\.stream&&\((?P=e)===(?P=b)&&\((?P=e)=\{\.\.\.(?P=e)\}\),delete (?P=e)\.stream_options\),)?'
+         r'this\.config\.quirks\?\.dropClientMetadata&&delete (?P=e)\.client_metadata,'
+         r'\(0,[\w$]+\.[\w$]+\)\(this\.provider,(?P=a),(?P=e)\)\),(?P<fin>'
+         r'\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\)'
+         # 0.5.116+: the body builder's result goes through one more function (provider, format, credentials); the envelope wraps the OUTER call, so it is still the last word
+         r'|\(0,[\w$]+\.[\w$]+\)\(\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\),this\.provider,this\.config\.format,(?P<cr>[\w$]+)\))\}')
 C_DONE = '__ef=__o.reasoning_effort||("object"==typeof __o.reasoning'   # in every earlier guard version's final form too
 C_POST = ('((__o,__m,__d)=>{if(__o&&"object"==typeof __o&&' + GLM + '.test(__m||"")){'
           'let __or="openrouter"===this.provider||this.provider?.startsWith?.("openai-compatible-")&&'
@@ -256,7 +261,8 @@ def part_C(t):
 # can disable keep think:false. Behaviour carried over from the 2026-10-10 operator port of 0.5.99.
 # 0.5.112 gave the serializer a 7th parameter (the clean model id, used by the claude adaptive-thinking branch only), so the
 # call has six arguments up to 0.5.111 and seven from 0.5.112; the optional tail accepts both.
-D_TAIL_RX = R(r'\.params\.reasoning_effort=a\)\}\}\}\((?P<ser>[\w$]+),(?P<body>[\w$]+),(?P<intent>[\w$]+),(?P<caps>[\w$]+),(?P<lv>[\w$]+),(?P<disp>[\w$]+)(?:,[\w$]+)?\),(?P<ret>[\w$]+)\}')
+# 0.5.116+: the commandcode case assigns `reasoning_effort=c` (was `=a`) and the call gains an eighth argument String(<prov>||"").startsWith("openai-compatible-").
+D_TAIL_RX = R(r'\.params\.reasoning_effort=[\w$]+\)\}\}\}\((?P<ser>[\w$]+),(?P<body>[\w$]+),(?P<intent>[\w$]+),(?P<caps>[\w$]+),(?P<lv>[\w$]+),(?P<disp>[\w$]+)(?:,[\w$]+)?(?:,String\([\w$]+\|\|""\)\.startsWith\("openai-compatible-"\))?\),(?P<ret>[\w$]+)\}')
 D_HEAD_RX = R(r'function (?P<fn>[\w$]+)\((?P<wire>[\w$]+),(?P<model>[\w$]+),(?P<body>[\w$]+),(?P<prov>[\w$]+)=null,(?P<ovr>[\w$]+)\)\{if\(!(?P=body)\|\|"object"!=typeof (?P=body)\)return (?P=body);'
               r'let\{cleanModel:(?P<clean>[\w$]+),override:(?P<ov2>[\w$]+)\}=')
 D_LEVEL_RX = R(r'function ([\w$]+)\(a\)\{return"level"===a\.mode\?a\.level:"budget"===a\.mode\?')
@@ -306,17 +312,20 @@ def part_E(t):
     return "patched", t[:pos] + "%s!==%s.h.OLLAMA&&" % (m.group("up"), m.group("d")) + t[pos:]
 
 # ---- F: non-stream openai->claude reads reasoning / reasoning_details like its stream twin ------
-F_RX = R(r'(?P<g>[\w$]+)=(?P<c>[\w$]+)\.reasoning_content\|\|(?P=c)\.provider_specific_fields\?\.reasoning_content\|\|"";')
-F_DONE = R(r'[\w$]+\.provider_specific_fields\?\.reasoning_content\|\|[\w$]+\.reasoning\|\|\(Array\.isArray\(')
+# 0.5.123+ stock already reads a string `reasoning` (`...||("string"==typeof c.reasoning?c.reasoning:"")`); reasoning_details is still missing there.
+F_RX = R(r'(?P<g>[\w$]+)=(?P<c>[\w$]+)\.reasoning_content\|\|(?P=c)\.provider_specific_fields\?\.reasoning_content\|\|(?P<rs>\("string"==typeof (?P=c)\.reasoning\?(?P=c)\.reasoning:""\)|"")(?:\|\|"")?;')
+F_DONE = R(r'[\w$]+\.provider_specific_fields\?\.reasoning_content\|\|(?:[\w$]+\.reasoning|\("string"==typeof [\w$]+\.reasoning\?[\w$]+\.reasoning:""\))\|\|\(Array\.isArray\(')
 def part_F(t):
     if F_DONE.search(t): return "applied", t
     m = _one(F_RX, t)
     if m is None: return "absent", t
     if m == "ambiguous": return m, t
     c = m.group("c")
-    new = ('%s=%s.reasoning_content||%s.provider_specific_fields?.reasoning_content||%s.reasoning||'
+    rs = m.group("rs")
+    rs = '%s.reasoning' % c if rs == '""' else rs   # stock without a reasoning read: the original unguarded form
+    new = ('%s=%s.reasoning_content||%s.provider_specific_fields?.reasoning_content||%s||'
            '(Array.isArray(%s.reasoning_details)?%s.reasoning_details.map(a=>"string"==typeof a?a:a?.text||a?.content||"").join(""):"")||"";'
-           % (m.group("g"), c, c, c, c, c))
+           % (m.group("g"), c, c, rs, c, c))
     return "patched", t[:m.start()] + new + t[m.end():]
 
 # ---- EDIT X: undo v1's dead base-transport edit (no-op unless that exact v1 text is present) ----

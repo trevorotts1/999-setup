@@ -7,6 +7,8 @@ set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 GUARD="$HERE/../assets/guards/9router-glm53-thinking-guard.sh"
 INST="$HERE/../scripts/macos/install-9router-guards.sh"
+# the installer now follows the launchd job / running process first: this test is about the HOME-based fallbacks, so no job and no process exist here
+export NINEROUTER_LAUNCHCTL=/usr/bin/false NINEROUTER_PS=/usr/bin/true
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 fail=0; ok() { echo "PASS $1"; }; bad() { echo "FAIL $1"; fail=1; }
 
