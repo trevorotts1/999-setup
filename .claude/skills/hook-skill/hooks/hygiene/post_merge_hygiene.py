@@ -84,9 +84,26 @@ def walk_repos(root, depth):
         dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not os.path.islink(os.path.join(d, x))]
 
 
+def build_roots():
+    """The build area this box works in, so a unit's own leftovers are found and cleared (R22, Trevor's Dec 8 order).
+    HOOK_SKILL_BUILD_ROOTS (tests) wins; else the folder that holds the batch merger's storage (BM_STORAGE, else the
+    project-storage helper's batch-merger path), because the engine's storage lives beside every project's lane trees."""
+    env = os.environ.get("HOOK_SKILL_BUILD_ROOTS", "")
+    if env:
+        return [p for p in env.split(os.pathsep) if p and os.path.isdir(p)]
+    store = os.environ.get("BM_STORAGE") or ""
+    if not store:
+        rc, out = run(["bash", os.path.join(HOME, ".claude/tools/project-storage.sh"), "batch-merger"], timeout=30)
+        store = out.splitlines()[-1] if rc == 0 and out else ""
+    store = os.path.realpath(store) if store else ""
+    area = os.path.dirname(store) if store.endswith(os.sep + "batch-merger") else ""
+    return [area] if area and os.path.isdir(area) else []
+
+
 def default_roots():
     roots = [(HOME + "/.claude-nine/scratchpad", 5), (HOME + "/.claude/scratchpad", 5), (HOME + "/lanes", 4)]
     roots += [(r, 5) for r in _paths("scan_roots")]
+    roots += [(r, 5) for r in build_roots()]
     for base in claude_tmp_dirs():
         depth0 = base.count(os.sep)
         for d, dirs, _ in os.walk(base):
@@ -112,11 +129,14 @@ def candidates(roots, full):
         for p in walk_repos(r, depth):
             found[os.path.realpath(p)] = r
     if full:  # system temp top two levels (the claude-<uid> folder is handled via its scratchpad roots)
-        t = os.path.realpath("/tmp") if os.name != "nt" else os.path.realpath(os.environ.get("TEMP", ""))
-        for p in walk_repos(t, 2) if t and os.path.isdir(t) else []:
-            if not any(p == c or p.startswith(c + os.sep) for c in claude_tmp_dirs()):
-                found[os.path.realpath(p)] = t
-        scan_roots.append(t)
+        bases = [os.path.realpath(x) for x in (os.environ.get("HOOK_SKILL_TMP_ROOTS") or os.pathsep.join(("/tmp", "/private/tmp"))).split(os.pathsep) if x]
+        for t in bases:
+            if not os.path.isdir(t):
+                continue
+            for p in walk_repos(t, 2):
+                if not any(p == c or p.startswith(c + os.sep) for c in claude_tmp_dirs()):
+                    found[os.path.realpath(p)] = t
+            scan_roots.append(t)
     for repo in OUR_REPOS if full else []:
         if os.path.isdir(repo):
             _, out = run(["git", "worktree", "list", "--porcelain"], cwd=repo)

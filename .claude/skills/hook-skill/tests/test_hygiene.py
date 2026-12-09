@@ -76,6 +76,53 @@ class Hygiene(unittest.TestCase):
         self.sweep()
         self.assertFalse(os.path.exists(run))
 
+    def build_area(self):
+        """A temp 'build area' laid out like the real drive: <area>/lanes/<unit>/repo, with a project-storage helper
+        in the fake HOME that answers <area>/batch-merger (the engine's storage sits beside the project folders)."""
+        area = os.path.join(self.h, "drive", "git trees and automations")
+        os.makedirs(os.path.join(area, "lanes"))
+        sh(["git", "clone", "-q", self.origin, os.path.join(area, "lanes", "unit1", "repo")], env=self.env)
+        sm = os.path.join(self.h, ".claude", "tools")
+        os.makedirs(sm)
+        wr(os.path.join(sm, "project-storage.sh"), "#!/bin/bash\necho \"" + area + "/batch-merger\"\n")
+        os.chmod(os.path.join(sm, "project-storage.sh"), 0o755)
+        old = time.time() - 7200
+        for d, _, files in os.walk(area):
+            if os.sep + ".git" in d + os.sep:
+                continue
+            for f in files:
+                os.utime(os.path.join(d, f), (old, old))
+        return area
+
+    def test_build_area_lane_is_a_sweep_root(self):
+        """R22: the folder that holds the batch merger's storage is scanned, so a unit's own lane trees are reachable.
+        Without it the sweep only looked at ~/lanes and scratchpads and reported 'freed 0 MB' every time."""
+        area = self.build_area()
+        env = dict(self.env, BM_STORAGE="")
+        p = subprocess.run([sys.executable, SCRIPT, "sweep", "--dry-run"], env=env, capture_output=True, text=True)
+        found = any(area in line and "unit1" in line for line in p.stdout.splitlines())
+        self.assertTrue(found, "the build area's lane tree was not discovered:\n" + p.stdout[-2000:])
+        self.assertTrue(os.path.isdir(os.path.join(area, "lanes", "unit1", "repo")), "--dry-run must delete nothing")
+
+    def test_merged_lane_in_the_build_area_is_deleted(self):
+        """R22 end to end: a merged, clean, idle lane tree under the build area is actually removed and the freed size is reported."""
+        area = self.build_area()
+        lane = os.path.join(area, "lanes", "unit1", "repo")
+        env = dict(self.env, BM_STORAGE="")
+        p = subprocess.run([sys.executable, SCRIPT, "sweep", "--min-age", "0"], env=env, capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertFalse(os.path.exists(lane), "merged lane tree under the build area survived:\n" + p.stdout[-2000:])
+        self.assertIn("DELETED clone " + lane, p.stdout)
+        self.assertTrue(os.path.isdir(area), "the build area itself is never removed")
+
+    def test_build_roots_env_override(self):
+        """HOOK_SKILL_BUILD_ROOTS (tests, and any box whose storage is not the merger's) is honoured; a missing path is dropped."""
+        area = self.build_area()
+        env = dict(self.env, BM_STORAGE="", HOOK_SKILL_BUILD_ROOTS=area + os.pathsep + os.path.join(self.h, "nope"))
+        p = subprocess.run([sys.executable, SCRIPT, "sweep", "--dry-run"], env=env, capture_output=True, text=True)
+        self.assertTrue(any(area in line and "unit1" in line for line in p.stdout.splitlines()), p.stdout[-2000:])
+        self.assertNotIn(os.path.join(self.h, "nope"), p.stdout)
+
     def test_hook_ignores_garbage_and_exits_zero(self):
         p = subprocess.run([sys.executable, SCRIPT], input="not json", env=self.env, capture_output=True, text=True)
         self.assertEqual(p.returncode, 0)
