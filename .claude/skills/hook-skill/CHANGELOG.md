@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 1.4.0 - 2026-12-09
+
+The main agent only orchestrates (Trevor's order 3, December 8 2026; DEC6 audit rows P1#19 and P7#27: "9 tickets checked by the orchestrator itself; it also ran Docker and restarted 9Router 4 times").
+
+1. `workflow-guard` gained `orchestrator_tool_block`: the main session (a hook payload with no `agent_id`) may not run Docker, restart or kick 9Router (`launchctl kickstart`, `pkill`, `pm2 restart`), restart the OpenClaw gateway, or perform a QC check inline (`pytest`, `node --test`, `check-*.py`), whether or not a program run root is registered. The DEC6 conductor never registered one, so the existing orchestrator fence never governed it and all of those commands passed.
+2. Read-only inspection still passes (`docker ps`, `launchctl list`, `pm2 list`, `openclaw gateway status`, the 9Router models probe), and a subagent (payload carries `agent_id`) is unaffected: subagents are who does the work.
+3. New `test_orchestrator_only.py` proves it at the real hook entry point: 12 denial classes, 8 read-only passes, 2 subagent passes and the registered-program fence still applying. Eleven of its denial assertions fail on the main-baseline guard; all pass on this branch.
+
 ## 1.3.0 - 2026-11-12
 
 Full-read guard (Trevor's order 2026-11-12): agents were skipping steps by searching or partly reading skills and SOPs.
