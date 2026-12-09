@@ -77,7 +77,7 @@ SELF="$HERE/$(basename "$0")"
 # Order matters: dupfix first, codex-terminal after it (it converts dupfix's flag), ollama-done
 # before toolargs, ping last (it wraps the handler export).
 ALL=(dupfix codex-terminal nextserver cachecontrol glm53-thinking deepseek-effort deepseek-openai-route \
-     ollama-done opencode-poll opencode-toolargs ping-keepalive upstream-shape usage-stream)
+     ollama-done opencode-poll opencode-toolargs ping-keepalive upstream-shape usage-stream ergo-caps)
 
 # agent-pull-fix: R13 (UP_FROM/UP_TO: version recorded before and after --upgrade)
 CHECK=0; RESTART=1; ROOT=""; UPGRADE=0; VER="latest"; SEL=(); UP_FROM=""; UP_TO=""
@@ -361,6 +361,7 @@ T = {  # guard -> [(label, marker, scope, min)]
                        ("tool id sanitize", "/*tool-id-sanitize-v1*/", "chunks", 1)],
  "ping-keepalive": [("anthropic keepalive", "/*ping-keepalive-v3*/", "chunks", 1)],
  "upstream-shape": [("malformed upstream 502", "Malformed upstream completion", "chunks", 1)],
+ "ergo-caps": [("Ergo reasoning + 1M window", "/*ergo-caps-v1*/", "chunks", 2)],
  "usage-stream": [("usage stream stats debounce", "__nrUsageStats", "stream", 1)],
 }
 txt = {}
