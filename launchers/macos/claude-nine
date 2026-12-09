@@ -297,15 +297,16 @@ fi
 # A terminal cannot be pushed to, so the start line asks once. E8's `waiting`
 # (cc_owner_questions.py, Onboarding tree, merged into the installed
 # shared-utils helper) owns the list and the Command Center address; nothing is
-# duplicated here. The hint prints ONLY when the box has a Command Center
-# address set (the same env names E8 resolves) — with none set this whole block
-# is inert: no helper run, no network call, no line, and the launch is exactly
-# as before. Bounded by an alarm so an unreachable Command Center can never
-# stall the start line, and every failure is silent.
+# duplicated here. The hint prints only when the helper answers with a count
+# above zero — the helper alone decides the Command Center address, from its own
+# dotenv stores and then the exported env (its `waiting` contract). Reading the
+# address here as well left boxes silent whenever it lived only in a store, as
+# it does on the operator Mac (~/.openclaw/secrets/.env, never exported). With
+# no helper installed this whole block is inert: no line, no network call.
+# Bounded by an alarm so an unreachable Command Center can never stall the start
+# line, and every failure is silent.
 cc_waiting_hint() {
-  local base h json n
-  base="${CC_OWNER_QUESTIONS_URL:-${MC_ROUTE_INGEST_URL:-${MISSION_CONTROL_URL:-}}}"
-  [ -n "$base" ] || return 0
+  local h json n
   h=""
   for h in "$CLAUDE_CONFIG_DIR/skills/shared-utils/cc_owner_questions/cc_owner_questions.py" \
            "$SELF_DIR/../../.claude/skills/shared-utils/cc_owner_questions/cc_owner_questions.py" \

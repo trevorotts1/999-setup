@@ -60,14 +60,18 @@ session URL.
 ## Tests
 
 ```
+launchers/tests/test-claude-nine-waiting-hint.sh
 launchers/tests/test-council-desktop-macos.sh
 launchers/tests/test-council-desktop-windows.sh
 ```
 
-Both follow the repository's `test-*.sh` PASS/FAIL convention and exit
-nonzero on failure. The Windows test is a **simulation**: it exercises the
-production `.mjs` path/command/classification functions on this host. It is
-not native Windows host execution.
+All follow the repository's `test-*.sh` PASS/FAIL convention and exit
+nonzero on failure. The waiting-hint test simulates the start line in a fake
+HOME against a stub helper (no network, no real box) and covers G19/E12: the
+line prints when the helper answers with a count, and it stays silent when
+the helper fails or is missing. The Windows test is a **simulation**: it
+exercises the production `.mjs` path/command/classification functions on this
+host. It is not native Windows host execution.
 
 ## Deferred (never claimed as passed)
 

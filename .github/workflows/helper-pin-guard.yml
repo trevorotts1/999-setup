@@ -32,6 +32,9 @@ on:
       - 'shared-utils/**'
       - 'scripts/**'
       - 'tests/**'
+      # C7: the SOP zero-loss check reads this tree; an edit confined to it must
+      # still run the check (tests/test_check_sop_zero_loss.py enforces this).
+      - 'universal-sops/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -42,6 +45,7 @@ on:
       - 'shared-utils/**'
       - 'scripts/**'
       - 'tests/**'
+      - 'universal-sops/**'
   schedule:
     # openclaw-onboarding moving forward is the drift this guards against, and
     # it can move without any commit here — so this also runs on a clock
