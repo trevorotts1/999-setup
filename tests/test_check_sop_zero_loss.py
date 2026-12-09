@@ -100,8 +100,9 @@ class WorkflowRunsTheCheck(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("zero_loss", SCRIPT)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        workflow = open(os.path.join(ROOT, ".github", "workflows",
-                                     "helper-pin-guard.yml"), encoding="utf-8").read()
+        with open(os.path.join(ROOT, ".github", "workflows",
+                               "helper-pin-guard.yml"), encoding="utf-8") as handle:
+            workflow = handle.read()
         # Every `paths:` block holds two-space-indented glob entries.
         blocks, current = [], None
         for line in workflow.splitlines():
