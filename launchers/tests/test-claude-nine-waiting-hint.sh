@@ -41,33 +41,52 @@ run_block() { # extra env assignments already exported by caller
     STUB_MARKER="$T/marker" bash -c '. "$1"' _ "$T/block.sh" 2>"$T/err"
 }
 
-# 3. Address set, helper says two -> the count line prints on stderr.
+# 3. Helper installed, helper says two -> the count line prints on stderr.
+#    No address is exported anywhere: the helper owns the address (its own
+#    dotenv stores, then the env). This is the G19 case on the operator Mac.
 mkdir -p "$T/home/.claude-nine/skills/shared-utils/cc_owner_questions"
 cp "$T/helper/stub.py" "$T/home/.claude-nine/skills/shared-utils/cc_owner_questions/cc_owner_questions.py"
 [ -e "$T/marker" ] && rm -f "$T/marker"
-MISSION_CONTROL_URL="http://cc.invalid" run_block
+run_block
 out="$(cat "$T/err")"
-[ "$(cat "$T/marker" 2>/dev/null)" = "called" ] && pass "address set: helper ran" || bad "address set: helper did not run"
+[ "$(cat "$T/marker" 2>/dev/null)" = "called" ] && pass "helper installed: helper ran" || bad "helper installed: helper did not run"
 printf '%s' "$out" | grep -qx '2 things are waiting on you. Type: what is waiting.' \
-  && pass "address set: count line prints" || bad "address set: line was '$out'"
-[ "$(printf '%s' "$out" | grep -c 'things are waiting')" = 1 ] && pass "address set: exactly one line" || bad "address set: line count"
+  && pass "helper installed: count line prints" || bad "helper installed: line was '$out'"
+[ "$(printf '%s' "$out" | grep -c 'things are waiting')" = 1 ] && pass "helper installed: exactly one line" || bad "helper installed: line count"
 
-# 4. No address set -> no line and the helper is never invoked (so no network).
+# 4. G19 (WS23-b) itself: the Mac keeps the helper ONLY in the OpenClaw tree
+#    and the Command Center address ONLY in a dotenv store, never exported.
+#    The hint must still print. On main the address gate finds nothing and
+#    stays silent, so this case fails there.
+H2="$T/home-openclaw"
+mkdir -p "$H2/.openclaw/skills/shared-utils/cc_owner_questions" "$T/config2"
+cp "$T/helper/stub.py" "$H2/.openclaw/skills/shared-utils/cc_owner_questions/cc_owner_questions.py"
 rm -f "$T/marker"
-MISSION_CONTROL_URL="" MC_ROUTE_INGEST_URL="" CC_OWNER_QUESTIONS_URL="" run_block
-out="$(cat "$T/err")"
-[ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && pass "no address: no line" || bad "no address: printed '$out'"
-[ ! -e "$T/marker" ] && pass "no address: helper never ran (no network call)" || bad "no address: helper ran"
+HOME="$H2" CLAUDE_CONFIG_DIR="$T/config2" SELF_DIR="$T" STUB_MARKER="$T/marker" \
+  bash -c '. "$1"' _ "$T/block.sh" 2>"$T/err4"
+out="$(cat "$T/err4")"
+[ "$(cat "$T/marker" 2>/dev/null)" = "called" ] \
+  && pass "openclaw path only, no exported address: helper ran" \
+  || bad "openclaw path only, no exported address: helper did not run"
+printf '%s' "$out" | grep -qx '2 things are waiting on you. Type: what is waiting.' \
+  && pass "openclaw path only, no exported address: count line prints" \
+  || bad "openclaw path only, no exported address: line was '$out'"
 
-# 5. Address set but the helper cannot answer -> silent, never a stall or a guess.
+# 5. The helper is present but the block is unreachable: an address exported and
+#    a helper that fails stays silent, never a stall or a guess.
 MISSION_CONTROL_URL="http://cc.invalid" STUB_FAIL=1 run_block 2>/dev/null || true
 out="$(cat "$T/err")"
 [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && pass "helper fails: no line" || bad "helper fails: printed '$out'"
 
-# 6. Helper missing on a box with an address -> no line, no failure.
-rm -rf "$T/home/.claude-nine/skills"
-MISSION_CONTROL_URL="http://cc.invalid" run_block
-out="$(cat "$T/err")"
-[ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && pass "helper missing: no line" || bad "helper missing: printed '$out'"
+# 6. No helper anywhere -> no line, no failure, nothing runs.
+H3="$T/home-empty"
+mkdir -p "$H3" "$T/config3"
+rm -f "$T/marker"
+HOME="$H3" CLAUDE_CONFIG_DIR="$T/config3" SELF_DIR="$T" STUB_MARKER="$T/marker" \
+  bash -c '. "$1"' _ "$T/block.sh" 2>"$T/err6"
+out="$(cat "$T/err6")"
+[ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] \
+  && pass "no helper anywhere: no line" || bad "no helper anywhere: printed '$out'"
+[ ! -e "$T/marker" ] && pass "no helper anywhere: nothing ran" || bad "no helper anywhere: a helper ran"
 
 exit $fail

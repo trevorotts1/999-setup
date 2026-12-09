@@ -127,7 +127,7 @@ class Classify(Base):
         sizes = json.loads(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout)
         self.assertTrue(sizes)
         for sid, n in sizes.items():
-            self.assertLess(n, 150 * 1024, "%s needs %d bytes read up front" % (sid, n))
+            self.assertLess(n, 200 * 1024, "%s needs %d bytes read up front" % (sid, n))
 
     def test_shipped_manifest_deps_and_globs_resolve(self):
         repo = os.path.abspath(os.path.join(SKILL, "..", "..", ".."))

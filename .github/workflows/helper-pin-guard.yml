@@ -32,6 +32,9 @@ on:
       - 'shared-utils/**'
       - 'scripts/**'
       - 'tests/**'
+      # C7: the SOP zero-loss check reads this tree; an edit confined to it must
+      # still run the check (tests/test_check_sop_zero_loss.py enforces this).
+      - 'universal-sops/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -42,6 +45,7 @@ on:
       - 'shared-utils/**'
       - 'scripts/**'
       - 'tests/**'
+      - 'universal-sops/**'
   schedule:
     # openclaw-onboarding moving forward is the drift this guards against, and
     # it can move without any commit here — so this also runs on a clock
@@ -133,3 +137,34 @@ jobs:
           exit 1
       - name: Cohort integration gate suite - the order digest the bundle adapter records (T-44, explicit path)
         run: python3 -I -B tools/tests/test_cohort_integration.py
+      # DEC8 WS23-d (status row C7): the December 5 zero-loss lesson, run on
+      # every change. Every SOP content line the base commit carried must still
+      # exist somewhere in the vendored Presentations tree or universal-sops.
+      # A line may move files; a reviewed exception is the only way one goes.
+      # The base is the commit this change sits on: the PR's base sha, or the
+      # previous main commit on a push. Both are fetched explicitly because the
+      # default checkout is shallow.
+      - name: SOP zero-loss - no SOP line lost against the base (DEC8 WS23-d)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base="${BASE_SHA:-}"
+          if [ -z "$base" ] || [ "${base#0000000000000000000000000000000000000000}" != "$base" ]; then
+            # No push/PR base (schedule, manual): compare the checked-out main
+            # commit against its parent, deepened here because the default
+            # checkout is shallow. Still a real comparison, never a skip.
+            git fetch --depth=2 origin "${GITHUB_REF_NAME:-main}"
+            base="$(git rev-parse HEAD^)"
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            git fetch --depth=100 origin "${base}"
+          fi
+          # Compare against the MERGE BASE when it is reachable: the question is
+          # "did THIS change lose a line", not "does the tree hold every line
+          # main has gained since". A shallow clone may not reach it; then the
+          # base itself is the comparison, which is never looser.
+          merge_base="$(git merge-base "${base}" HEAD 2>/dev/null || true)"
+          [ -n "$merge_base" ] && base="$merge_base"
+          python3 -I tests/test_check_sop_zero_loss.py
+          python3 -I scripts/check-sop-zero-loss.py --base "${base}"

@@ -4,13 +4,11 @@ Only the department registry is vendored; this 999 package does not ship the
 rest of `23-ai-workforce-blueprint`.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `origin/main` of onboarding, the merge of pull request 2809
-- Source commit: `354ac5a7432fde2c9eabca5059dcd374ea863b5d` (this map replaces the one from `96866c532`: the
-  `black-friday-launcher` entry now carries the plain-English client line the synced
-  `repo-integration/skill-department-map-entry.json` carries, and skill 84 is listed)
-- Git blob: `b2486431642359bdac3e3d94dc1ad86f7ce604f2`
-- SHA-256: `7f3e71f0ef47fe001eaf4ac7dacc6399fcedfdac31a1b829ee97bda6ae252c96`
-- Divergence: 999 diverged from onboarding main at `99b493aeb0fb260907b056cdfd93e11439627e04` on 2026-11-11 in the Skill 83 description line, so its blob and SHA-256 differ from onboarding main.
+- Source ref: `origin/main` of onboarding (`scripts/pins-follow.py --bump`)
+- Source commit: `df67567d87377111b428a2382860dc8858f936b8`
+- Git blob: `f4dcb8f894c9c480df10607e3c1fa0c0773ca6b0`
+- SHA-256: `0ac24b919ced3695abf2e9e30565128d291ca82d70881589db5f3bff198f077f`
+- Divergence: none; the map is byte-identical to onboarding main at the source commit above.
 - Entries: 79 (skill numbers 01 through 84; the archived skills are no longer
   shipped, as in the source), including `signature-downsell`,
   `signature-thank-you` and `black-friday-launcher`
@@ -24,8 +22,7 @@ the preflight without being the department registry, and any consumer reading
 this path would then see an incomplete inventory. The map is the real artifact;
 vendoring it whole keeps the check honest.
 
-The map was re-vendored byte for byte from the source commit above by the 999
-combined re-sync, so its `black-friday-launcher` entry matches
+The map was re-vendored byte for byte from the source commit above by `scripts/pins-follow.py --bump`, so its `black-friday-launcher` entry matches
 `.claude/skills/black-friday-launcher/repo-integration/skill-department-map-entry.json`
 (CON-25).
 
