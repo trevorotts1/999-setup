@@ -9,6 +9,7 @@ on:
       - '.claude/skills/bro/**'
       - '.claude/skills/nine-router-setup/**'
       - '.claude/skills/spec-protocol/**'
+      - 'launchers/**'
       - 'CONTROL/bundled-skills.txt'
       - 'THIRD_PARTY_NOTICES.md'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - '.claude/skills/bro/**'
       - '.claude/skills/nine-router-setup/**'
       - '.claude/skills/spec-protocol/**'
+      - 'launchers/**'
       - 'CONTROL/bundled-skills.txt'
       - 'THIRD_PARTY_NOTICES.md'
 
@@ -45,6 +47,8 @@ jobs:
         run: bash .claude/skills/nine-router-setup/tests/test-skills-only.sh
       - name: claude-nine launcher fleet-safety (loopback bind, key file, prefix, installer --check)
         run: bash .claude/skills/nine-router-setup/tests/test-launcher-safe.sh
+      - name: claude-nine start line says what is waiting (G19, E12)
+        run: bash launchers/tests/test-claude-nine-waiting-hint.sh
       - name: 9Router guards - launchd-aware autodetect, regression-suite dependencies, 0.5.116+ shapes, rollback log (sandbox installs; packs the real published bundles)
         env:
           REQUIRE_NETWORK: '1'
