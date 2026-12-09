@@ -1019,6 +1019,41 @@ def plan_agent_block(data,session):
  except Exception as e:
   return refuse('HIDDEN BUILD check could not be completed under a plan (%s); refused, fail closed.'%type(e).__name__)
 
+# ---- The main agent only orchestrates (Trevor's order 3, Dec 8 2026; DEC6 audit rows P1#19, P7#27) ----
+# The audit proved the orchestrator itself ran 9 QC checks inline, ran Docker and kicked 9Router 4 times
+# ("SUPERVISOR VIOLATION fixed-in-motion", "DOCKER VIOLATION CLOSED", "my kickstarts were WASTED restarts").
+# The orchestrator fence above only governs a session that registered a program run root; the DEC6
+# conductor never did, so every one of those commands passed. This block is the missing floor: whether or
+# not a program is registered, the main session (no agent_id) may not host Docker, restart or kick 9Router,
+# restart the OpenClaw gateway, or perform a QC check inline. Subagents and read-only inspection pass.
+ORCH_DOCKER=re.compile(r'(?:^|[;&|(`]\s*|\b(?:sudo|env|command|time|nohup|xargs)\s+)(?:\w+=\S*\s+)*(?:/\S*/)?docker(?:-compose)?(?:\s|$)',re.I)
+ORCH_9ROUTER=re.compile(r'9router|nine-?router',re.I)
+ORCH_RESTART_VERB=re.compile(r'\b(?:restart|kickstart|start|stop|bootout|bootstrap|kill|killall|pkill|reload|unload|load)\b',re.I)
+ORCH_OPENCLAW_GATEWAY=re.compile(r'\bopenclaw\b[^\n;&|]*\bgateway\b[^\n;&|]*\b(?:restart|stop|start|kill|reload)\b',re.I)
+ORCH_QC_INLINE=re.compile(r'\b(?:pytest|unittest|tox|jest|vitest|mocha|cypress|node\s+--test|npm\s+test|make\s+test)\b|\bcheck-[\w.-]+\.(?:sh|py)\b',re.I)
+ORCH_READ_ONLY=re.compile(r'^\s*(?:sudo\s+)?(?:\S*/)?(?:docker\s+(?:ps|images|version|info|stats)|launchctl\s+(?:list|print)|pm2\s+(?:list|status)|openclaw\s+(?:gateway\s+)?(?:status|health)|curl\s+[^;|&]*127\.0\.0\.1:20128/v1/models)\b',re.I)
+ORCH_MSG=('The main agent only orchestrates (Trevor\'s order; DEC6 audit P1#19, P7#27): %s is denied for the '
+          'orchestrator session. Dispatch the work to a builder workflow or a subagent and keep the conductor to '
+          'dispatching, recording and reporting. Read-only inspection (docker ps, launchctl list, pm2 list, '
+          'openclaw gateway status) is allowed. Do not bypass hooks.')
+
+def orchestrator_tool_block(data,tool,ti):
+ # Main session only: a subagent (agent_id in the payload) does the work, which is the point of the order.
+ if data.get('agent_id'):return None
+ if tool!='Bash':return None
+ cmd=str(ti.get('command') or '')
+ if not cmd.strip():return None
+ if ORCH_READ_ONLY.match(cmd):return None
+ if ORCH_OPENCLAW_GATEWAY.search(cmd):
+  return refuse(ORCH_MSG%'restarting the OpenClaw gateway')
+ if ORCH_DOCKER.search(cmd):
+  return refuse(ORCH_MSG%'running Docker')
+ if ORCH_9ROUTER.search(cmd) and ORCH_RESTART_VERB.search(cmd):
+  return refuse(ORCH_MSG%'restarting or kicking 9Router')
+ if ORCH_QC_INLINE.search(cmd):
+  return refuse(ORCH_MSG%'performing a QC check inline')
+ return None
+
 # ---- Wiring self-check (Layer 3): at SessionStart the ACTIVE config dir's settings.json must still register this guard ----
 # Required registrations live in wiring-manifest.json beside this file. Read-only: it warns and records an alert, it never rewrites settings.
 MANIFEST=ROOT/'wiring-manifest.json'
@@ -1266,6 +1301,8 @@ def _pre_checks(data,tool,session):
    return pb
  if tool=='Bash' and PM2_ENV_DUMP.search(str(ti.get('command') or '')):
   return refuse('pm2 jlist/pm2 describe dump process environments (secrets). Use `pm2 list` (no env) instead.')
+ ob=orchestrator_tool_block(data,tool,ti)
+ if ob is not None:return ob
  root=program_root(session)
  if root and 'agent_id' not in data:
   return fence(data,tool,root)
