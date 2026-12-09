@@ -1,7 +1,7 @@
 {
   "schema": "blackceo.n999.release-pin/1",
   "pin_id": "n999-2026-12-09-cfb6a14",
-  "tested_at": "2026-12-09T11:22:32Z",
+  "tested_at": "2026-12-09T11:56:10Z",
   "tested_commit": "cfb6a148a7b2397381fbb8760bb7599abe787601",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
@@ -99,7 +99,7 @@
     },
     "signature-presentation": {
       "version": "v2.1.13",
-      "digest": "sha256:32ae7587d982b36b603955a2b0027728f26b8beb96567bdd62daac998d3f0b56"
+      "digest": "sha256:9fc7ab1c96eddf0e9253e19566df78001ac396552d484cd7c81ead80a9734b07"
     }
   }
 }
