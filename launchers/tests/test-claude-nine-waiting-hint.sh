@@ -70,4 +70,31 @@ MISSION_CONTROL_URL="http://cc.invalid" run_block
 out="$(cat "$T/err")"
 [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && pass "helper missing: no line" || bad "helper missing: printed '$out'"
 
+# 7. G19 (WS23-b): the cluster box keeps the helper ONLY in the OpenClaw tree,
+#    which 999's launcher never filled before. The hint must also look in
+#    ~/.openclaw/skills/shared-utils/cc_owner_questions/ and print the count.
+#    On main that path is not searched, so this case prints nothing and fails.
+H2="$T/home-openclaw"
+mkdir -p "$H2/.openclaw/skills/shared-utils/cc_owner_questions" "$T/config2"
+cp "$T/helper/stub.py" "$H2/.openclaw/skills/shared-utils/cc_owner_questions/cc_owner_questions.py"
+rm -f "$T/marker"
+HOME="$H2" CLAUDE_CONFIG_DIR="$T/config2" SELF_DIR="$T" STUB_MARKER="$T/marker" \
+  MISSION_CONTROL_URL="http://cc.invalid" bash -c '. "$1"' _ "$T/block.sh" 2>"$T/err7"
+out="$(cat "$T/err7")"
+[ "$(cat "$T/marker" 2>/dev/null)" = "called" ] \
+  && pass "openclaw path only: helper ran" || bad "openclaw path only: helper did not run"
+printf '%s' "$out" | grep -qx '2 things are waiting on you. Type: what is waiting.' \
+  && pass "openclaw path only: count line prints" || bad "openclaw path only: line was '$out'"
+
+# 8. OpenClaw path absent too -> still silent (no line, no helper run).
+H3="$T/home-empty"
+mkdir -p "$H3" "$T/config3"
+rm -f "$T/marker"
+HOME="$H3" CLAUDE_CONFIG_DIR="$T/config3" SELF_DIR="$T" STUB_MARKER="$T/marker" \
+  MISSION_CONTROL_URL="http://cc.invalid" bash -c '. "$1"' _ "$T/block.sh" 2>"$T/err8"
+out="$(cat "$T/err8")"
+[ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] \
+  && pass "no helper anywhere: no line" || bad "no helper anywhere: printed '$out'"
+[ ! -e "$T/marker" ] && pass "no helper anywhere: nothing ran" || bad "no helper anywhere: a helper ran"
+
 exit $fail
