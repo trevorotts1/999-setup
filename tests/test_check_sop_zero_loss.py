@@ -8,6 +8,7 @@ repository root: python3 -I tests/test_check_sop_zero_loss.py
 The throwaway repository is created under TMPDIR (the lane's tmp on the
 portable drive), never in /tmp or $HOME.
 """
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -86,6 +87,40 @@ class ZeroLossCheck(unittest.TestCase):
         result = self.check("no-such-ref")
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("RESULT UNREAD", result.stdout)
+
+
+class WorkflowRunsTheCheck(unittest.TestCase):
+    """Every tree the check reads must trigger the workflow that runs it.
+
+    Otherwise a change confined to that tree is never checked: the guard is
+    armed but its filter never fires. Fails on main for universal-sops.
+    """
+
+    def test_every_checked_scope_triggers_the_workflow(self):
+        spec = importlib.util.spec_from_file_location("zero_loss", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        workflow = open(os.path.join(ROOT, ".github", "workflows",
+                                     "helper-pin-guard.yml"), encoding="utf-8").read()
+        # Every `paths:` block holds two-space-indented glob entries.
+        blocks, current = [], None
+        for line in workflow.splitlines():
+            if line.strip() == "paths:":
+                current = []
+                blocks.append(current)
+            elif current is not None:
+                if line.strip().startswith("- '") and line.startswith("      "):
+                    current.append(line.split("'")[1])
+                elif line.strip() and not line.startswith("      #"):
+                    current = None
+        self.assertEqual(len(blocks), 2, "expected push and pull_request paths blocks")
+        for globs in blocks:
+            for scope in module.SCOPES:
+                covered = any(g.endswith("/**") and
+                              (scope == g[:-3] or scope.startswith(g[:-2]))
+                              for g in globs)
+                self.assertTrue(covered, "%r never triggers this workflow; globs=%r"
+                                % (scope, globs))
 
 
 if __name__ == "__main__":
