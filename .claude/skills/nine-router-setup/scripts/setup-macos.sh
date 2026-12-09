@@ -1584,6 +1584,24 @@ main() {
   export CLAUDE_CODEX_SOURCE="$REPO_ROOT/launchers/macos/claude-codex"
   bash "$MACOS/install-claude-nine.sh"
   install_launcher_support
+  # 9.1. Short-tool-list role agents (DEC8 R13, Trevor Dec 6 ~7:20 PM "turn on
+  #      the stuff we wer talking about"): copy installer-registration/role-agents/
+  #      *.md into <config root>/agents/ for every root this box has. Never
+  #      overwrites a file that differs from the shipped copy, never writes
+  #      through a symlink. NEVER fatal to setup: a failed or blocked install is
+  #      reported here and the rest of the install still completes.
+  ROLE_AGENTS_STATUS="SKIPPED - install-role-agents.sh not found"
+  if [ -f "$REPO_ROOT/installer-registration/install-role-agents.sh" ]; then
+    set +e
+    ROLE_AGENTS_OUT="$(bash "$REPO_ROOT/installer-registration/install-role-agents.sh" 2>&1)"
+    ROLE_AGENTS_RC=$?
+    set -e
+    case "$ROLE_AGENTS_RC" in
+      0) ROLE_AGENTS_STATUS="$(printf '%s\n' "$ROLE_AGENTS_OUT" | awk '/^ROLE-AGENTS:/ { print; exit }')" ;;
+      *) ROLE_AGENTS_STATUS="BLOCKED rc=$ROLE_AGENTS_RC - $(printf '%s\n' "$ROLE_AGENTS_OUT" | awk '/^(BLOCKED|ROLE-AGENTS:)/ { print; exit }')" ;;
+    esac
+    printf '[role-agents] %s\n' "$ROLE_AGENTS_STATUS" >&2
+  fi
   printf '%s' "$CONFIG_REPORT" | write_nine_settings "$CONCURRENCY"
 
   # 9.5. Enable Agent Teams (merge-only, backed up; never disturbs running work).
@@ -2127,6 +2145,8 @@ Audio auto-switch: DISABLED - Gemma 4 31B has no audio input
 
 Agent Teams (experimental; applies to NEW Claude Code sessions only): $AGENT_TEAMS_STATUS
 $AGENT_TEAMS_REPORT
+
+Role agents (short tool lists, DEC8 R13; applies to NEW sessions only): $ROLE_AGENTS_STATUS
 
 Ultracode/effort override (applies to NEW shells and NEW sessions only): $ULTRACODE_FIX_STATUS
 $ULTRACODE_FIX_REPORT

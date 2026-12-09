@@ -774,6 +774,23 @@ else {
     # 10. Install launcher (Install-ClaudeNine.ps1 resolves the repo launcher path itself).
     & (Join-Path $Win 'Install-ClaudeNine.ps1')
     if ($LASTEXITCODE -ne 0) { Write-Blocker 'claude-nine launcher install failed.' }
+
+    # 10.1 Short-tool-list role agents (DEC8 R13, Trevor Dec 6 ~7:20 PM "turn on
+    #      the stuff we wer talking about"): the same four agent files the macOS
+    #      install delivers, into %USERPROFILE%\.claude\agents (Windows reads the
+    #      single default config root). The installer is Bash, so it runs under
+    #      the Git Bash this setup just proved and recorded. NEVER fatal: a failed
+    #      or blocked install is reported by name and setup still completes.
+    $roleAgentsStatus = 'SKIPPED - install-role-agents.sh not found'
+    $roleAgentsScript = if ($RepoRoot) { Join-Path $RepoRoot 'installer-registration\install-role-agents.sh' } else { $null }
+    if ($roleAgentsScript -and (Test-Path $roleAgentsScript)) {
+        $roleAgentsOut = @(& $bashExe $roleAgentsScript 2>&1)
+        $roleAgentsRc = $LASTEXITCODE
+        $roleAgentsLine = ($roleAgentsOut | Where-Object { $_ -match '^(ROLE-AGENTS:|BLOCKED )' } | Select-Object -First 1)
+        if ($roleAgentsRc -eq 0) { $roleAgentsStatus = $roleAgentsLine }
+        else { $roleAgentsStatus = "BLOCKED rc=$roleAgentsRc - $roleAgentsLine" }
+        Write-Log "[role-agents] $roleAgentsStatus"
+    }
     # The launcher re-applies the 9Router catalog and tool-name fixes on every
     # launch; it looks for the patchers next to itself (%LOCALAPPDATA%\BlackCEO\999\lib).
     # The tool-name fix imports the catalog fix, so they travel together.
@@ -1231,6 +1248,7 @@ PDF auto-switch: DISABLED - not verified end-to-end
 Audio auto-switch: DISABLED - Gemma 4 31B has no audio input
 
 Agent Teams (experimental; applies to NEW Claude Code sessions only): $agentTeamsStatus
+Role agents (short tool lists, DEC8 R13; applies to NEW sessions only): $roleAgentsStatus
 $agentTeamsReport
 
 Ultracode/effort override (applies to NEW shells and NEW sessions only): $ultracodeStatus
