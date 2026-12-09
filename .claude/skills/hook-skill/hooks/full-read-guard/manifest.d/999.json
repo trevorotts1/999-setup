@@ -85,9 +85,10 @@
    "depends_on": [],
    "lookup": [
     "CHANGELOG.md",
-    "adapters/**",
     "references/prompt-templates/README.md",
-    "scripts/**"
+    "scripts/**",
+    "tests/**",
+    "timer-artifacts/**"
    ]
   },
   {
@@ -285,6 +286,16 @@
     "blackceo-signature-page"
    ],
    "lookup": []
+  },
+  {
+   "skill": "signature-presentation",
+   "depends_on": [],
+   "lookup": [
+    "CHANGELOG.md",
+    "adapters/codex/AGENTS.md",
+    "scripts/**",
+    "universal-sops/presentation-slide-craft/SOP-MECHANICAL-ENFORCEMENT-REGISTRY.md"
+   ]
   },
   {
    "skill": "signature-product-selection",

@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-09-cfb6a14",
-  "tested_at": "2026-12-09T11:56:10Z",
-  "tested_commit": "cfb6a148a7b2397381fbb8760bb7599abe787601",
+  "pin_id": "n999-2026-12-09-236e9cd",
+  "tested_at": "2026-12-09T15:55:19Z",
+  "tested_commit": "236e9cd900070fe6f03488b0599c936ada92b977",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -11,11 +11,11 @@
   "skills": {
     "nine-router-setup": {
       "version": "1.29.0",
-      "digest": "sha256:ba2428377841c831f0348d71a72c52a1f6268a273c798e38f99a8711d12cbc21"
+      "digest": "sha256:c6053aadc8a71c2d52fe2a6e7b893b76b5f478410447873fe2c515adbe74a6f1"
     },
     "spec-protocol": {
       "version": "2.0.0",
-      "digest": "sha256:5f4fcf16bdf6b25c4f61ead744e3cf8676a747d5c3ca824304da4b907cebe74c"
+      "digest": "sha256:d171c98aed22814c848dc3cb7a2ed5c500c20f010e13cf8335f7172f58d9d4b6"
     },
     "kaizen": {
       "version": "1.1.0",
@@ -34,8 +34,8 @@
       "digest": "sha256:8de1eb7b5d7f19d1cd2452b18ae4b9e14533f9de20dadfe2b78382ba236590e7"
     },
     "hook-skill": {
-      "version": "1.3.0",
-      "digest": "sha256:c784d61df709f7f37c3a7f2517652db82dfb2159c51488d3dbe55b49be56a2a0"
+      "version": "1.4.1",
+      "digest": "sha256:23d60b70593e22c707d6da1e9e0c63093ec4a2f7e048dd4330da9e846994d3e0"
     },
     "kiss": {
       "version": "1.0.0",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.228",
-      "digest": "sha256:60de6124efeca6cf9f10b1b94bd52f07537bbb035b0e803a7934b2c6b8be8a60"
+      "digest": "sha256:611b7625ebf8cb46a83f7187caed1d8cbab848b9ab7c3f221d361c1663184bdd"
     },
     "drama-studio": {
       "version": "2.7.49",
