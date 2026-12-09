@@ -1030,7 +1030,7 @@ ORCH_DOCKER=re.compile(r'(?:^|[;&|(`]\s*|\b(?:sudo|env|command|time|nohup|xargs)
 ORCH_9ROUTER=re.compile(r'9router|nine-?router',re.I)
 ORCH_RESTART_VERB=re.compile(r'\b(?:restart|kickstart|start|stop|bootout|bootstrap|kill|killall|pkill|reload|unload|load)\b',re.I)
 ORCH_OPENCLAW_GATEWAY=re.compile(r'\bopenclaw\b[^\n;&|]*\bgateway\b[^\n;&|]*\b(?:restart|stop|start|kill|reload)\b',re.I)
-ORCH_QC_INLINE=re.compile(r'\b(?:pytest|unittest|tox|jest|vitest|mocha|cypress|node\s+--test|npm\s+test|make\s+test)\b|\bcheck-[\w.-]+\.(?:sh|py)\b',re.I)
+ORCH_QC_INLINE=re.compile(r'(?:^|[;&|(]\s*|\b(?:python3?(?:\.\d+)?|pypy3?|npx|env|bash|sh|zsh)\s+)(?:-\S+\s+)*(?:pytest|py\.test)(?:\s|$)|\b(?:node\s+--test|npm\s+test|make\s+test)\b|(?:^|[;&|(]\s*|\b(?:bash|sh|zsh)\s+)(?:\S*/)?check-[\w.-]+\.(?:sh|py)\b',re.I)
 ORCH_READ_ONLY=re.compile(r'^\s*(?:sudo\s+)?(?:\S*/)?(?:docker\s+(?:ps|images|version|info|stats)|launchctl\s+(?:list|print)|pm2\s+(?:list|status)|openclaw\s+(?:gateway\s+)?(?:status|health)|curl\s+[^;|&]*127\.0\.0\.1:20128/v1/models)\b',re.I)
 ORCH_MSG=('The main agent only orchestrates (Trevor\'s order; DEC6 audit P1#19, P7#27): %s is denied for the '
           'orchestrator session. Dispatch the work to a builder workflow or a subagent and keep the conductor to '
