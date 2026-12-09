@@ -19,7 +19,7 @@ fi
 # failing suite can never be reported as "ALL HOOK SKILL TESTS PASSED".
 RCF="${TMPDIR:-/tmp}/hookskill-fail.$$"; rm -f "$RCF"
 run() { echo "== $*"; "$@" >"${TMPDIR:-/tmp}/hookskill-test.out" 2>&1 && echo "   PASS" || { echo "   FAIL"; tail -25 "${TMPDIR:-/tmp}/hookskill-test.out"; rc=1; echo fail >>"$RCF"; }; }
-for t in test_guard.py test_generator.py test_smart_guard.py test_a46_running_at_once.py; do
+for t in test_guard.py test_generator.py test_smart_guard.py test_a46_running_at_once.py test_orchestrator_only.py; do
   (cd "$HOOKS/workflow-guard" && run python3 "$t")
 done
 # test_stop_omission.py is a pytest file (fixtures); install pytest when it is missing rather than skipping the suite.
