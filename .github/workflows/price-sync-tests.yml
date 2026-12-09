@@ -1,0 +1,44 @@
+name: price-sync-tests
+
+# Row Q4: "9Router shows the right cost" (audit P10#56).
+# The operator tool ~/.claude/tools/9router-price-sync.py logged
+# `UNPRICED deepseek/deepseek-flash(max)` and `UNPRICED agnes/agnes-3.0-flash(high)`
+# on every 5-minute run, so those two models were never priced.
+#
+# scripts/price-sync.py is the shipped, testable copy: base prices for DeepSeek
+# Direct, flat-plan zero for prepaid connections (Agnes Token Plan, Ollama
+# Cloud, Ollama Local, muse-web), and an explicit refusal to guess anything
+# else. tests prove all of it against a throwaway SQLite database built to
+# 9Router's real schema. No network, no live database, no secrets.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/price-sync.py'
+      - 'scripts/test_price_sync.py'
+      - '.github/workflows/price-sync-tests.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'scripts/price-sync.py'
+      - 'scripts/test_price_sync.py'
+      - '.github/workflows/price-sync-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  price-sync:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Every proof in scripts/test_price_sync.py
+        run: python3 -I -B scripts/test_price_sync.py
