@@ -13,6 +13,10 @@ Covered by the hourly Action (.github/workflows/pins-follow.yml):
 Reported, never written here (each has its own owner, named in PIN_KINDS):
   5 vercel, 6 SF-PROVER-PIN, 7 CANONICAL-RENDERER-PIN, 9 council vendoring,
  10 DIST-02 source_commit, 11 root version stamps
+
+  12 department-map 23-ai-workforce-blueprint/skill-department-map.json is
+     re-vendored byte for byte from onboarding by --bump (its VENDORED.md
+     facts re-stamped), the same re-vendor VENDORED.md already names.
   8 ENGINE-PIN is EXCLUDED outright: Sonnet's lane, PR #4074.
 
 Modes:
@@ -32,6 +36,7 @@ stdlib only; no network. The helper "newest" is read from a local checkout of
 trevorotts1/openclaw-onboarding at --ref (default origin/main).
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import re
@@ -103,7 +108,19 @@ PIN_KINDS = [
      "none — repo stamps, no upstream to follow",
      "`cat VERSION skill-version.txt`",
      "n/a", "not a pin; `scripts/qc-assert-skill-frontmatter-version.sh` enforces the internal pair"),
+    ("department-map", "`23-ai-workforce-blueprint/skill-department-map.json` (vendored; provenance in `23-ai-workforce-blueprint/VENDORED.md`)",
+     "`git -C {onb} show origin/main:23-ai-workforce-blueprint/skill-department-map.json` (compared by bytes; a map that names a retired pick-up job is never current)",
+     "`shasum -a 256 23-ai-workforce-blueprint/skill-department-map.json`",
+     "yes", "re-vendored byte for byte from onboarding origin/main by --bump; VENDORED.md re-stamped"),
 ]
+
+# Retired operator plumbing no re-vendored map may still name. A map that
+# names one is behind no matter what onboarding carries: those names describe
+# the 2-minute pick-up job Trevor ordered gone (RR-E15a/E15d, order N1/N7).
+RETIRED_MAP_NAMES = ("rescue-poll.sh", "rescue-supervise.py", "rr_outbox",
+                     "rescue-rr-box-poll", "rescue-rangers-poll")
+DEPT_MAP = "23-ai-workforce-blueprint/skill-department-map.json"
+DEPT_MAP_VENDORED = "23-ai-workforce-blueprint/VENDORED.md"
 
 
 def load_module(rel, name):
@@ -153,6 +170,84 @@ def presentation_byte_divergences(onb):
 def jload(rel):
     with open(ROOT / rel, encoding="utf-8") as handle:
         return json.load(handle)
+
+def department_map_retired_hits():
+    """Every line of the vendored map that names retired pick-up plumbing, one
+    hit per line (a line naming two retired names is still one hit)."""
+    path = ROOT / DEPT_MAP
+    if not path.is_file():
+        return [f"MISSING {DEPT_MAP}"]
+    hits = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        named = [name for name in RETIRED_MAP_NAMES if name in line]
+        if named:
+            hits.append(f"names retired pick-up plumbing: {', '.join(named)} (line {number})")
+    return hits
+
+def department_map_divergence(onb, ref):
+    """Bytes of DEPT_MAP against onboarding's at the checked ref, plus any
+    retired plumbing name the vendored map still carries. Empty means the map
+    is onboarding's map, byte for byte, and names nothing retired."""
+    spec = importlib.util.spec_from_file_location("check_helper_pins_dm", ROOT / CHECK_HELPERS)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    out = department_map_retired_hits()
+    try:
+        want = mod.Onboarding(onb, ref).read(DEPT_MAP)
+    except FileNotFoundError:
+        return out + [f"onboarding has no {DEPT_MAP} at {ref}"]
+    path = ROOT / DEPT_MAP
+    have = path.read_bytes() if path.is_file() else b""
+    if want != have:
+        out.append(f"vendored map differs from onboarding {DEPT_MAP} "
+                   f"({len(have)} bytes vs {len(want)} bytes)")
+    return out
+
+def revendor_department_map(onb, ref):
+    """Vendor DEPT_MAP byte for byte from onboarding, then re-stamp the facts
+    VENDORED.md records about it. Returns the change log (empty = current)."""
+    spec = importlib.util.spec_from_file_location("check_helper_pins_dm", ROOT / CHECK_HELPERS)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    want = mod.Onboarding(onb, ref).read(DEPT_MAP)
+    target = ROOT / DEPT_MAP
+    changed = not (target.is_file() and target.read_bytes() == want)
+    log = []
+    if changed:
+        commit = subprocess.run(["git", "-C", str(onb), "rev-parse", ref],
+                                capture_output=True, text=True, check=True).stdout.strip()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(want)
+        blob = subprocess.run(["git", "-C", str(ROOT), "hash-object", str(target)],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        sha = hashlib.sha256(want).hexdigest()
+        log.append(f"{DEPT_MAP} re-vendored from onboarding {commit[:12]} "
+                   f"(blob {blob[:12]}, sha256 {sha[:12]})")
+    else:
+        commit = subprocess.run(["git", "-C", str(onb), "rev-parse", ref],
+                                capture_output=True, text=True, check=True).stdout.strip()
+        blob = subprocess.run(["git", "-C", str(ROOT), "hash-object", str(target)],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        sha = hashlib.sha256(want).hexdigest()
+    vendored = ROOT / DEPT_MAP_VENDORED
+    if vendored.is_file():
+        old = vendored.read_text(encoding="utf-8")
+        facts = (
+            "- Source repo: `trevorotts1/openclaw-onboarding`\n"
+            "- Source ref: `origin/main` of onboarding (`scripts/pins-follow.py --bump`)\n"
+            f"- Source commit: `{commit}`\n"
+            f"- Git blob: `{blob}`\n"
+            f"- SHA-256: `{sha}`\n"
+            "- Divergence: none; the map is byte-identical to onboarding main at the source commit above.\n")
+        new, count = re.subn(r"(?ms)^- Source repo: .*?(?=^- Entries: )", facts, old)
+        if count != 1:
+            raise SystemExit(f"pins-follow: {DEPT_MAP_VENDORED} has no facts block to re-stamp")
+        new = re.sub(r"by the 999\s+combined re-sync",
+                     "by `scripts/pins-follow.py --bump`", new)
+        if new != old:
+            vendored.write_text(new, encoding="utf-8")
+            log.append(f"{DEPT_MAP_VENDORED} re-stamped at onboarding {commit[:12]}")
+    return log
 
 
 def write_json(rel, data):
@@ -250,6 +345,14 @@ def compare(onb, ref):
                      "not read", ["not checked: every helper pin vs onboarding --ref"]))
         rows.append(("presentation-vendoring", "undetermined", "not read (no --onboarding checkout)",
                      "not read", ["not checked: VENDORED.md source commit vs onboarding HEAD"]))
+        # A retired name in the map is behind on its own evidence: it needs no
+        # onboarding checkout to be wrong.
+        retired = department_map_retired_hits()
+        if [h for h in retired if h.startswith("names retired")]:
+            rows.append(("department-map", "behind", "not read", "not read", retired))
+        else:
+            rows.append(("department-map", "undetermined", "not read (no --onboarding checkout)",
+                         "not read", ["not checked: the vendored map vs onboarding --ref"] + retired))
     else:
         cp = load_module(CHECK_HELPERS, "check_helper_pins")
         try:
@@ -301,6 +404,18 @@ def compare(onb, ref):
                 details.append("VENDORED.md is missing")
             newest_text = onb_head or "unreadable"
             row("presentation-vendoring", details, newest_text, pinned_text)
+
+        # 12 department-map (vendored byte for byte + provenance in VENDORED.md)
+        try:
+            details = department_map_divergence(onb, ref)
+        except (FileNotFoundError, subprocess.SubprocessError, SystemExit) as exc:
+            rows.append(("department-map", "undetermined", "not read", "not read", [str(exc)]))
+        else:
+            path = ROOT / DEPT_MAP
+            pinned_text = "unreadable"
+            if path.is_file():
+                pinned_text = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+            row("department-map", details, f"openclaw-onboarding {ref}", pinned_text)
 
     return rows
 
@@ -363,6 +478,10 @@ def bump(onb, ref):
     if rows.get("helper-deps") == "behind":
         changes = revendor(onb, ref)
         report.append(f"BUMP helper-deps: revendored {len(changes)} file(s) from openclaw-onboarding {ref} + repin")
+        report.extend("  " + line for line in changes)
+    if rows.get("department-map") == "behind":
+        changes = revendor_department_map(onb, ref)
+        report.append(f"BUMP department-map: re-vendored from openclaw-onboarding {ref}")
         report.extend("  " + line for line in changes)
     if rows.get("presentation-vendoring") == "behind":
         # Record-only re-stamp: the sync copies nothing when the tree already
