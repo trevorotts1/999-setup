@@ -76,13 +76,20 @@ HOME="$T/h1" bash "$INST" >"$T/out3" 2>&1; rc=$?
 [ "$rc" -eq 4 ] && pass "exit 4 names the kept file" || fail "exit 4 names the kept file (rc=$rc)"
 
 # 6. A symlinked destination is never written through.
+#    Windows' Git Bash cannot create a symlink without developer mode, so the
+#    case is SKIPPED there rather than failed — and the skip is printed, never
+#    silent.
 rm -f "$T/h1/.claude/agents/dec6-builder.md"
 printf 'target\n' >"$T/outside.md"
-ln -s "$T/outside.md" "$T/h1/.claude/agents/dec6-builder.md"
-HOME="$T/h1" bash "$INST" >"$T/out4" 2>&1; rc=$?
-[ "$(cat "$T/outside.md")" = "target" ] && pass "symlink target untouched" || fail "symlink target untouched"
-grep -q 'BLOCKED .*dec6-builder.md (a foreign symlink' "$T/out4" \
-  && pass "symlink reported BLOCKED" || fail "symlink reported BLOCKED"
+if ln -s "$T/outside.md" "$T/h1/.claude/agents/dec6-builder.md" 2>/dev/null \
+   && [ -L "$T/h1/.claude/agents/dec6-builder.md" ]; then
+  HOME="$T/h1" bash "$INST" >"$T/out4" 2>&1; rc=$?
+  [ "$(cat "$T/outside.md")" = "target" ] && pass "symlink target untouched" || fail "symlink target untouched"
+  grep -q 'BLOCKED .*dec6-builder.md (a foreign symlink' "$T/out4" \
+    && pass "symlink reported BLOCKED" || fail "symlink reported BLOCKED"
+else
+  printf 'SKIP: symlink case (this platform cannot create symlinks)\n'
+fi
 
 # 7. Single root via --root: nothing outside it is created.
 HOME="$T/h2" bash "$INST" --root "$T/h2/one" >"$T/out5" 2>&1
