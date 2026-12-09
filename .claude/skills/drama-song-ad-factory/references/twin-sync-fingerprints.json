@@ -6177,7 +6177,7 @@
   "studio_bridge_twin": {
     "algorithm": "sha256",
     "canonical": {
-      "base_sha": "12862e112a169493d7cb0c2d484edd349926c2fb",
+      "base_sha": "df67567d87377111b428a2382860dc8858f936b8",
       "branch": "main",
       "label": "ONBOARDING_CANONICAL",
       "repo": "trevorotts1/openclaw-onboarding",
@@ -6193,9 +6193,9 @@
       },
       "studio_bridge.py": {
         "canonical": "75-drama-song-ad-factory/shared-bridge/studio_bridge.py",
-        "canonical_sha256": "38740566572a197c5bd7f4b2c0ffd8ea66b40b5580f8ae752284942876712ce1",
+        "canonical_sha256": "5b07fedd42cfc1adf11f2dfbc5b3b70a6be1d0595b34bdd9f5c23b0edb270589",
         "packaged": ".claude/skills/drama-studio/studio_bridge.py",
-        "packaged_sha256": "38740566572a197c5bd7f4b2c0ffd8ea66b40b5580f8ae752284942876712ce1"
+        "packaged_sha256": "5b07fedd42cfc1adf11f2dfbc5b3b70a6be1d0595b34bdd9f5c23b0edb270589"
       },
       "studio_claim.py": {
         "canonical": "75-drama-song-ad-factory/shared-bridge/studio_claim.py",
