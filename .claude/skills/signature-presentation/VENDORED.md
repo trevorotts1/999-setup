@@ -6,7 +6,7 @@ byte copy. Do not edit it here: a local edit is drift, and `--check` fails
 on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `main`
+- Source ref: `given on the command line`
 - Source commit: `711f98e8e50689d556653084382bbac440ac51c4`
 - Source version (S51 `skill-version.txt`): `v2.1.13`
 - Sources copied (byte for byte):
