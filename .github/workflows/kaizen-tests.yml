@@ -9,6 +9,7 @@ on:
       - '.claude/skills/bro/**'
       - '.claude/skills/nine-router-setup/**'
       - '.claude/skills/spec-protocol/**'
+      - 'launchers/**'
       - 'CONTROL/bundled-skills.txt'
       - 'THIRD_PARTY_NOTICES.md'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - '.claude/skills/bro/**'
       - '.claude/skills/nine-router-setup/**'
       - '.claude/skills/spec-protocol/**'
+      - 'launchers/**'
       - 'CONTROL/bundled-skills.txt'
       - 'THIRD_PARTY_NOTICES.md'
 
