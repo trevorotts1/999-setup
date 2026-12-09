@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 1.4.1 - 2026-12-09
+
+R22 (Trevor's Dec 8 order): after each merge, delete that unit's temp files, trees, clones and transcripts. The 15-minute
+sweep only looked in `~/lanes`, `~/.claude/scratchpad`, Claude's temp scratchpads and `hygiene.scan_roots`, so on the
+operator box it ran every 15 minutes for days and wrote `SWEEP done freed~0MB` each time while 100+ lane trees stayed on
+the portable drive: the drive was never a scan root.
+
+1. `build_roots()`: the folder that holds the batch merger's storage (the same path `bm.py` uses; `BM_STORAGE`, else the
+   `project-storage.sh batch-merger` helper) is added to the sweep roots at depth 5, so `<project>/lanes/<unit>/repo`
+   trees and throwaway clones are found and, when merged/clean/idle, removed.
+2. `HOOK_SKILL_BUILD_ROOTS` (path-separator list) overrides the discovery for a box whose storage is elsewhere and for
+   the tests; missing paths are dropped, never guessed.
+3. `/tmp` and `/private/tmp` are both scanned in the full sweep (macOS: `/tmp` is a symlink to `/private/tmp`, so the old
+   single-path walk covered them anyway; a box with a real `/tmp` now gets the same coverage).
+
 ## 1.4.0 - 2026-12-09
 
 The main agent only orchestrates (Trevor's order 3, December 8 2026; DEC6 audit rows P1#19 and P7#27: "9 tickets checked by the orchestrator itself; it also ran Docker and restarted 9Router 4 times").
