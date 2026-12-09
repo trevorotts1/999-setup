@@ -34,8 +34,8 @@
       "digest": "sha256:8de1eb7b5d7f19d1cd2452b18ae4b9e14533f9de20dadfe2b78382ba236590e7"
     },
     "hook-skill": {
-      "version": "1.4.0",
-      "digest": "sha256:04e90667c893173ca0353a34883c16112e6c8fc90ea8eadbd6476aea819603db"
+      "version": "1.4.1",
+      "digest": "sha256:23d60b70593e22c707d6da1e9e0c63093ec4a2f7e048dd4330da9e846994d3e0"
     },
     "kiss": {
       "version": "1.0.0",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.228",
-      "digest": "sha256:60de6124efeca6cf9f10b1b94bd52f07537bbb035b0e803a7934b2c6b8be8a60"
+      "digest": "sha256:611b7625ebf8cb46a83f7187caed1d8cbab848b9ab7c3f221d361c1663184bdd"
     },
     "drama-studio": {
       "version": "2.7.49",
