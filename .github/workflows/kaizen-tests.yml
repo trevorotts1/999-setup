@@ -49,6 +49,8 @@ jobs:
         run: bash .claude/skills/nine-router-setup/tests/test-launcher-safe.sh
       - name: claude-nine start line says what is waiting (G19, E12)
         run: bash launchers/tests/test-claude-nine-waiting-hint.sh
+      - name: Short-tool-list role agents - four files, six tools, no model pin, owner files never overwritten (DEC8 R13)
+        run: bash installer-registration/test-install-role-agents.sh
       - name: 9Router guards - launchd-aware autodetect, regression-suite dependencies, 0.5.116+ shapes, rollback log (sandbox installs; packs the real published bundles)
         env:
           REQUIRE_NETWORK: '1'
@@ -68,3 +70,6 @@ jobs:
       - name: Run static + structural checks
         shell: bash
         run: bash .claude/skills/kaizen/tests/fix09-windows-notes.sh
+      - name: Short-tool-list role agents install under Git Bash (DEC8 R13)
+        shell: bash
+        run: bash installer-registration/test-install-role-agents.sh
