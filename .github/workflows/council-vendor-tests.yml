@@ -30,6 +30,7 @@ on:
       - '.claude/skills/nine-router-setup/**'
       - 'scripts/sync-nine-skills.sh'
       - 'launchers/macos/blackceo-council'
+      - 'CONTROL/bundled-skills.txt'
       - '.github/workflows/council-vendor-tests.yml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -41,6 +42,7 @@ on:
       - '.claude/skills/nine-router-setup/**'
       - 'scripts/sync-nine-skills.sh'
       - 'launchers/macos/blackceo-council'
+      - 'CONTROL/bundled-skills.txt'
       - '.github/workflows/council-vendor-tests.yml'
   workflow_dispatch:
 
