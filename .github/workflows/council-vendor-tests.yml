@@ -22,8 +22,26 @@ name: council-vendor-tests
 on:
   push:
     branches: [main]
+    paths:
+      - '.claude/skills/council-of-wise-elders/**'
+      - 'installer-registration/**'
+      - 'scripts/council/**'
+      - 'scripts/*council*'
+      - '.claude/skills/nine-router-setup/**'
+      - 'scripts/sync-nine-skills.sh'
+      - 'launchers/macos/blackceo-council'
+      - '.github/workflows/council-vendor-tests.yml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.claude/skills/council-of-wise-elders/**'
+      - 'installer-registration/**'
+      - 'scripts/council/**'
+      - 'scripts/*council*'
+      - '.claude/skills/nine-router-setup/**'
+      - 'scripts/sync-nine-skills.sh'
+      - 'launchers/macos/blackceo-council'
+      - '.github/workflows/council-vendor-tests.yml'
   workflow_dispatch:
 
 concurrency:
