@@ -17,9 +17,9 @@
 // fixture shipped in an older kit is identifiable from the output alone.
 'use strict';
 const fs=require('fs'), path=require('path'), os=require('os');
-const FIXTURE_ID='glm53-regression-v2', FIXTURE_REV='2026-11-05';
+const FIXTURE_ID='glm53-regression-v2', FIXTURE_REV='2026-12-10';
 const FIXTURE_SHA=require('crypto').createHash('sha256').update(fs.readFileSync(__filename)).digest('hex').slice(0,12);
-console.log('fixture      : '+FIXTURE_ID+'@'+FIXTURE_REV+'+sha256:'+FIXTURE_SHA+' (9Router 0.5.111 / 0.5.112 / 0.5.116-0.5.128)');
+console.log('fixture      : '+FIXTURE_ID+'@'+FIXTURE_REV+'+sha256:'+FIXTURE_SHA+' (9Router 0.5.111 / 0.5.112 / 0.5.116-0.5.128 / 0.5.131)');
 // Any throw while resolving or driving the bundle is the STALE/unloadable class (exit 2), never a
 // behavioural FAIL: the assertions only run after every module and applier has resolved.
 // Counters live above the handler: typeof does NOT protect a let in TDZ, so an early throw
@@ -71,6 +71,7 @@ function makeLoader(root){
   // so a module whose id has drifted is found by the export names it declares. Exactly one module must match.
   req.find=(...sigs)=>{ const hit=Object.keys(factories).filter(id=>{ const s=factories[id].toString(); return sigs.every(x=>s.includes(x)); });
     if(hit.length!==1) throw new Error('module with exports '+sigs.join(',')+' matched '+hit.length+' times (need 1)'); return hit[0]; };
+  req.has=(id)=>String(id) in factories;
   return req;
 }
 
@@ -80,10 +81,11 @@ const ROOT=process.argv[2]||path.join(os.homedir(),'.npm-global/lib/node_modules
   process.env.NODE_PATH=add.concat(process.env.NODE_PATH?[process.env.NODE_PATH]:[]).join(P.delimiter); M._initPaths(); })();
 const BUILD=path.join(ROOT,'app/.next-cli-build');
 const req=makeLoader(BUILD);
-// ponytail: only the translator is found by export signature; CAPS/LEVELS/FMT/REG/BASE stay pinned by
-// webpack id. If a future build renumbers one, this exits 2 (STALE) and never a false behavioural FAIL.
-// Upgrade when a renumber actually bites: give the loader req.has(id) and fall back to req.find(sigs).
-const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(req.find('xq:()=>','B$:()=>','vq:()=>','sr:()=>')), BASE=req(96179);
+// Translator/REG/BASE are found by content signature so a webpack renumber does not stale the fixture
+// (BASE was 96179 up to 0.5.128 and 37888 in 0.5.131; both carry the Nous-attribution + JSON-schema-fallback
+// transformRequest). CAPS/LEVELS/FMT stay pinned by id: if a future build renumbers one, this exits 2
+// (STALE) and never a false behavioural FAIL. BASE keeps its pinned id when present so 0.5.128 is unchanged.
+const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(req.find('xq:()=>','B$:()=>','vq:()=>','sr:()=>')), BASE=req(req.has(96179)?96179:req.find('applyJsonSchemaFallback(this.applyNousAttribution'));
 if(!FMT||!FMT.OLLAMA){ console.error('FATAL: format enum not found'); process.exit(2); }
 
 // ---------------------------------------------------------------- harness ----

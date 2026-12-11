@@ -16,6 +16,8 @@
 #   RESPONSE  a reasoning-visibility repair on the response path was lost
 #   BLAST-RADIUS an unrelated provider/model stopped matching its stock behaviour
 #
+# Supports 9Router 0.5.128 and 0.5.131 bundles (fixture rev 2026-12-10; BASE resolved by signature
+# when the pinned 0.5.128 id 96179 is absent, as in 0.5.131 where it is 37888).
 # Usage: 9router-glm53-regression-check.sh [--quiet] [9router_root]
 # Exit: 0 all clear · 1 a regression was found · 2 could not run the check at all
 #       (never reported as a pass).
