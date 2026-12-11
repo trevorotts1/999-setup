@@ -49,6 +49,15 @@ else
   echo "SKIP no 9Router install at $real"
 fi
 
+# 3b. a renumbered BASE module must resolve by signature, not stale the fixture (0.5.131: 96179 -> 37888)
+grep -q "req.has(96179)" "$SUITE" && grep -q "applyJsonSchemaFallback(this.applyNousAttribution" "$SUITE" \
+  && grep -q "req.has=(id)" "$SUITE" \
+  && ok "BASE falls back to a signature find when pinned id 96179 is absent (0.5.131 renumber)" \
+  || bad "BASE renumber fallback missing: pinned 96179 would stale against 0.5.131"
+grep -Eq "0\.5\.131" "$SUITE" \
+  && ok "fixture identity line covers 0.5.131" \
+  || bad "fixture does not name 0.5.131 support"
+
 # 4. the exception handler must NOT swallow recorded FAILs into the STALE class: a real behavioural
 #    regression is exit 1, exit 2 is reserved for a bundle the suite cannot run at all.
 H="$(sed -n "/uncaughtException/,/^});/p" "$SUITE")"
