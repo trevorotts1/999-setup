@@ -692,7 +692,13 @@ cron_privacy_check() {
 #   STALE          a symlinked destination (or a symlinked file inside a real
 #                  skill dir) carries content that differs from this bundle and
 #                  was left alone (--repair-links repairs skill-level stale
-#                  links only, never a file inside a foreign tree).
+#                  links only, never a file inside a foreign tree). EXCEPTION
+#                  (canary N2): in APPLY, a skill-level stale symlink whose
+#                  target stamp is strictly older than this bundle's stamp is
+#                  repaired in place (link only, old target untouched) — the
+#                  bundle_adapter "relink" case — so a healthy box converges
+#                  instead of exiting 3 on every roll. CHECK reports WOULD
+#                  REPAIR; equal/newer/unreadable stamps stay STALE.
 #   UPDATER_STALE  the installed nine-router-setup copy differs from this bundle.
 #   MODE DRIFT     an executable-mode difference; a +x difference is never
 #                  silently ignored (APPLY refreshes a real file's mode).
@@ -1052,8 +1058,43 @@ so_refresh_updater() { # so_refresh_updater <src> <dst> <check:0|1> -> SO_RU=ref
   return 0
 }
 
+# so_stamp <skill-dir> — version stamp on stdout ('' when none/unreadable):
+# VERSION, then skill-version.txt (bundle_adapter.read_skill_version precedence).
+# Read-only; never follows a symlinked stamp file.
+so_stamp() {
+  local f v
+  for f in VERSION skill-version.txt; do
+    [ -f "$1/$f" ] && [ ! -L "$1/$f" ] || continue
+    v="$(cat "$1/$f" 2>/dev/null | tr -d ' \t\r\n' | sed 's/^v//')" || continue
+    case "$v" in ''|*[!0-9.]*) continue ;; esac
+    printf '%s' "$v"; return 0
+  done
+  printf ''
+}
+
+# so_stamp_newer <a> <b> — 0 when dotted-numeric a is strictly newer than b
+# (missing parts count as 0, so 1.3 > 1.3.0 is false). Both must be dotted
+# numerics; callers check emptiness first.
+so_stamp_newer() {
+  local a="$1" b="$2" ai bi n i av bv
+  local -a ap bp
+  IFS=. read -r -a ap <<< "$a"
+  IFS=. read -r -a bp <<< "$b"
+  n=${#ap[@]}; [ "${#bp[@]}" -gt "$n" ] && n=${#bp[@]}
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    av="${ap[$i]:-0}"; bv="${bp[$i]:-0}"
+    case "$av" in ''|*[!0-9]*) av=0 ;; esac
+    case "$bv" in ''|*[!0-9]*) bv=0 ;; esac
+    [ "$av" -gt "$bv" ] && return 0
+    [ "$av" -lt "$bv" ] && return 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 skills_only_mode() { # skills_only_mode <check:0|1>
-  local check="$1" markers="" roots="" r d s src src_real dst dst_real verb up old_target
+  local check="$1" markers="" roots="" r d s src src_real dst dst_real verb up old_target src_stamp dst_stamp
   local repair="$REPAIR_LINKS" js_ver
   local refresh="${REFRESH_UPDATER:-0}"
   local t_new=0 t_chg=0 t_same=0 t_fail=0 t_skip=0 t_stale=0 t_blocked=0 t_mode=0 t_updater=0 t_extra=0 skills_root="$SKILL_DIR/.."
@@ -1115,7 +1156,35 @@ $d
           t_same=$((t_same + 1)); t_extra=$((t_extra + SO_TD_EXTRA))
         else
           t_mode=$((t_mode + SO_TD_MODE))
-          if [ "$repair" = 1 ] && [ "$check" = 0 ]; then
+          # Canary N2 (2026-12-10): a plain --skills-only APPLY on a healthy Mac
+          # exited 3 forever when a skill-level symlink pointed at an OLDER
+          # tree (bridge dest stamp 1.3.4 vs bundle 1.3.15) — content not
+          # delivered, nothing written, every roll red. bundle_adapter
+          # _existing_row() calls exactly this case "relink" (shipped stamp
+          # strictly newer than installed stamp; only the link is repointed,
+          # old target untouched). Mirror it in APPLY so the run converges:
+          # unlink the link only, materialise the bundle tree. Equal, newer,
+          # unreadable or unstamped destinations keep today's STALE rc=3, and
+          # CHECK never repairs (it reports WOULD REPAIR and stays read-only).
+          src_stamp=""; dst_stamp=""
+          [ -n "$dst_real" ] && src_stamp="$(so_stamp "$src")" && dst_stamp="$(so_stamp "$dst_real")"
+          if [ "$repair" = 0 ] && [ -n "$src_stamp" ] && [ -n "$dst_stamp" ] && so_stamp_newer "$src_stamp" "$dst_stamp"; then
+            if [ "$check" = 1 ]; then
+              printf '  WOULD REPAIR %s: stale symlink at %s points at an older tree (installed %s < bundle %s) - APPLY would replace the link with this bundle tree; the old target is left untouched\n' "$s" "$dst" "$dst_stamp" "$src_stamp"
+              t_stale=$((t_stale + 1))
+            else
+              old_target="$(readlink "$dst")"
+              if rm -f "$dst" && mkdir -p "$dst"; then
+                printf '  REPAIRED %s: stale symlink at %s (was -> %s; installed %s < bundle %s) replaced with this bundle tree; old target left untouched\n' "$s" "$dst" "$old_target" "$dst_stamp" "$src_stamp"
+                so_sync "$src" "$dst" "$check" "$dst"
+                t_new=$((t_new + SO_NEW)); t_chg=$((t_chg + SO_CHG)); t_same=$((t_same + SO_SAME)); t_skip=$((t_skip + SO_SKP)); t_stale=$((t_stale + SO_STALE)); t_mode=$((t_mode + SO_MODE)); t_fail=$((t_fail + SO_FAIL))
+                printf '  %-5s %s: %d new, %d changed, %d unchanged, %d skipped, %d stale, %d mode drift\n' "$verb" "$s" "$SO_NEW" "$SO_CHG" "$SO_SAME" "$SO_SKP" "$SO_STALE" "$SO_MODE"
+              else
+                printf '  ERROR could not replace the stale symlink at %s (nothing else was changed)\n' "$dst"
+                t_fail=$((t_fail + 1))
+              fi
+            fi
+          elif [ "$repair" = 1 ] && [ "$check" = 0 ]; then
             # Opt-in repair: unlink the STALE SYMLINK ITSELF, then materialise
             # this bundle's tree at the destination path. The old target is
             # never touched - only reported.
