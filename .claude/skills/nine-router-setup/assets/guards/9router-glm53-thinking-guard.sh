@@ -11,6 +11,8 @@
 # fixed anchor strings that broke on every minifier rename -- on 0.5.104 they
 # resolved 0 files for A-D and F and the run still printed "files patched: 0").
 # v5 (0.5.112): part D's call-site anchor takes the serializer's optional 7th argument (six arguments up to 0.5.111, seven in 0.5.112).
+# 0.5.131: parts A-F anchors unchanged and re-proven here (guard --check + apply + read-back on a scratch
+# 0.5.131 tree); only the regression fixture's pinned BASE id moved (96179 -> 37888), fixed in regression-v2.cjs.
 # The minified locals the edit needs are captured from the code around the anchor.
 # FAIL CLOSED: a part that resolves in 0 files, or reads back short, exits 3.
 #
