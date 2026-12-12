@@ -58,11 +58,15 @@ class Skill85Registration(unittest.TestCase):
         self.assertEqual(reg["registration"]["distribution"], "repo-tree only")
         self.assertNotIn("android-sms-system", registry_names())
         self.assertNotIn("85-android-sms-system", registry_names())
+        # The vendored department map is byte-identical to onboarding main
+        # (re-vendored by scripts/pins-follow.py --bump); onboarding now lists
+        # skill 85 in it. Listing in the map is not bundling: the registry
+        # assertions above keep 85 out of CONTROL/bundled-skills.txt.
         mapping = load("23-ai-workforce-blueprint/skill-department-map.json")
         numbers = [row.get("skill") for row in mapping["skills"]]
         slugs = [row.get("slug") for row in mapping["skills"]]
-        self.assertNotIn("85", numbers)
-        self.assertNotIn("android-sms-system", slugs)
+        self.assertIn("85", numbers)
+        self.assertIn("android-sms-system", slugs)
 
 
 class SyncMigrationPath(unittest.TestCase):
