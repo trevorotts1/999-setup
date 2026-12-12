@@ -12,7 +12,7 @@
     "status": "repo-only-not-bundled"
   },
   "registration": {
-    "scope": "repository-local registration record only. This skill is NOT in CONTROL/bundled-skills.txt, so neither installer links it, and it is NOT in the vendored 23-ai-workforce-blueprint/skill-department-map.json, which stops at skill 84. No fleet rollout is claimed.",
+    "scope": "repository-local registration record only. This skill is NOT in CONTROL/bundled-skills.txt, so neither installer links it. It IS listed in the vendored 23-ai-workforce-blueprint/skill-department-map.json, which is byte-identical to onboarding main and now runs through skill 85; a map listing is not bundling. No fleet rollout is claimed.",
     "bundle_status": "not-bundled",
     "bundle_decision": "Explicit decision (CHG-0128/CHG-0132): the 23-entry bundled registry stays at 23. Skill 85 ships in the repository tree as operational reference material; source presence is not proof of installation.",
     "distribution": "repo-tree only",
@@ -49,9 +49,9 @@
       "status": "confirmed"
     },
     {
-      "claim": "the vendored department map stops at skill 84 and has no android-sms-system slug",
+      "claim": "the vendored department map lists skill 85 (byte-identical to onboarding main)",
       "check": "python3 -c on 23-ai-workforce-blueprint/skill-department-map.json",
-      "result": "number 85 absent, slug absent, 79 entries 01 through 84",
+      "result": "number 85 present, slug android-sms-system present, 80 entries 01 through 85",
       "status": "confirmed"
     }
   ]

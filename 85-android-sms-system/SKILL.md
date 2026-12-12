@@ -17,9 +17,10 @@ This skill gives the agent a route into the 156-article offline documentation se
 
 This skill is registered in `85-android-sms-system/registration.json` (schema
 `blackceo.skill.registration/1`). Status: **repo-only, not bundled**. It is not
-listed in `CONTROL/bundled-skills.txt` and is not in the vendored
-`23-ai-workforce-blueprint/skill-department-map.json` (which stops at skill 84),
-so neither installer links it. Its presence in the tree is not proof that it is
+listed in `CONTROL/bundled-skills.txt`, so neither installer links it; it is
+listed in the vendored `23-ai-workforce-blueprint/skill-department-map.json`
+(byte-identical to onboarding main, now through skill 85), and a map listing
+is not bundling. Its presence in the tree is not proof that it is
 installed on any box. Intended use is myCRMSIM support answers with recommended
 departments Technology & Automation and Customer Success; no catalog owner is
 confirmed.
