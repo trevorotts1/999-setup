@@ -523,7 +523,8 @@ install_launcher_support() {
   # launch. The tool-name fix imports the catalog fix, so they travel together.
   install -m 644 "$COMMON/fix-9router-catalog.mjs" "$HOME/.local/bin/fix-9router-catalog.mjs"
   install -m 644 "$COMMON/fix-9router-toolnames.mjs" "$HOME/.local/bin/fix-9router-toolnames.mjs"
-  log "installed claude-code-lib.sh, get-9router-key.sh, fix-9router-catalog.mjs and fix-9router-toolnames.mjs in $HOME/.local/bin"
+  install -m 644 "$COMMON/ensure-reasoning.mjs" "$HOME/.local/bin/ensure-reasoning.mjs"
+  log "installed claude-code-lib.sh, get-9router-key.sh, fix-9router-catalog.mjs, fix-9router-toolnames.mjs and ensure-reasoning.mjs in $HOME/.local/bin"
 }
 
 # Create $HOME/.claude-nine/settings.json ONLY when absent (never overwrites a
@@ -2097,6 +2098,28 @@ main() {
   fi
   log "Auto-compaction: $AUTO_COMPACT_STATUS"
 
+  # 9.8b Reasoning-level guard (both platforms). Every model entry must carry
+  #     reasoning ON, all five thinking levels, and its real window — a 9Router
+  #     update restores its shipped catalog (128k, no levels) and strips them.
+  #     This step runs LAST, after every writer, merges into the stored kv
+  #     rows and the compiled catalog (unknown fields preserved), logs what
+  #     it fixed, then re-checks (--check at the end; a gap is a WARNING in
+  #     the completion report, never a silent pass). The claude-nine launcher
+  #     re-runs it on every launch, so a later 9Router update cannot leave
+  #     the box stripped. Never fatal to the rest of setup.
+  REASONING_HELPER="$COMMON/ensure-reasoning.mjs"
+  REASONING_OUT="$("$NODE_BIN" "$REASONING_HELPER" 2>&1)" || true
+  REASONING_CHECK_OUT="$("$NODE_BIN" "$REASONING_HELPER" --check 2>&1)"; REASONING_CHECK_RC=$?
+  case "$REASONING_CHECK_RC" in
+    0) REASONING_STATUS="OK" ;;
+    3) REASONING_STATUS="WARNING: gaps remain after ensure pass - see below" ;;
+    *) REASONING_STATUS="WARNING: ensure-reasoning could not complete (rc=$REASONING_CHECK_RC) - see below" ;;
+  esac
+  REASONING_DETAIL="  ensure pass: ${REASONING_OUT}
+  re-check ($REASONING_CHECK_RC): ${REASONING_CHECK_OUT}
+"
+  log "Reasoning guard: $REASONING_STATUS"
+
   # claude-codex launcher: a real filesystem check, never a hardcoded OK. It is
   # installed alongside claude-nine, but it pins a `cx/` Codex route and this
   # setup wires DeepSeek/Ollama/Agnes/OpenRouter only — so INSTALLED is the
@@ -2171,7 +2194,8 @@ Codex skill links: $CODEX_LINK_STATUS
 Auto-compaction: settings 500k tokens — $AUTO_COMPACT_STATUS; claude-nine compacts at 200k (launcher env, below the 256K fallback lane)
 Auto-compaction per root:
 $AUTO_COMPACT_DETAIL
-Per-skill visibility:
+Reasoning guard (levels + real windows): $REASONING_STATUS
+$REASONING_DETAILPer-skill visibility:
 $SKILL_VISIBLE_DETAIL${CODEX_LINK_DETAIL}
 claude-nine launcher: OK
 claude-nine cold start (router stopped, launcher restarted it): $COLD_START_LINE

@@ -371,6 +371,21 @@ Windows:
 node "$env:USERPROFILE\.claude\skills\nine-router-setup\scripts\common\apply-auto-compact.mjs" --settings "$env:USERPROFILE\.claude\settings.json"
 ```
 
+## Step 9.8b — Reasoning-level guard (both platforms)
+
+Every model entry the box serves must carry reasoning ON, all five thinking
+levels (`low, medium, high, xhigh, max`), and its REAL context window — never
+the 128k catalog default a 9Router update restores. The shared helper
+`scripts/common/ensure-reasoning.mjs` enforces this at the END of setup (after
+every model/provider writer), merging into the stored kv `customModels` rows
+and the compiled catalog chunks without dropping unknown fields, logging every
+fix, then re-checking (`--check`; a remaining gap is a WARNING in the
+completion report, never a silent pass). `configure-nine-router.mjs` merges
+the same guard into every kv row it writes. The `claude-nine` launcher
+re-runs the helper on every launch (next to the catalog fix), so a later
+9Router update cannot leave the box stripped. DS Light keeps reasoning OFF —
+that lane is deliberately no-thinking.
+
 ## Step 10 — Verify skill visibility and isolation
 
 - The `nine-router-setup` personal skill is visible from both `claude` and `claude-nine`.
