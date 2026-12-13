@@ -172,11 +172,17 @@ function main() {
     process.exit(0);
   }
 
-  const backup = nextBackupPath(target);
-  fs.copyFileSync(target, backup);
+  // N8: the .bak-pre-autocompact copy is opt-in (NINE_BACKUP_SETTINGS=1).
+  // Default writes the merged file only — no backup without asking.
+  let backupNote = '';
+  if (process.env.NINE_BACKUP_SETTINGS === '1') {
+    const backup = nextBackupPath(target);
+    fs.copyFileSync(target, backup);
+    backupNote = ` (backup: ${backup})`;
+  }
   const merged = merge(parsed, opts.window);
   writeJson(target, merged);
-  console.log(`set: ${target} (backup: ${backup})`);
+  console.log(`set: ${target}${backupNote}`);
   process.exit(0);
 }
 

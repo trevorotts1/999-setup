@@ -33,7 +33,7 @@ _resolve_9router_root() {
   done
   d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
   [ -n "$d" ] && [ -f "$d/package.json" ] && { echo "$d"; return; }
-  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules"}; do
+  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules" "$HOME/.local/share/999/npm/lib/node_modules"}; do
     [ -f "$d/9router/package.json" ] && { echo "$d/9router"; return; }
   done
   echo "$HOME/.npm-global/lib/node_modules/9router"
@@ -48,6 +48,8 @@ PY=""; for c in /opt/homebrew/bin/python3 /usr/bin/python3 "$(command -v python3
 "$PY" - "$CHUNKS" "$NODE" "$CHECK" "$QUIET" "$(date +%Y%m%d-%H%M%S)" <<'PY'
 import os, glob, re, shutil, subprocess, sys
 chunks, node, check, quiet, stamp = sys.argv[1], sys.argv[2], sys.argv[3]=="1", sys.argv[4]=="1", sys.argv[5]
+# N8 round 2: sibling backup copies are opt-in (NINE_BACKUP_ORIG=1).
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"
 say = (lambda *a: None) if quiet else print
 OLD = 'b.reasoning_effort="xhigh"===a||"max"===a?"max":"high"'
 NEW = 'b.reasoning_effort="low"===a||"minimal"===a?"low":"max"===a||"ultra"===a?"max":"high"'
@@ -74,11 +76,13 @@ for f in already: say(f"9router-deepseek-effort: already applied: {os.path.basen
 for f in fixed: say(f"9router-deepseek-effort: not needed (fixed upstream): {os.path.basename(f)}")
 for f, o_, n_ in found:
     if check: say(f"WOULD PATCH: {os.path.basename(f)}"); continue
-    bk = f"{f}.pre-deepseek-effort-{stamp}"; shutil.copy2(f, bk)
-    t = open(f, encoding="utf-8", errors="surrogateescape").read().replace(o_, n_, 1)
+    bk = f"{f}.pre-deepseek-effort-{stamp}"
+    if BACKUP: shutil.copy2(f, bk)
+    orig = open(f, encoding="utf-8", errors="surrogateescape").read()
+    t = orig.replace(o_, n_, 1)
     open(f, "w", encoding="utf-8", errors="surrogateescape").write(t)
     if subprocess.run([node, "--check", f], capture_output=True).returncode != 0:
-        shutil.copy2(bk, f); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored from {bk}"); sys.exit(4)
-    say(f"9router-deepseek-effort: patched {os.path.basename(f)} (backup: {bk})")
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(orig); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored"); sys.exit(4)
+    say(f"9router-deepseek-effort: patched {os.path.basename(f)} ({'backup: ' + bk if BACKUP else 'no backup taken'})")
 if check: say("CHECK MODE — nothing was written.")
 PY

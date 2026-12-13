@@ -25,8 +25,8 @@ Create a file named exactly 'API docs.md' in your Documents folder with this tem
   DEEPSEEK_API_KEY=replace_with_real_key
   AGNES_API_KEY=replace_with_real_key
   OPENROUTER_API_KEY=replace_with_real_key   (optional)
-  OLLAMA_PLAN=pro
-  AGNES_PLAN=starter
+  OLLAMA_PLAN=100
+  AGNES_PLAN=free
 "@
         exit 1
     }

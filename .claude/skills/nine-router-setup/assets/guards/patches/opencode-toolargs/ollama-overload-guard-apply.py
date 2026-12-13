@@ -11,6 +11,7 @@
 Usage: ollama-overload-guard-apply.py [--check] [9router_root]. Idempotent: already-patched files are left alone."""
 import sys, os, shutil, time, subprocess, glob
 args=[a for a in sys.argv[1:] if not a.startswith('--')]; CHECK='--check' in sys.argv
+BACKUP=os.environ.get('NINE_BACKUP_ORIG')=='1'  # N8 round 2: opt-in sibling copies
 ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9router')
 CHUNKS=os.path.join(ROOT,'app/.next-cli-build/server/chunks')
 NODE=next((p for p in ('/opt/homebrew/bin/node','/usr/local/bin/node',shutil.which('node') or '') if p and os.access(p,os.X_OK)),'node')
@@ -100,13 +101,14 @@ if CHECK: plan and print(f'{len(plan)} file(s) would be patched, all anchors uni
 stamp=time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
 for F,s,edits in plan:
     bak=F+'.bak-pre-ollamaguard-'+stamp
-    shutil.copy2(F,bak)
+    _orig=s
+    if BACKUP: shutil.copy2(F,bak)
     for old,new in edits:
         if old is SIG: hl=__helpers_a(s,F); s=SIG.sub(lambda m:hl+m.group(0),s,count=1)   # last-in-file order is irrelevant: the loop regexes skip HELPERS
         else: s=__apply(s,old,new)
     open(F,'w').write(s)
     r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
     if r.returncode!=0:
-        shutil.copy2(bak,F); print('SYNTAX FAIL - restored original from',bak,'\n',r.stderr[:500]); sys.exit(3)
-    __prune(F+'.bak-pre-ollamaguard-')
-    print('patched',F,'\nbackup',bak)
+        open(F,'w').write(_orig); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+    if BACKUP: __prune(F+'.bak-pre-ollamaguard-')
+    print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))

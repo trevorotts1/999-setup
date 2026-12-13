@@ -31,8 +31,10 @@
 #     9ROUTER-RESULT rc=<exit code> from=<version before> to=<version on disk at exit>
 # (a version that could not be read is empty). Reader regex: ^9ROUTER-RESULT rc=([0-9]+) from=(\S*) to=(\S*)$
 #
-# Never touches keys, providers, combos, models or the database. Guards write a sibling
-# `<file>.pre-*` / `.bak-*` copy of each file they change inside the 9Router install dir.
+# Never touches keys, providers, combos, models or the database. Guards keep the
+# pristine text in memory for rollback and write a sibling `<file>.pre-*` /
+# `.bak-*` copy inside the 9Router install dir ONLY when NINE_BACKUP_ORIG=1
+# (N8 round 2: no backups without asking — Trevor's standing rule).
 set -uo pipefail
 
 # BFX-011 (C14): the 9ROUTER-RESULT line is printed by an EXIT trap so it is last on EVERY exit path, including

@@ -6,6 +6,7 @@ Content-anchored (shapes, not names: the minified locals change between builds);
 Usage: failover-guard-apply.py [--check] [9router_root]. Idempotent: already-patched files are left alone."""
 import sys, os, shutil, time, subprocess
 args=[a for a in sys.argv[1:] if not a.startswith('--')]; CHECK='--check' in sys.argv
+BACKUP=os.environ.get('NINE_BACKUP_ORIG')=='1'  # N8 round 2: opt-in sibling copies
 ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9router')
 MARK='/*failover-guard-v2*/'
 CHUNKS=os.path.join(ROOT,'app/.next-cli-build/server/chunks')
@@ -84,7 +85,8 @@ REQ=hdr[-1].group(3)
 if REQ=='m': print('module require is named m, which __fgOn(m) would shadow - bundle changed, not patching'); sys.exit(2)
 if CHECK: print('all anchors unique; --check only, nothing written'); sys.exit(0)
 bak=F+'.bak-pre-failoverguard-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
-shutil.copy2(F,bak)
+_orig=s
+if BACKUP: shutil.copy2(F,bak)
 def __hook(m):
     # keep everything up to the reply expression, then validate it first
     cut=m.start('r')-m.start()
@@ -96,6 +98,6 @@ s=s[:sig.start()]+HELPERS.replace('@R@',REQ)+s[sig.start():]   # last: the helpe
 open(F,'w').write(s)
 r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
 if r.returncode!=0:
-    shutil.copy2(bak,F); print('SYNTAX FAIL - restored original from',bak,'\n',r.stderr[:500]); sys.exit(3)
-__prune(F+'.bak-pre-failoverguard-')
-print('patched',F,'\nbackup',bak)
+    open(F,'w').write(_orig); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+if BACKUP: __prune(F+'.bak-pre-failoverguard-')
+print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))

@@ -136,7 +136,7 @@ _resolve_9router_root() {
   done
   d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
   [ -n "$d" ] && [ -f "$d/package.json" ] && { echo "$d"; return; }
-  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules"}; do
+  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules" "$HOME/.local/share/999/npm/lib/node_modules"}; do
     [ -f "$d/9router/package.json" ] && { echo "$d/9router"; return; }
   done
   echo "$HOME/.npm-global/lib/node_modules/9router"
@@ -163,6 +163,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 import os, re, shutil, subprocess, sys
 
 build_dir, node_bin, check, quiet, stamp = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4] == "1", sys.argv[5]
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
 def say(*a):
     if not quiet: print(*a)
 def rel(p): return os.path.relpath(p, build_dir)
@@ -402,16 +403,16 @@ if check:
 failed = 0; patched = []
 for path, new_text in to_write.items():
     backup = f"{path}.pre-glm53-thinking-{stamp}"
-    shutil.copy2(path, backup)
+    if BACKUP: shutil.copy2(path, backup)
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as f: f.write(new_text)
     r = subprocess.run([node_bin, "--check", path], capture_output=True)
     if r.returncode != 0:
-        shutil.copy2(backup, path)
-        say(f"FAIL: node --check rejected {rel(path)} after patch - restored from {backup}")
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as f: f.write(texts[path])
+        say(f"FAIL: node --check rejected {rel(path)} after patch - restored")
         say(f"      stderr: {r.stderr.decode(errors='replace')[:500]}")
         failed += 1; continue
     patched.append(path)
-    say(f"patched: {rel(path)}  (backup: {backup})")
+    say(f"patched: {rel(path)}  ({'backup: ' + backup if BACKUP else 'no backup taken'})")
 
 if failed:
     print(f"\nFAILED: {failed} file(s) rejected by node --check and rolled back."); sys.exit(4)

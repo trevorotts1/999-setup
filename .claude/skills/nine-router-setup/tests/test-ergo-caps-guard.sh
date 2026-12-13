@@ -54,8 +54,12 @@ added = re.findall(r'"(?:ergo:cloud|amazon/ergo-1\.0)":\{[^{}]*\}', b)
 sys.exit(0 if len(ea) > 100 and not missing and len(added) == 2 else 1)
 PY
 
-# pristine backup beside the file
-ls "$R/app/.next-cli-build/server/chunks/"24.js.pre-ergocaps-* >/dev/null 2>&1 && ok "pristine .pre-ergocaps-* backup written beside the chunk" || bad "no backup written"
+# N8 round 2: NO backup by default; opt-in keeps exactly one pristine copy.
+if ls "$R/app/.next-cli-build/server/chunks/"24.js.pre-ergocaps-* >/dev/null 2>&1; then bad "backup written by default (N8)"; else ok "no backup written by default (N8 opt-in)"; fi
+R3="$T/optin"; mkroot2() { mkdir -p "$R3/app/.next-cli-build/server/chunks"; echo '{"name":"9router","version":"0.5.128"}' >"$R3/package.json"; cp "$FX" "$R3/app/.next-cli-build/server/chunks/24.js"; }
+mkroot2
+NINE_BACKUP_ORIG=1 bash "$G" "$R3" >/dev/null 2>&1; rc=$?
+ls "$R3/app/.next-cli-build/server/chunks/"24.js.pre-ergocaps-* >/dev/null 2>&1 && ok "opt-in (NINE_BACKUP_ORIG=1): pristine .pre-ergocaps-* backup written" || bad "opt-in backup missing rc=$rc"
 
 # idempotent
 b1="$(cks "$T")"

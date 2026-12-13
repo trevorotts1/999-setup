@@ -72,6 +72,13 @@ PY_OUT="$(CHUNK_DIR="$CHUNK_DIR" python3 - <<'PY'
 import glob, os, pathlib, re, shutil, sys, time
 
 chunk_dir = os.environ["CHUNK_DIR"]
+# N8 round 2: a sibling backup copy is opt-in (NINE_BACKUP_ORIG=1), same gate
+# as fix-9router-catalog/ensure-reasoning. The pristine text in memory is the
+# rollback source either way; nothing is printed claiming a backup that was
+# not taken.
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"
+def _bk_msg(bak):
+    return "backup: " + os.path.basename(bak) if BACKUP else "no backup taken"
 # Shape-tolerant: minified identifiers (n, xq, q) may be renamed by any rebuild.
 # Up to 0.5.112 the flag is the bare per-provider quirk; from 0.5.116 upstream also gates it on the target format
 # (`<target>===<enum>.OPENAI&&<quirk>`). Both shapes are forced on; the newer one keeps its OPENAI-target gate so the
@@ -93,7 +100,7 @@ for f in sorted(glob.glob(os.path.join(chunk_dir, "*.js"))):
     if not CALLSITE.search(s):
         continue
     bak = f + ".bak-cachecontrol-" + time.strftime("%Y%m%d-%H%M%S")
-    shutil.copy2(f, bak)
+    if BACKUP: shutil.copy2(f, bak)
     new = CALLSITE.sub(lambda m: PATCHED + ("&&" + m.group("gate") if m.group("gate") else ""), s, count=1)
     if new == s:
         print("FAIL substitution produced no change in " + p.name)
@@ -101,11 +108,11 @@ for f in sorted(glob.glob(os.path.join(chunk_dir, "*.js"))):
     p.write_text(new)
     # verify on disk
     if PATCHED not in p.read_text(errors="replace"):
-        shutil.copy2(bak, f)
+        p.write_text(s)
         print("FAIL verify failed, restored " + p.name)
         sys.exit(1)
     patched += 1
-    print("PATCHED " + p.name + " (backup: " + os.path.basename(bak) + ")")
+    print("PATCHED " + p.name + " (" + _bk_msg(bak) + ")")
 
 if patched:
     sys.exit(0)
