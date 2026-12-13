@@ -87,9 +87,14 @@ function resolvePython() {
   }
 }
 
-// node:sqlite is only available on Node 22.5+; the import fails on older Node,
-// so it is optional here and only used when it exists.
-import sqlite from "node:sqlite";
+// node:sqlite is only available on Node 22.5+; a STATIC import of it fails
+// hard on older Node (ERR_UNKNOWN_BUILTIN_MODULE) before any fallback can
+// run — CI's Node 20 proved that (QC round-2 CI catch). Load it dynamically
+// at module scope instead: absent module -> hasNodeSqlite false, python
+// fallback below carries registration. The top-level await is safe here
+// (ESM entry, no importer waits on the namespace synchronously).
+let sqlite = null;
+try { sqlite = (await import("node:sqlite")).default; } catch { sqlite = null; }
 const hasNodeSqlite = !!sqlite;
 
 // Merge the reasoning guard into a stored kv row value (never a bare template):
