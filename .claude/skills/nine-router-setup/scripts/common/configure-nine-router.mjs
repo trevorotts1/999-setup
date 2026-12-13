@@ -164,12 +164,13 @@ function kvRegisterModels(nodeId, models) {
     const script = `
 import sqlite3, os, json
 db = sqlite3.connect(os.path.expanduser("~/.9router/db/data.sqlite"))
-for row in json.loads(os.environ["KV_GUARDED_ROWS"]):
+guarded = json.loads(os.environ["KV_GUARDED_ROWS"])
+for row in guarded:
     existing = db.execute("SELECT value FROM kv WHERE scope='customModels' AND key=?", (row["key"],)).fetchone()
     if existing is None:
         db.execute("INSERT OR REPLACE INTO kv(scope,key,value) VALUES(?,?,?)", ("customModels", row["key"], row["value"]))
 db.commit()
-print(f"registered {len(rows)} models")
+print(f"registered {len(guarded)} models")
 `;
     try {
       execFileSync(py.args[0], [...py.args.slice(1), "-c", script], {

@@ -1131,7 +1131,7 @@ else {
         $reasoningHelper = Join-Path $Common 'ensure-reasoning.mjs'
         $prevEap2 = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         $reasoningOut = (& $NodeBin $reasoningHelper 2>&1 | Out-String).Trim()
-        (& $NodeBin $reasoningHelper --check 2>&1 | Out-String) | ForEach-Object { $reasoningCheckOut = $_.Trim() }
+        $reasoningCheckOut = (& $NodeBin $reasoningHelper --check 2>&1 | Out-String).Trim()
         $reasoningCheckRc = $LASTEXITCODE
         $ErrorActionPreference = $prevEap2
     } catch { $reasoningOut = "failed: $($_.Exception.Message)"; $reasoningCheckRc = 1; $reasoningCheckOut = '' }

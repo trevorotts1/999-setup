@@ -2109,7 +2109,7 @@ main() {
   #     the box stripped. Never fatal to the rest of setup.
   REASONING_HELPER="$COMMON/ensure-reasoning.mjs"
   REASONING_OUT="$("$NODE_BIN" "$REASONING_HELPER" 2>&1)" || true
-  REASONING_CHECK_OUT="$("$NODE_BIN" "$REASONING_HELPER" --check 2>&1)"; REASONING_CHECK_RC=$?
+  REASONING_CHECK_RC=0; REASONING_CHECK_OUT="$("$NODE_BIN" "$REASONING_HELPER" --check 2>&1)" || REASONING_CHECK_RC=$?
   case "$REASONING_CHECK_RC" in
     0) REASONING_STATUS="OK" ;;
     3) REASONING_STATUS="WARNING: gaps remain after ensure pass - see below" ;;
@@ -2195,7 +2195,7 @@ Auto-compaction: settings 500k tokens — $AUTO_COMPACT_STATUS; claude-nine comp
 Auto-compaction per root:
 $AUTO_COMPACT_DETAIL
 Reasoning guard (levels + real windows): $REASONING_STATUS
-$REASONING_DETAILPer-skill visibility:
+${REASONING_DETAIL}Per-skill visibility:
 $SKILL_VISIBLE_DETAIL${CODEX_LINK_DETAIL}
 claude-nine launcher: OK
 claude-nine cold start (router stopped, launcher restarted it): $COLD_START_LINE

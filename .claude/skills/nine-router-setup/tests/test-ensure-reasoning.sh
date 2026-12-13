@@ -112,5 +112,68 @@ else
   fail "catalog chunk: rc=$RC6 out='$OUT6' chunk='$CHUNK'"
 fi
 
+# --- 7. UNDETERMINED-only fixture -> --check exit 0 (flagged, never a gap) [G1999-fix1 blocker 2] ---
+H5="$(mktemp -d)"; mkdir -p "$H5/.9router/db"
+python3 - "$H5/.9router/db/data.sqlite" <<'PY'
+import sqlite3, json, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("CREATE TABLE kv(scope TEXT, key TEXT, value TEXT)")
+v = {"providerAlias": "nvidia", "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "type": "llm", "name": "x", "reasoning": True, "compat": {"supportsReasoningEffort": True, "supportedReasoningEfforts": ["low", "medium", "high", "xhigh", "max"]}}
+db.execute("INSERT INTO kv VALUES('customModels', ?, ?)", ("nvidia|nvidia/nemotron-3-ultra-550b-a55b:free|llm", json.dumps(v)))
+db.commit()
+PY
+HOME="$H5" node "$HELPER" --check >"$H5/out.txt" 2>&1; RC7=$?
+if [ "$RC7" -eq 0 ] && grep -q 'UNDETERMINED' "$H5/out.txt" && grep -q 'OK: reasoning ensured' "$H5/out.txt"; then
+  pass "UNDETERMINED-only --check exit 0, flag still printed"
+else
+  fail "UNDETERMINED-only: rc=$RC7 out=$(cat "$H5/out.txt")"
+fi
+
+# --- 8. mixed stripped + UNDETERMINED model -> --check exit 3 (real gap still blocks) ---
+H6="$(mktemp -d)"; seed_db "$H6" stripped
+python3 - "$H6/.9router/db/data.sqlite" <<'PY'
+import sqlite3, json, sys
+db = sqlite3.connect(sys.argv[1])
+v = {"providerAlias": "nvidia", "id": "nvidia/nemotron-3-ultra-550b-a55b:free", "type": "llm", "name": "x"}
+db.execute("INSERT INTO kv VALUES('customModels', ?, ?)", ("nvidia|nvidia/nemotron-3-ultra-550b-a55b:free|llm", json.dumps(v)))
+db.commit()
+PY
+HOME="$H6" node "$HELPER" --check >"$H6/out.txt" 2>&1; RC8=$?
+if [ "$RC8" -eq 3 ] && grep -q 'reasoning=true' "$H6/out.txt"; then
+  pass "mixed fixture --check exit 3 on real gap"
+else
+  fail "mixed fixture: rc=$RC8 out=$(cat "$H6/out.txt")"
+fi
+
+# --- 9. python fallback body registers new rows, skips existing, exits 0 [G1999-fix1 blocker 3] ---
+# ponytail: drives the exact python body kvRegisterModels builds (env KV_GUARDED_ROWS,
+# ~/.9router path via fake HOME) instead of the full JS registrar.
+H7="$(mktemp -d)"; mkdir -p "$H7/.9router/db"
+python3 - "$H7/.9router/db/data.sqlite" <<'PY'
+import sqlite3, json, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("CREATE TABLE kv(scope TEXT, key TEXT, value TEXT)")
+db.execute("INSERT INTO kv VALUES('customModels', ?, ?)", ("agnes|agnes-2.5-flash|llm", json.dumps({"id": "agnes-2.5-flash", "operatorNote": "keep"})))
+db.commit()
+PY
+PYOUT="$(HOME="$H7" KV_GUARDED_ROWS='[{"key":"agnes|agnes-2.5-flash|llm","value":"{}"},{"key":"ds-max|deepseek-v4.1-flash|llm","value":"{\"id\":\"deepseek-v4.1-flash\"}"}]' python3 -c '
+import sqlite3, os, json
+db = sqlite3.connect(os.path.expanduser("~/.9router/db/data.sqlite"))
+guarded = json.loads(os.environ["KV_GUARDED_ROWS"])
+for row in guarded:
+    existing = db.execute("SELECT value FROM kv WHERE scope='\''customModels'\'' AND key=?", (row["key"],)).fetchone()
+    if existing is None:
+        db.execute("INSERT OR REPLACE INTO kv(scope,key,value) VALUES(?,?,?)", ("customModels", row["key"], row["value"]))
+db.commit()
+print(f"registered {len(guarded)} models")
+' 2>&1)"; RC9=$?
+KEPT="$(read_row "$H7" 'agnes|agnes-2.5-flash|llm')"
+NEWROW="$(read_row "$H7" 'ds-max|deepseek-v4.1-flash|llm')"
+if [ "$RC9" -eq 0 ] && printf '%s' "$KEPT" | grep -q 'operatorNote' && printf '%s' "$NEWROW" | grep -q 'deepseek-v4.1-flash'; then
+  pass "python fallback rc=0, existing kept, new row registered"
+else
+  fail "python fallback: rc=$RC9 out='$PYOUT' kept='$KEPT' new='$NEWROW'"
+fi
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

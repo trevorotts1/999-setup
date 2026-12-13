@@ -26,6 +26,8 @@
 //   - Already correct -> write NOTHING, print "already ensured: <n> models".
 //   - Fixed           -> write, print one line per fix, exit 0.
 //   - --check         -> print gaps, write nothing, exit 3 (0 when clean).
+//     UNDETERMINED-window lines (no real window known, never guessed) are
+//     printed as flags but are NOT gaps: they never block --check exit 0.
 //   - DB/chunk missing -> name it, exit 0 (setup on a box without that store
 //     is not a failure; the launcher re-runs when the store exists).
 // Providers/modules importing this file get pure functions; CLI only when run
@@ -209,6 +211,7 @@ async function main() {
   }
   const quiet = args.includes('--quiet');
   const lines = [];
+  const undetermined = [];
 
   // 1. kv customModels rows — merge into what is stored, never replace.
   const dbPath = kvPath();
@@ -227,10 +230,11 @@ async function main() {
           try { value = JSON.parse(row.value); } catch { lines.push(`UNPARSEABLE kv row ${row.key} — left untouched`); continue; }
           kvChecked++;
           const r = ensureKvModel(row.key, value);
-          const undetermined = r.fixes.some((f) => f.includes('UNDETERMINED'));
-          if (r.fixes.length) lines.push(`${row.key}: ${r.fixes.join('; ')}`);
+          const real = r.fixes.filter((f) => !f.includes('UNDETERMINED'));
+          const undet = r.fixes.filter((f) => f.includes('UNDETERMINED'));
+          if (real.length) lines.push(`${row.key}: ${real.join('; ')}`);
+          if (undet.length) undetermined.push(`${row.key}: ${undet.join('; ')}`);
           if (!check && JSON.stringify(r.out) !== JSON.stringify(value)) upd.run(JSON.stringify(r.out), 'customModels', row.key);
-          void undetermined;
         }
       } finally { db.close(); }
     }
@@ -246,12 +250,18 @@ async function main() {
 
   const gaps = lines.length;
   if (check) {
-    if (gaps) { console.log(lines.join('\n')); process.exit(3); }
+    if (gaps) {
+      console.log(lines.join('\n'));
+      if (undetermined.length) console.log(undetermined.join('\n'));
+      process.exit(3);
+    }
+    if (undetermined.length) console.log(undetermined.join('\n'));
     console.log(`OK: reasoning ensured (${kvChecked} kv models, ${chunkFound} catalog entries)`);
     process.exit(0);
   }
   if (!quiet) {
     if (gaps) console.log(lines.join('\n'));
+    if (undetermined.length) console.log(undetermined.join('\n'));
     console.log(`ensured reasoning levels on ${kvChecked} kv models, ${chunkFound} catalog entries (${gaps} fix(es))`);
   }
   process.exit(0);
