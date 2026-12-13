@@ -166,6 +166,10 @@ try {
             & "$nodeExe" "$tnFix" --quiet 2>&1 | Out-Null
             if ($LASTEXITCODE -eq 10) { $catRc = 10 }
         }
+        # Reasoning guard: re-apply the levels/window merge on every launch
+        # (kv rows merge in place; chunk fixes share the restart above).
+        $erFix = Join-Path $PSScriptRoot 'ensure-reasoning.mjs'
+        if (Test-Path -LiteralPath $erFix) { & "$nodeExe" "$erFix" --quiet 2>&1 | Out-Null }
         $ErrorActionPreference = $prevEap
         if ($catRc -eq 10 -and (Test-Health)) {
             Write-Host '9Router catalog/tool-name fix applied - restarting 9Router to load it...' -ForegroundColor Yellow

@@ -226,6 +226,15 @@ _tn_rc=0
 _tn_fix="${_cat_fix:+$(dirname "$_cat_fix")/fix-9router-toolnames.mjs}"
 [ -z "$_tn_fix" ] || [ ! -f "$_tn_fix" ] || node "$_tn_fix" --quiet >/dev/null 2>&1 || _tn_rc=$?
 [ "$_tn_rc" = 10 ] && _cat_rc=10
+# Reasoning guard: a 9Router update also restores catalog entries with no
+# thinking levels (and 128k windows). Re-apply the merge on every launch —
+# kv rows are merged in place (no restart needed for those); chunk changes
+# share the catalog restart above via exit 10 from ensure-reasoning only
+# when chunks changed. Exit 2/3 never blocks the launch. (KV merges are
+# picked up by the router's next model-list read; if the router cached the
+# stripped catalog, the restart on chunk change covers the common case.)
+_er_fix="${_cat_fix:+$(dirname "$_cat_fix")/ensure-reasoning.mjs}"
+[ -z "$_er_fix" ] || [ ! -f "$_er_fix" ] || node "$_er_fix" --quiet >/dev/null 2>&1 || true
 if [ "$_cat_rc" = 10 ] && /usr/bin/nc -z 127.0.0.1 "$PORT" >/dev/null 2>&1; then
   echo "🔧 9router catalog/tool-name fix applied — restarting 9router to load it..." >&2
   _lpid="$(/usr/sbin/lsof -nP -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1)"
