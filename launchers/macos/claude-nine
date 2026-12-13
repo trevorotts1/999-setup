@@ -242,6 +242,13 @@ _tn_fix="${_cat_fix:+$(dirname "$_cat_fix")/fix-9router-toolnames.mjs}"
 # stripped catalog, the restart on chunk change covers the common case.)
 _er_fix="${_cat_fix:+$(dirname "$_cat_fix")/ensure-reasoning.mjs}"
 [ -z "$_er_fix" ] || [ ! -f "$_er_fix" ] || node "$_er_fix" --quiet >/dev/null 2>&1 || true
+# N11 lvl-caps patch: same every-launch re-apply (a 9Router update wipes the
+# chunk edits). Exit 10 shares the catalog restart below; 2 never blocks.
+_lv_fix="${_cat_fix:+$(dirname "$_cat_fix")/fix-9router-lvl-caps.mjs}"
+_lv_rc=0
+[ -z "$_lv_fix" ] || [ ! -f "$_lv_fix" ] || node "$_lv_fix" --quiet >/dev/null 2>&1 || _lv_rc=$?
+[ "$_lv_rc" = 10 ] && _cat_rc=10
+unset _lv_fix _lv_rc
 if [ "$_cat_rc" = 10 ] && /usr/bin/nc -z 127.0.0.1 "$PORT" >/dev/null 2>&1; then
   echo "🔧 9router catalog/tool-name fix applied — restarting 9router to load it..." >&2
   _lpid="$(/usr/sbin/lsof -nP -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1)"

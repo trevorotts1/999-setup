@@ -146,6 +146,7 @@ fi
 import os, re, shutil, subprocess, sys, time
 
 target, quiet, check = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
 def say(*a):
     if quiet != "--quiet":
         print(*a, file=sys.stderr)
@@ -272,7 +273,7 @@ say(f"⚠️  9router-nextserver: PATCH MISSING in {base}. Applying.")
 
 stamp = time.strftime("%Y%m%d-%H%M%S")
 backup = f"{target}.pre-nextserver-{stamp}"
-shutil.copy2(target, backup)
+if BACKUP: shutil.copy2(target, backup)
 
 _fm = ANCHOR_FUNC_RE.search(text)
 out = text[:_fm.start()] + HELPER + text[_fm.start():]
@@ -282,8 +283,8 @@ out = out.replace(ANCHOR_CLAUSE, PATCHED_CLAUSE, 1)
 open(target, "w", encoding="utf-8", errors="surrogateescape").write(out)
 
 def rollback(msg):
-    shutil.copy2(backup, target)
-    say(f"9router-nextserver: {msg} Restored the backup.")
+    open(target, "w", encoding="utf-8", errors="surrogateescape").write(text)
+    say(f"9router-nextserver: {msg} Restored the original.")
     say("   The unscoped next-server kill is LIVE until this is fixed by hand.")
     sys.exit(1)
 
@@ -308,7 +309,7 @@ if subprocess.run([node_bin, "--check", target], capture_output=True).returncode
 
 say(f"✅ 9router-nextserver: narrowed the unscoped next-server clause in {base} "
     f"and syntax-checked. Restart 9router to load it.")
-say(f"   Backup: {backup}")
+say(f"   {'Backup: ' + backup if BACKUP else 'No backup taken (NINE_BACKUP_ORIG=1 to keep one)'}")
 sys.exit(0)
 PY
 exit $?

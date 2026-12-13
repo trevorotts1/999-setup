@@ -608,9 +608,14 @@ try {
         $ErrorActionPreference = 'Continue'
         & $NodeBin (Join-Path $Common 'fix-9router-catalog.mjs') 2>&1 | Out-Host
         $catRc = $LASTEXITCODE
+        # N11 lvl-caps patch: same pre-start window, never fatal.
+        & $NodeBin (Join-Path $Common 'fix-9router-lvl-caps.mjs') 2>&1 | Out-Host
+        $lvlRc = $LASTEXITCODE
         $ErrorActionPreference = $prevEap
         if ($catRc -eq 0 -or $catRc -eq 10) { $DepSummary += '9router fix     OK   catalog limits correct' }
         else { $DepSummary += "9router fix     WARN catalog fix undetermined (exit $catRc) - see above" }
+        if ($lvlRc -eq 0 -or $lvlRc -eq 10) { $DepSummary += '9router fix     OK   lvl-caps patch applied' }
+        else { $DepSummary += "9router fix     WARN lvl-caps patch undetermined (exit $lvlRc) - see above" }
     }
     if (-not $nineBin) { $nineBin = (Get-Command 9router -ErrorAction SilentlyContinue).Source }
     if (-not $nineBin) { Write-Blocker '9router executable could not be resolved.' }
@@ -654,12 +659,33 @@ try {
         if (-not (Wait-Health)) { Write-Blocker "9Router did not become healthy on $Base" }
     }
 
-    # No dashboard password rotation: the user owns the 9Router dashboard password
-    # and manages it themselves. Honor NINEROUTER_DASHBOARD_PW if the user has
-    # already changed it from the default (parity with setup-macos.sh:294;
-    # without this, a student who changed the password hits an unrecoverable
-    # login blocker whose own error message tells them to set this variable).
-    $dashPw = if ($env:NINEROUTER_DASHBOARD_PW) { $env:NINEROUTER_DASHBOARD_PW } else { '123456' }
+    # N10 (QC round 2): ONE password variable, same rule as macOS. Env wins;
+    # else the stored DPAPI password (~/.9router/dashboard-password.bin via
+    # Protect-LocalState -Action get-dashboard-password) is the login
+    # password; else the factory default logs in and a freshly minted
+    # strong password is handed to configure ONCE via NINEROUTER_SET_PASSWORD
+    # and stored DPAPI-protected. An env-supplied password is the owner's —
+    # never rotated, never stored by setup. Keeping a separate SET variable
+    # while login stayed at 123456 was the re-run lockout (macOS blocker 2);
+    # Windows must not reintroduce it. Values are never printed.
+    $dashPw = $env:NINEROUTER_DASHBOARD_PW
+    $dashPwSet = ''
+    if (-not $dashPw) {
+        try {
+            $storedPw = & (Join-Path $Win 'Protect-LocalState.ps1') -Action get-dashboard-password 2>$null
+            if ($storedPw -and ($storedPw | Select-Object -Last 1).Trim() -ne '123456') { $dashPw = ($storedPw | Select-Object -Last 1).Trim() }
+        } catch { }
+    }
+    if (-not $dashPw) {
+        $dashPw = '123456'
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $pwBytes = New-Object byte[] 24
+        $rng.GetBytes($pwBytes); $rng.Dispose()
+        $dashPwSet = [Convert]::ToBase64String($pwBytes)
+        try {
+            & (Join-Path $Win 'Protect-LocalState.ps1') -Action set-dashboard-password -Token $dashPwSet | Out-Null
+        } catch { }
+    }
 
     # 7. Live model resolution
     # Provider keys must be exported BEFORE resolve-models.mjs runs: it reads
@@ -695,6 +721,7 @@ try {
     # 8. Configure 9Router
     $env:NINEROUTER_BASE = $Base
     $env:NINEROUTER_DASHBOARD_PW = $dashPw
+    $env:NINEROUTER_SET_PASSWORD = $dashPwSet
     # DEEPSEEK_FLASH_VARIANT passes through as set by the user (default empty).
     $env:RESOLVED_MODELS = $resolvedJson
 
@@ -714,9 +741,11 @@ try {
     }
     $report = $cfgArr[$sentinelIdx + 1] | ConvertFrom-Json
 
-    # No dashboard password rotation: the configure helper never changes the
-    # password, so $dashPw stays whatever was passed in (default 123456).
-    # The report's mustChangePassword flag is advisory messaging only.
+    # N10: $dashPw is the login password for this run AND the token fetch
+    # below (stored value on re-runs — never the factory default after a
+    # set). Discard the minted copy; it lives DPAPI-protected on disk.
+    $dashPwSet = ''
+    Remove-Item Env:NINEROUTER_SET_PASSWORD -ErrorAction SilentlyContinue
 
     # Obtain the local router token (create/reuse) and DPAPI-protect it.
     $env:NINEROUTER_DASHBOARD_PW = $dashPw
@@ -819,6 +848,7 @@ else {
     Copy-Item -Force (Join-Path $Common 'fix-9router-catalog.mjs') (Join-Path $StateDir 'lib\fix-9router-catalog.mjs')
     Copy-Item -Force (Join-Path $Common 'fix-9router-toolnames.mjs') (Join-Path $StateDir 'lib\fix-9router-toolnames.mjs')
     Copy-Item -Force (Join-Path $Common 'ensure-reasoning.mjs') (Join-Path $StateDir 'lib\ensure-reasoning.mjs')
+    Copy-Item -Force (Join-Path $Common 'fix-9router-lvl-caps.mjs') (Join-Path $StateDir 'lib\fix-9router-lvl-caps.mjs')
     Refresh-Path
 
     # 10.5 Enable Agent Teams (merge-only, backed up; never disturbs running work).
@@ -1234,8 +1264,19 @@ console.log('set');
     }
 
     $passwordNote = ''
-    if ($report.mustChangePassword -eq $true) {
-        $passwordNote = "Dashboard: the password is the default ``123456``; change it yourself in the dashboard when you are ready.`n"
+    # N10: report the configure outcome honestly — never claim the factory
+    # default after a set. Values are never printed.
+    $pwOutcome = if ($report.dashboardPasswordSet) { [string]$report.dashboardPasswordSet } else { 'unreported' }
+    if ($pwOutcome -like 'set (*') {
+        $passwordNote = "Dashboard: a strong password was set for you and stored DPAPI-protected at ~/.9router/dashboard-password.bin (current-user only). It is never printed here.`n"
+    } elseif ($pwOutcome -like 'skipped (*') {
+        $passwordNote = "Dashboard: no password was set this run ($pwOutcome).`n"
+    } elseif ($pwOutcome -like 'kept (*') {
+        $passwordNote = "Dashboard: your existing dashboard password was kept untouched.`n"
+    } elseif ($report.mustChangePassword -eq $true) {
+        $passwordNote = "Dashboard: the router still uses its initial password ($pwOutcome).`n"
+    } else {
+        $passwordNote = "Dashboard password: $pwOutcome.`n"
     }
     @"
 
@@ -1296,7 +1337,7 @@ $agentTeamsReport
 Ultracode/effort override (applies to NEW shells and NEW sessions only): $ultracodeStatus
 $ultracodeReport
 
-Dashboard: $dashUrl - open this in your browser to manage providers and models. The password is the default ``123456``; change it yourself in the dashboard when you are ready.
+Dashboard: $dashUrl - open this in your browser to manage providers and models. See the dashboard password note above (a stored strong password is never printed).
 
 Launch routed Claude Code with: claude-nine
 

@@ -110,7 +110,8 @@ for f in targets:
     nt, n = patch(t)
     if n == 0:
         print(f"FAIL: anchor vanished between read and patch in {os.path.basename(f)}", file=sys.stderr); sys.exit(3)
-    if not os.path.exists(f + ".pre-ergocaps-" + stamp):
+    BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
+    if BACKUP and not os.path.exists(f + ".pre-ergocaps-" + stamp):
         shutil.copyfile(f, f + ".pre-ergocaps-" + stamp)   # one pristine copy beside the file
     tmp = f + ".tmp-" + stamp
     open(tmp, "w", encoding="utf-8", errors="surrogateescape").write(nt)
@@ -118,7 +119,7 @@ for f in targets:
     # node --check: a bundle that does not parse must never read as success
     rc = subprocess.run([node, "--check", f], capture_output=True).returncode
     if rc != 0:
-        shutil.copyfile(f + ".pre-ergocaps-" + stamp, f)  # restore
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(t)  # restore from memory
         print(f"FAIL: node --check failed after patch on {os.path.basename(f)}; restored", file=sys.stderr); sys.exit(4)
     wrote.append(f)
 

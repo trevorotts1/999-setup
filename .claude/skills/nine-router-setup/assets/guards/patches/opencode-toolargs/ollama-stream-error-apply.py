@@ -9,6 +9,7 @@ Content-anchored; each anchor must be unique.
 Usage: ollama-stream-error-apply.py [--check] [9router_root]. Idempotent: an already-patched file is left alone."""
 import sys, os, shutil, time, subprocess, glob
 args=[a for a in sys.argv[1:] if not a.startswith('--')]; CHECK='--check' in sys.argv
+BACKUP=os.environ.get('NINE_BACKUP_ORIG')=='1'  # N8 round 2: opt-in sibling copies
 ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9router')
 MARK='/*ollama-stream-error-v1*/'
 CHUNKS=os.path.join(ROOT,'app/.next-cli-build/server/chunks')
@@ -80,11 +81,12 @@ EDITS=[(N['mod_end'],N['mod_end'],HELPERS),
  (ends[0].start(),ends[0].start(),f"__oeEnd({N['fa']},{N['sf']},{ST},{N['tf']},{N['log']},{N['prov']},{N['model']});")]
 if CHECK: print(f'all {len(EDITS)} anchors unique; --check only, nothing written'); sys.exit(0)
 bak=F+'.bak-pre-ollamaerror-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
-shutil.copy2(F,bak)
+_orig=s
+if BACKUP: shutil.copy2(F,bak)
 for a_,b_,new in sorted(EDITS,key=lambda e:-e[0]): s=s[:a_]+new+s[b_:]
 open(F,'w').write(s)
 r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
 if r.returncode!=0:
-    shutil.copy2(bak,F); print('SYNTAX FAIL - restored original from',bak,'\n',r.stderr[:500]); sys.exit(3)
-__prune(F+'.bak-pre-ollamaerror-')
-print('patched',F,'\nbackup',bak)
+    open(F,'w').write(_orig); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+if BACKUP: __prune(F+'.bak-pre-ollamaerror-')
+print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))

@@ -209,6 +209,7 @@ async function main() {
   // Prefer the machine-local CLI token when one is supplied and accepted; fall back
   // to the dashboard password (default path, unchanged).
   let login = null;
+  let dashboardPw = null;
   let authPath = "dashboard-password";
   if (process.env.NINEROUTER_CLI_TOKEN) {
     client.useCliToken(process.env.NINEROUTER_CLI_TOKEN);
@@ -222,9 +223,9 @@ async function main() {
     }
   }
   if (!login) {
-    const pw = process.env.NINEROUTER_DASHBOARD_PW;
-    if (!pw) err("NINEROUTER_DASHBOARD_PW not set");
-    login = await client.login(pw).catch((e) =>
+    dashboardPw = process.env.NINEROUTER_DASHBOARD_PW;
+    if (!dashboardPw) err("NINEROUTER_DASHBOARD_PW not set");
+    login = await client.login(dashboardPw).catch((e) =>
       err(`dashboard login failed: ${e.message}. If you changed the dashboard password, re-run with NINEROUTER_DASHBOARD_PW=<your password>.`)
     );
     if (!login.success) err("dashboard login rejected");
@@ -247,7 +248,7 @@ async function main() {
   const wantedPw = process.env.NINEROUTER_SET_PASSWORD || "";
   if (!report.hasPassword && wantedPw && authPath === "dashboard-password") {
     try {
-      await client.patchSettings({ newPassword: wantedPw, currentPassword: pw || DEFAULT_INITIAL_PASSWORD });
+      await client.patchSettings({ newPassword: wantedPw, currentPassword: dashboardPw || DEFAULT_INITIAL_PASSWORD });
       report.hasPassword = true;
       report.dashboardPasswordSet = "set (stored by setup, never printed)";
     } catch (e) {
@@ -638,7 +639,7 @@ async function main() {
   RESOLVED_ROUTES.sonnet = "sonnet-chain";  // Sonnet → sonnet-chain (primary: Agnes 2.5 Flash; fallback: DS Flash+max)
   RESOLVED_ROUTES.haiku = "haiku-chain";  // Haiku → haiku-chain (primary: DS Light = DeepSeek v4 Flash, thinking OFF; fallback: Agnes 2.5 Flash)
   RESOLVED_ROUTES.subagent = OVERRIDE_0731 ? overrideFlash : mDsHeavy;
-  if (ollamaKey) RESOLVED_ROUTES.vision = olKimi;  // keep
+  if (ollamaKey) RESOLVED_ROUTES.vision = olKimi;  // default; corrected to the real setting below (N11 session)
   if (mAgnes) RESOLVED_ROUTES.haikuFallback = agFlash;  // Haiku fallback lane (Agnes AI), carried through to routing state
   report.resolvedRoutes = RESOLVED_ROUTES;
 
@@ -751,6 +752,14 @@ async function main() {
     if (mergedCapacity[lane] === undefined) mergedCapacity[lane] = capacityFallback[lane];
   }
   report.capacityPreserved = Object.keys(existingCapacity).filter((k) => mergedCapacity[k] === existingCapacity[k]);
+  // N11: the session file must follow the REAL vision setting. RESOLVED_ROUTES
+  // was seeded with the kimi default above; when the owner kept a different
+  // vision model list (preserved lane), the session route is the first model
+  // of that list — never the stale default.
+  const liveVision = mergedCapacity.vision && Array.isArray(mergedCapacity.vision.models) && mergedCapacity.vision.models.length
+    ? mergedCapacity.vision.models[0] : RESOLVED_ROUTES.vision;
+  if (typeof liveVision === "string" && liveVision) RESOLVED_ROUTES.vision = liveVision;
+  report.resolvedRoutes = { ...RESOLVED_ROUTES };
   const patch = {
     comboStrategy: "fallback",
     comboStickyRoundRobinLimit: 1,
@@ -845,7 +854,9 @@ async function main() {
       "ollama/gemma4:31b": 262144,
       "ollama/deepseek-v4.1-flash": 1048576,
       "ollama/glm-5.3-flash": 1048576,
+      "ollama/glm-5.3-flash:cloud": 1048576,
       "ollama/mimo-v2.6-flash": 1048576,
+      "ollama/mimo-v2.6-flash:cloud": 1048576,
       "openrouter/nvidia/nemotron-3.5-super-vl:free": 1000000,
       "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 256000,
     };

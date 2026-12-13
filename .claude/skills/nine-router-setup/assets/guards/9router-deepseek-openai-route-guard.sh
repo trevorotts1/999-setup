@@ -43,6 +43,7 @@ PY=""; for c in /opt/homebrew/bin/python3 /usr/bin/python3 "$(command -v python3
 "$PY" - "$CHUNKS" "$NODE" "$CHECK" "$QUIET" "$(date +%Y%m%d-%H%M%S)" <<'PY'
 import os, re, glob, shutil, subprocess, sys
 chunks, node, check, quiet, stamp = sys.argv[1], sys.argv[2], sys.argv[3]=="1", sys.argv[4]=="1", sys.argv[5]
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
 say = (lambda *a: None) if quiet else print
 MARK = '/*deepseek-openai-route-v1*/'
 # The transport picker: function m(a,b){let c=d.xq[a],e=c?.transports;return Array.isArray(e)&&e.length&&e.find(a=>a.format===b)||null}
@@ -61,16 +62,16 @@ for f in already: say(f"9router-deepseek-openai-route: already applied: {os.path
 for f in found:
     if check: say(f"WOULD PATCH: {os.path.basename(f)}"); continue
     bk = f"{f}.pre-deepseek-openai-route-{stamp}"
-    if not os.path.exists(bk): shutil.copy2(f, bk)
-    t = open(f, encoding="utf-8", errors="surrogateescape").read()
+    if BACKUP and not os.path.exists(bk): shutil.copy2(f, bk)
+    orig = open(f, encoding="utf-8", errors="surrogateescape").read()
     def rep(m):
         fn, a, b, c, mod, e, ret, _ = m.groups()
         return (f'function {fn}({a},{b}){{let {c}={mod}.xq[{a}],{e}={c}?.transports;'
                 f'return {MARK}("deepseek"==={a}&&"claude"==={b})?null:{ret}}}')
-    t2 = PAT.sub(rep, t, count=1)
+    t2 = PAT.sub(rep, orig, count=1)
     open(f, "w", encoding="utf-8", errors="surrogateescape").write(t2)
     if subprocess.run([node, "--check", f], capture_output=True).returncode != 0:
-        shutil.copy2(bk, f); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored from {bk}"); sys.exit(4)
-    say(f"9router-deepseek-openai-route: patched {os.path.basename(f)} (backup: {bk})")
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(orig); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored"); sys.exit(4)
+    say(f"9router-deepseek-openai-route: patched {os.path.basename(f)} ({'backup: ' + bk if BACKUP else 'no backup taken'})")
 if check: say("CHECK MODE — nothing was written.")
 PY

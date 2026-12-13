@@ -50,19 +50,40 @@ export const REAL_WINDOWS = Object.freeze({
   'deepseek-v4-flash': 1000000,
   'deepseek-v4.1-flash': 1000000,
   // Ollama Cloud `show` (1048576, not the 1000000 catalog default) — N4.
+  // QC round 2: live kv ids carry the ':cloud' suffix
+  // ('glm-5.3-flash:cloud'); ensureWindow strips suffixes (below) AND both
+  // forms are tabled so either lookup lands.
   'deepseek-v4.1-flash:1017': 1048576,
   'glm-5.3-flash': 1048576,
+  'glm-5.3-flash:cloud': 1048576,
   'mimo-v2.6-flash': 1048576,
+  'mimo-v2.6-flash:cloud': 1048576,
   // OpenRouter live catalog values — N4.
   'nemotron-3.5-super-vl:free': 1000000,
   'nemotron-3-nano-omni-30b-a3b-reasoning:free': 256000,
   // Bundle catalog key forms (openrouter/nvidia passthrough ids) — N4/N6.
   'nemotron-3.5-super-vl-free': 1048576,
   'nemotron-3-nano-omni-30b-a3b-reasoning': 256000,
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning': 256000,
   'agnes-2.5-flash': 256000,
   'agnes-2.5-pro': 256000,
   'agnes-3.0-flash': 1000000,
 });
+
+// Strip a variant suffix (`:cloud`, `:free`, `:1017`, ...) for the table
+// lookup. Returns candidates in priority order: exact id first, then the
+// bare id, then the id with only its last :-segment removed repeatedly —
+// deterministic, never a guess beyond suffix stripping.
+export function windowCandidates(modelId) {
+  const raw = String(modelId || '').split('/').pop();
+  const out = [raw];
+  let cur = raw;
+  while (cur.includes(':')) {
+    cur = cur.slice(0, cur.lastIndexOf(':'));
+    if (!out.includes(cur)) out.push(cur);
+  }
+  return out;
+}
 
 // Models whose 9Router catalog entries must carry reasoning + the five levels.
 // Mirrors fix-9router-catalog.mjs FIX keys (contextWindow/maxOutput live there).
@@ -115,7 +136,13 @@ export function mergeReasoning(model, { off = false } = {}) {
 export function ensureWindow(model, modelId) {
   const fixes = [];
   const id = String(modelId || model.id || '').split('/').pop();
-  const real = REAL_WINDOWS[id];
+  // N4 round 2: live Ollama Cloud ids are 'glm-5.3-flash:cloud' /
+  // 'mimo-v2.6-flash:cloud'; the bare-id table missed them and kept 128000.
+  // Exact id first, then suffix-stripped candidates.
+  let real;
+  for (const cand of windowCandidates(id)) {
+    if (REAL_WINDOWS[cand] !== undefined) { real = REAL_WINDOWS[cand]; break; }
+  }
   const cur = model.contextWindow;
   if (real === undefined) {
     if (!(typeof cur === 'number' && cur > 0)) fixes.push('contextWindow: UNDETERMINED (no real window known for this model — flagged, not guessed)');
@@ -328,6 +355,11 @@ function selftest() {
   assert(ensureKvModel('ollama|mimo-v2.6-flash|llm', { id: 'mimo-v2.6-flash', contextWindow: 128000 }).out.contextWindow === 1048576, 'mimo-v2.6-flash window 1048576 (N4)');
   assert(ensureKvModel('openrouter|nemotron-3.5-super-vl:free|llm', { id: 'nemotron-3.5-super-vl:free', contextWindow: 128000 }).out.contextWindow === 1000000, 'nemotron-3.5-super-vl:free window 1000000 (N4)');
   assert(ensureKvModel('openrouter|nemotron-3-nano-omni-30b-a3b-reasoning:free|llm', { id: 'nemotron-3-nano-omni-30b-a3b-reasoning:free', contextWindow: 128000 }).out.contextWindow === 256000, 'nemotron-3-nano-omni:free window 256000 (N4)');
+  // N4 round 2: live Ollama Cloud kv ids carry ':cloud' — the exact ids QC
+  // proved kept 128000 under the bare-id table.
+  assert(ensureKvModel('ollama|glm-5.3-flash:cloud|llm', { id: 'glm-5.3-flash:cloud', contextWindow: 128000 }).out.contextWindow === 1048576, 'glm-5.3-flash:cloud window 1048576 (N4 r2)');
+  assert(ensureKvModel('ollama|mimo-v2.6-flash:cloud|llm', { id: 'mimo-v2.6-flash:cloud', contextWindow: 128000 }).out.contextWindow === 1048576, 'mimo-v2.6-flash:cloud window 1048576 (N4 r2)');
+  assert(ensureKvModel('ollama|glm-5.3-flash:cloud|llm', { id: 'glm-5.3-flash:cloud' }).out.contextWindow === 1048576, 'missing window filled for :cloud id (N4 r2)');
   console.log('SELFTEST OK');
   process.exit(0);
 }
@@ -337,4 +369,4 @@ if (isMain) {
   if (process.argv.includes('--selftest')) selftest();
   main().catch((e) => { console.error(`ensure-reasoning failed: ${e.message}`); process.exit(1); });
 }
-export default { LEVELS, REAL_WINDOWS, ensureKvModel, ensureCatalogEntry, mergeReasoning };
+export default { LEVELS, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };

@@ -33,17 +33,18 @@ import { fileURLToPath } from 'node:url';
 // so a key for a model the build does not carry is inert, never an error.
 export const FIX = {
   'deepseek-flash': { contextWindow: '1e6', maxOutput: '384e3' },
-  // Ollama-served (REAL_WINDOWS in ensure-reasoning.mjs agrees).
-  'deepseek-v4.1-flash:1017': { contextWindow: '1048576' },
+  // QC round 2 (N4/N6 partials): only keys that EXIST in pristine 0.6.1/
+  // 0.6.2 chunks belong here. Measured 0 hits for 'deepseek-v4.1-flash:1017',
+  // 'nemotron-3.5-super-vl:free', 'nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  // 'glm-5.3-flash:cloud', 'mimo-v2.6-flash:cloud' — inert entries made the
+  // tool claim fixes that could never land. The served values for the :free
+  // and :cloud forms now come from the lvl-caps patch (declared kv caps win
+  // in the resolver) plus the REAL_WINDOWS strip in ensure-reasoning.
+  // Existing keys verified in 24.js/4334.js caps tables:
   'glm-5.3-flash': { contextWindow: '1048576' },
-  'mimo-v2.6-flash': { contextWindow: '1048576' },
   'mimo-v2.6-flash-free': { contextWindow: '1048576' },
-  // OpenRouter-served free lanes.
-  'nemotron-3.5-super-vl:free': { contextWindow: '1e6' },
   'nemotron-3.5-super-vl-free': { contextWindow: '1048576' },
-  'nemotron-3-nano-omni-30b-a3b-reasoning:free': { contextWindow: '256000' },
   'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning': { contextWindow: '256000' },
-  'nemotron-3-nano-omni-30b-a3b-reasoning': { contextWindow: '256000' },
 };
 
 export const CHUNKS = path.join('app', '.next-cli-build', 'server', 'chunks');

@@ -550,8 +550,9 @@ install_launcher_support() {
   install -m 644 "$COMMON/fix-9router-catalog.mjs" "$HOME/.local/bin/fix-9router-catalog.mjs"
   install -m 644 "$COMMON/fix-9router-toolnames.mjs" "$HOME/.local/bin/fix-9router-toolnames.mjs"
   install -m 644 "$COMMON/ensure-reasoning.mjs" "$HOME/.local/bin/ensure-reasoning.mjs"
+  install -m 644 "$COMMON/fix-9router-lvl-caps.mjs" "$HOME/.local/bin/fix-9router-lvl-caps.mjs"
   install -m 644 "$COMMON/model-id.mjs" "$HOME/.local/bin/model-id.mjs"
-  log "installed claude-code-lib.sh, get-9router-key.sh, fix-9router-catalog.mjs, fix-9router-toolnames.mjs and ensure-reasoning.mjs in $HOME/.local/bin"
+  log "installed claude-code-lib.sh, get-9router-key.sh, fix-9router-catalog.mjs, fix-9router-toolnames.mjs, ensure-reasoning.mjs and fix-9router-lvl-caps.mjs in $HOME/.local/bin"
 }
 
 # Create $HOME/.claude-nine/settings.json ONLY when absent (never overwrites a
@@ -1484,6 +1485,15 @@ main() {
       0|10) DEP_SUMMARY+=("$(printf '%-14s OK   catalog limits correct' '9router fix')") ;;
       *) DEP_SUMMARY+=("$(printf '%-14s WARN catalog fix undetermined (exit %s) - see above' '9router fix' "$CAT_RC")") ;;
     esac
+    # N11: lvl-caps patch (declared caps win, levels for agnes/nemotron,
+    # combo levels) — same pre-start window, same never-fatal rule. The
+    # launcher re-applies it on every launch after a 9Router update.
+    LVL_RC=0
+    "$NODE_BIN" "$COMMON/fix-9router-lvl-caps.mjs" >&2 || LVL_RC=$?
+    case "$LVL_RC" in
+      0|10) DEP_SUMMARY+=("$(printf '%-14s OK   lvl-caps patch applied' '9router fix')") ;;
+      *) DEP_SUMMARY+=("$(printf '%-14s WARN lvl-caps patch undetermined (exit %s) - see above' '9router fix' "$LVL_RC")") ;;
+    esac
   fi
 
   # Vercel CLI, for publishing the finished product. Installed into the SAME
@@ -1583,27 +1593,29 @@ main() {
   # the gateway token file). It is NEVER printed. An owner-set password is
   # never rotated. The router binds 127.0.0.1 only (above), so this is
   # hardening of the local surface, not a LAN exposure fix.
-  DASHBOARD_PW="${NINEROUTER_DASHBOARD_PW:-123456}"
+  # QC round-2 blocker 2: the stored password IS the login password on
+  # re-runs. Keeping DASHBOARD_PW at the factory default while the minted
+  # value sat in a separate SET variable meant configure and the token
+  # fetch both logged in with 123456 after the first successful set —
+  # HTTP 401, every later setup run dead. One variable now: env override
+  # wins, then the stored file, then a freshly minted value to set.
+  DASHBOARD_PW="${NINEROUTER_DASHBOARD_PW:-}"
   DASHBOARD_PW_SET=""
-  if [ "$DASHBOARD_PW" = "123456" ]; then
-    _pw_file="$HOME/.9router/dashboard-password"
-    if [ -s "$_pw_file" ]; then
-      _stored_pw="$(cat "$_pw_file" 2>/dev/null || true)"
-      case "$_stored_pw" in
-        ""|123456) : ;;
-        *) DASHBOARD_PW_SET="$_stored_pw" ;;
-      esac
-      unset _stored_pw
-    fi
-    if [ -z "$DASHBOARD_PW_SET" ]; then
-      DASHBOARD_PW_SET="$(openssl rand -base64 24 2>/dev/null | tr -d '\n' || head -c 24 /dev/urandom | base64 | tr -d '\n')"
-    fi
+  _pw_file="$HOME/.9router/dashboard-password"
+  _stored_pw=""
+  if [ -z "$DASHBOARD_PW" ] && [ -s "$_pw_file" ]; then
+    _stored_pw="$(cat "$_pw_file" 2>/dev/null || true)"
+    case "$_stored_pw" in ""|123456) _stored_pw="" ;; *) DASHBOARD_PW="$_stored_pw" ;; esac
+  fi
+  if [ -z "$DASHBOARD_PW" ]; then
+    DASHBOARD_PW="123456"
+    DASHBOARD_PW_SET="$(openssl rand -base64 24 2>/dev/null | tr -d '\n' || head -c 24 /dev/urandom | base64 | tr -d '\n')"
     if [ -n "$DASHBOARD_PW_SET" ]; then
       ( umask 077; mkdir -p "$HOME/.9router" && chmod 700 "$HOME/.9router" && printf '%s' "$DASHBOARD_PW_SET" > "$_pw_file.tmp.$$" && chmod 600 "$_pw_file.tmp.$$" && mv "$_pw_file.tmp.$$" "$_pw_file" ) || true
       log "Dashboard password: generated and stored mode-600 at ~/.9router/dashboard-password (never printed); configure will set it if the box still runs the factory default."
     fi
-    unset _pw_file
   fi
+  unset _pw_file _stored_pw
 
   # 6. Live model resolution (shared helper; env keys stay in memory only).
   log "Resolving live provider catalogs..."

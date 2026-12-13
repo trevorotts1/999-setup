@@ -92,6 +92,7 @@ fi
 import glob, os, re, shutil, subprocess, sys, time
 
 chunks_dir, quiet, check = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
 def say(*a):
     if quiet != "--quiet":
         print(*a, file=sys.stderr)
@@ -172,7 +173,7 @@ for target, text, sites in targets:
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
     backup = f"{target}.pre-dupfix-{stamp}"
-    shutil.copy2(target, backup)
+    if BACKUP: shutil.copy2(target, backup)
 
     # Rewrite right-to-left so earlier offsets stay valid.
     out = text
@@ -182,14 +183,14 @@ for target, text, sites in targets:
     open(target, "w", encoding="utf-8", errors="surrogateescape").write(out)
 
     if subprocess.run([node_bin, "--check", target], capture_output=True).returncode != 0:
-        shutil.copy2(backup, target)
-        say(f"9router-dupfix: re-applied {os.path.basename(target)} does not parse. Restored the backup.")
+        open(target, "w", encoding="utf-8", errors="surrogateescape").write(text)
+        say(f"9router-dupfix: re-applied {os.path.basename(target)} does not parse. Restored the original.")
         say("   The 50% tool-call corruption is LIVE until this is fixed by hand.")
         sys.exit(1)
 
     say(f"✅ 9router-dupfix: patched {len(sites)} site(s) in {os.path.basename(target)} "
         f"and syntax-checked.")
-    say(f"   Backup: {backup}")
+    say(f"   {'Backup: ' + backup if BACKUP else 'No backup taken (NINE_BACKUP_ORIG=1 to keep one)'}")
     total_sites += len(sites)
     patched_files.append(os.path.basename(target))
 

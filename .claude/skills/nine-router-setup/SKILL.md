@@ -80,8 +80,8 @@ OLLAMA_API_KEY      (OPTIONAL, but OLLAMA_API_KEY or OPENROUTER_API_KEY is requi
 DEEPSEEK_API_KEY    (OPTIONAL: absent/placeholder = no DeepSeek Direct; needs a DeepSeek source, see below)
 AGNES_API_KEY       (OPTIONAL: absent/placeholder = no Agnes provider, Agnes members omitted from every combo)
 OPENROUTER_API_KEY  (OPTIONAL: real key wires OpenRouter; absent or placeholder skips it — never a blocker)
-OLLAMA_PLAN         (required with OLLAMA_API_KEY: free | pro | max)
-AGNES_PLAN          (required with AGNES_API_KEY: starter | plus | pro)
+OLLAMA_PLAN         (required with OLLAMA_API_KEY: 20 | 100)
+AGNES_PLAN          (required with AGNES_API_KEY: free | 40 | 100)
 ```
 
 **DeepSeek route** (`--deepseek-route direct|openrouter` or `NINE_DEEPSEEK_ROUTE`): `direct`

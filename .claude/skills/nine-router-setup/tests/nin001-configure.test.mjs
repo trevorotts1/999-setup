@@ -167,6 +167,9 @@ await t("N7: re-run preserves the owner capacity-adapter vision choice", async (
   assert.deepEqual(st.settings.capacityAdapter.pdf.models, ["owner/pdf"], "owner pdf choice was reset");
   assert.ok(st.settings.capacityAdapter.audioInput, "missing lanes still defaulted");
   assert.ok(r.report.capacityPreserved.includes("vision"), "report must name preserved lanes");
+  // N11: the session route must follow the real (owner) vision setting,
+  // never the stale kimi default seeded before the capacity merge.
+  assert.equal(r.report.resolvedRoutes.vision, "owner/chosen-model", "session vision route must follow the live capacity setting: " + r.report.resolvedRoutes.vision);
 });
 
 await t("N6: served listing is read and reported (not the kv store)", async () => {
@@ -195,10 +198,15 @@ await t("N10: factory-default box gets a dashboard password set, never printed",
   });
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
-  assert.equal(st.settings.password, undefined, "fake router stores settings raw; password field must go through patch");
-  assert.ok(st.log.some((l) => l === "PATCH /api/settings"), "no settings patch logged");
-  assert.equal(r.report.hasPassword, false, "fake settings carry no password hash, hasPassword must say so honestly");
-  assert.ok(String(r.report.dashboardPasswordSet).includes("failed") || String(r.report.dashboardPasswordSet).includes("set"), "outcome must be reported: " + r.report.dashboardPasswordSet);
+  // QC round-2 blocker 1: `const pw` was block-scoped inside the login
+  // branch, so the set threw ReferenceError and the old assertion accepted
+  // "failed" OR "set" — CI green with the bug live. The fake PATCH must
+  // carry the minted password as newPassword with the factory default as
+  // currentPassword, and the report must say "set".
+  assert.equal(st.settings.newPassword, "minted-secret-value", "PATCH must carry the minted password");
+  assert.equal(st.settings.currentPassword, "123456", "PATCH currentPassword must be the factory default on a factory box");
+  assert.equal(r.report.hasPassword, true, "report must show the password is now set");
+  assert.ok(String(r.report.dashboardPasswordSet).startsWith("set"), "outcome must be set, not failed: " + r.report.dashboardPasswordSet);
   assert.ok(!(r.out + r.err).includes("minted-secret-value"), "dashboard password printed");
 });
 

@@ -8,6 +8,7 @@ collision-free safe id before routing. Valid ids are untouched.
 Usage: apply.py [--check] [9router_root]. Idempotent. Content-anchored."""
 import sys, os, shutil, time, subprocess, glob
 args=[a for a in sys.argv[1:] if not a.startswith('--')]; CHECK='--check' in sys.argv
+BACKUP=os.environ.get('NINE_BACKUP_ORIG')=='1'  # N8 round 2: opt-in sibling copies
 ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9router')
 MARK='/*tool-id-sanitize-v1*/'
 CHUNKS=os.path.join(ROOT,'app/.next-cli-build/server/chunks')
@@ -31,10 +32,11 @@ HELPER=MARK+r'''function __tidFix(v){if("string"!=typeof v||/^[a-zA-Z0-9_-]+$/.t
 NEW=HELPER+ANCHOR+'__tidScrub(c);'
 if CHECK: print('anchor unique; --check only, nothing written'); sys.exit(0)
 bak=F+'.bak-pre-toolidsanitize-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
-shutil.copy2(F,bak)
+if BACKUP: shutil.copy2(F,bak)
 open(F,'w').write(s.replace(ANCHOR,NEW,1))
 NODE=next((p for p in ('/opt/homebrew/bin/node','/usr/local/bin/node',shutil.which('node') or '') if p and os.access(p,os.X_OK)),'node')
 r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
-if r.returncode!=0: shutil.copy2(bak,F); print('SYNTAX FAIL - restored original from',bak,'\n',r.stderr[:500]); sys.exit(3)
-for o in sorted(glob.glob(F+'.bak-pre-toolidsanitize-*'),key=os.path.getmtime)[:-1]: os.remove(o)
-print('patched',F,'\nbackup',bak)
+if r.returncode!=0: open(F,'w').write(s); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+if BACKUP:
+    for o in sorted(glob.glob(F+'.bak-pre-toolidsanitize-*'),key=os.path.getmtime)[:-1]: os.remove(o)
+print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))
