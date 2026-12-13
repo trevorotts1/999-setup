@@ -33,6 +33,7 @@
 
 import { execFileSync } from "node:child_process";
 import { NineRouterClient } from "./nine-router-api.mjs";
+import { ensureKvModel, LEVELS } from "./ensure-reasoning.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
 const PLAN = process.env.OLLAMA_PLAN || "pro";
@@ -86,27 +87,67 @@ function resolvePython() {
 import sqlite from "node:sqlite";
 const hasNodeSqlite = !!sqlite;
 
+// Merge the reasoning guard into a stored kv row value (never a bare template):
+// unknown fields survive, existing levels are unioned, a 128k default window
+// is replaced by the real one. Returns the value to store + the fixes applied.
+function mergeKvValue(key, storedValue) {
+  try {
+    const parsed = JSON.parse(storedValue);
+    const { out, fixes } = ensureKvModel(key, parsed);
+    return { value: JSON.stringify(out), fixes, parsed: out };
+  } catch {
+    return { value: storedValue, fixes: ["UNPARSEABLE — left untouched"], parsed: null };
+  }
+}
+
 // Write custom-model kv rows (INSERT OR REPLACE — idempotent) for the given node.
 // Tries Node's built-in sqlite first, then the platform python. A silent failure
 // here would make the model registry silently miss the custom node, so when BOTH
 // fail this logs a loud warning and returns false (callers still downgrade-grace).
 function kvRegisterModels(nodeId, models) {
   const dbPath = `${process.env.HOME}/.9router/db/data.sqlite`;
+  // MERGE, never replace: read any existing row first and merge the template
+  // into it, then run the reasoning guard — unknown fields an operator added
+  // (windows, limits, notes) survive every re-run, and reasoning/levels/window
+  // are restored when a 9Router update stripped them.
+  const readExisting = (db) => {
+    const get = db.prepare("SELECT value FROM kv WHERE scope = 'customModels' AND key = ?");
+    const m = new Map();
+    for (const mid of models) {
+      const key = `${nodeId}|${mid}|llm`;
+      const row = get.get(key);
+      if (row) { const r = mergeKvValue(key, row.value); m.set(key, { value: r.value, fixes: r.fixes }); }
+    }
+    return m;
+  };
   const rows = models.map((mid) => ({
     scope: "customModels",
     key: `${nodeId}|${mid}|llm`,
     value: JSON.stringify({ providerAlias: nodeId, id: mid, type: "llm", name: mid }, null, 0),
   }));
 
+  const fixLines = [];
   const runSqlite3 = (db) => {
+    const existing = readExisting(db);
     const insert = db.prepare("INSERT OR REPLACE INTO kv(scope,key,value) VALUES(?,?,?)");
-    for (const r of rows) insert.run(r.scope, r.key, r.value);
+    for (const r of rows) {
+      const ex = existing.get(r.key);
+      if (ex) {
+        if (ex.fixes.length) fixLines.push(`${r.key}: ${ex.fixes.join("; ")}`);
+        insert.run(r.scope, r.key, ex.value);  // merged+guarded value just read — byte-stable no-op when clean
+      } else {
+        const guarded = ensureKvModel(r.key, JSON.parse(r.value));
+        if (guarded.fixes.length) fixLines.push(`${r.key}: ${guarded.fixes.join("; ")}`);
+        insert.run(r.scope, r.key, JSON.stringify(guarded.out));
+      }
+    }
   };
 
   if (hasNodeSqlite) {
     try {
       const db = new sqlite.DatabaseSync(dbPath);
       try { runSqlite3(db); } finally { db.close(); }
+      kvRegisterModels.lastFixes = fixLines;
       return true;
     } catch (e) {
       console.error(`configure-nine-router: WARNING: kv registration via node:sqlite failed for ${nodeId} (${dbPath}): ${e.message}`);
@@ -115,24 +156,29 @@ function kvRegisterModels(nodeId, models) {
 
   const py = resolvePython();
   if (py) {
+    // The python fallback cannot run the JS guard, so pass the guarded
+    // template values in via env (already merged for new rows here; existing
+    // rows are left untouched on this path — ensure-reasoning.mjs at setup
+    // END owns their merge when node:sqlite is unavailable).
+    const guardedRows = rows.map((r) => ({ key: r.key, value: JSON.stringify(ensureKvModel(r.key, JSON.parse(r.value)).out) }));
     const script = `
 import sqlite3, os, json
-node_id = os.environ["KV_NODE_ID"]
-models = os.environ["KV_MODELS"].split(",")
 db = sqlite3.connect(os.path.expanduser("~/.9router/db/data.sqlite"))
-for mid in models:
-    key = f"{node_id}|{mid}|llm"
-    value = json.dumps({"providerAlias": node_id, "id": mid, "type": "llm", "name": mid}, separators=(",", ":"))
-    db.execute("INSERT OR REPLACE INTO kv(scope,key,value) VALUES(?,?,?)", ("customModels", key, value))
+guarded = json.loads(os.environ["KV_GUARDED_ROWS"])
+for row in guarded:
+    existing = db.execute("SELECT value FROM kv WHERE scope='customModels' AND key=?", (row["key"],)).fetchone()
+    if existing is None:
+        db.execute("INSERT OR REPLACE INTO kv(scope,key,value) VALUES(?,?,?)", ("customModels", row["key"], row["value"]))
 db.commit()
-print(f"registered {len(models)} models")
+print(f"registered {len(guarded)} models")
 `;
     try {
       execFileSync(py.args[0], [...py.args.slice(1), "-c", script], {
-        env: { ...process.env, KV_NODE_ID: nodeId, KV_MODELS: models.join(",") },
+        env: { ...process.env, KV_GUARDED_ROWS: JSON.stringify(guardedRows) },
         encoding: "utf-8",
         stdio: ["ignore", "pipe", "pipe"],
       });
+      kvRegisterModels.lastFixes = [];
       return true;
     } catch (e) {
       console.error(`configure-nine-router: WARNING: kv registration via python failed for ${nodeId} (${dbPath}): ${e.message}`);
@@ -758,6 +804,7 @@ async function main() {
   }
   report.openrouterProbe = openrouterProbe;
 
+  report.reasoningLevels = [...LEVELS];
   report.concurrency = planToConcurrency(PLAN);
   // The verified live routes the orchestrators' completion report reads — emitted
   // here so the report never falls back to hardcoded defaults.

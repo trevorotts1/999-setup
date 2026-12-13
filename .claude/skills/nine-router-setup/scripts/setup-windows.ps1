@@ -796,6 +796,7 @@ else {
     # The tool-name fix imports the catalog fix, so they travel together.
     Copy-Item -Force (Join-Path $Common 'fix-9router-catalog.mjs') (Join-Path $StateDir 'lib\fix-9router-catalog.mjs')
     Copy-Item -Force (Join-Path $Common 'fix-9router-toolnames.mjs') (Join-Path $StateDir 'lib\fix-9router-toolnames.mjs')
+    Copy-Item -Force (Join-Path $Common 'ensure-reasoning.mjs') (Join-Path $StateDir 'lib\ensure-reasoning.mjs')
     Refresh-Path
 
     # 10.5 Enable Agent Teams (merge-only, backed up; never disturbs running work).
@@ -1121,6 +1122,23 @@ else {
     $autoCompactStatus = if ($autoCompactFailures -gt 0) { "WARNING: $autoCompactFailures root(s) not set - see below" } else { 'OK' }
     Write-Log "Auto-compaction: $autoCompactStatus"
 
+    # 11c2. Reasoning-level guard (both platforms, mirrored from macOS 9.8b).
+    #       Runs LAST, after every writer: merges reasoning + five levels +
+    #       real window into the stored kv rows and compiled catalog, logs
+    #       fixes, then re-checks. A gap is a WARNING, never a silent pass.
+    #       The launcher re-runs it every launch. Never fatal.
+    try {
+        $reasoningHelper = Join-Path $Common 'ensure-reasoning.mjs'
+        $prevEap2 = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        $reasoningOut = (& $NodeBin $reasoningHelper 2>&1 | Out-String).Trim()
+        $reasoningCheckOut = (& $NodeBin $reasoningHelper --check 2>&1 | Out-String).Trim()
+        $reasoningCheckRc = $LASTEXITCODE
+        $ErrorActionPreference = $prevEap2
+    } catch { $reasoningOut = "failed: $($_.Exception.Message)"; $reasoningCheckRc = 1; $reasoningCheckOut = '' }
+    $reasoningStatus = if ($reasoningCheckRc -eq 0) { 'OK' } elseif ($reasoningCheckRc -eq 3) { 'WARNING: gaps remain after ensure pass - see below' } else { "WARNING: ensure-reasoning could not complete (rc=$reasoningCheckRc) - see below" }
+    $reasoningDetail = "  ensure pass: $reasoningOut`n  re-check ($reasoningCheckRc): $reasoningCheckOut`n"
+    Write-Log "Reasoning guard: $reasoningStatus"
+
     # 11d. Permission mode: an unattended build stops at the first
     #      tool-permission prompt, so each root claude-nine reads gets
     #      permissions.defaultMode=bypassPermissions - created when the file is
@@ -1208,6 +1226,8 @@ Bundled skill links: $skillLinkStatus
 Codex skill links: $codexLinkStatus
 Auto-compaction: settings 500k tokens - $autoCompactStatus; claude-nine compacts at 200k (launcher env, below the 256K fallback lane)
 Auto-compaction per root:
+Reasoning guard (levels + real windows): $reasoningStatus
+$reasoningDetail
 $($autoCompactDetail -join "`n")
 Per-skill visibility:
 $((@($skillVisibleDetail) + @($codexLinkDetail)) -join "`n")
