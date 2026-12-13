@@ -1,7 +1,7 @@
 {
   "schema": "blackceo.n999.release-pin/1",
   "pin_id": "n999-2026-12-13-e24f977",
-  "tested_at": "2026-12-13T20:30:51Z",
+  "tested_at": "2026-12-13T20:37:15Z",
   "tested_commit": "e24f97792576291d3b3f7d5cc7a1cc043096ee6c",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
@@ -11,7 +11,7 @@
   "skills": {
     "nine-router-setup": {
       "version": "1.29.0",
-      "digest": "sha256:38729abe688c46369f9873d403b2d7044abd73602be80ef2ac7e8cecb06c0381"
+      "digest": "sha256:246bd3c31c18073449a43031b1f2f9a901efd4e6a8a015e94808c5577bebf53a"
     },
     "spec-protocol": {
       "version": "2.0.0",
