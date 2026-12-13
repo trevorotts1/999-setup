@@ -878,6 +878,8 @@ async function main() {
       "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 256000,
     };
     for (const [id, want] of Object.entries(expectWindow)) {
+      const provider = id.split("/")[0];
+      if ((provider === "agnes" && !agnesKey) || (provider === "ollama" && !ollamaKey) || (provider === "openrouter" && !openrouterKey)) continue;
       const m = byId.get(id);
       if (!m) { report.served[id] = "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"; continue; }
       const got = servedWindow(m);
@@ -899,6 +901,7 @@ async function main() {
     if (agnesKey) report.served["agnes-builtin-connection"] = report.providers.agnesBuiltin || "unreported";
   } catch (e) {
     report.served.error = `served listing unreadable: ${e.message}`;
+    report.servedSummary = { ok: 0, mismatch: 0, notListed: 0, error: report.served.error };
   }
   for (const [name, route] of probes) {
     try {
@@ -1019,8 +1022,20 @@ async function main() {
   // compact JSON line. Line-based extractors on both platforms parse exactly this
   // line; pretty-printed/nested JSON must NOT be emitted here (nested braces
   // break sed-range and PowerShell line-filter parsing).
+  // N6 residual: a served MISMATCH must surface from THIS helper too, not only
+  // in a later completion-report note — stderr names it and the exit code is
+  // nonzero so callers that check rc fail loudly. Setup runs its catalog fix
+  // before configure; if served still drifts, that is a real failure.
+  const servedBad = report.servedSummary && (report.servedSummary.mismatch > 0 || report.servedSummary.notListed > 0 || report.servedSummary.error);
+  if (servedBad) {
+    console.error(`configure-nine-router: WARNING: served model windows mismatch (live /v1/models): ok=${report.servedSummary.ok} mismatch=${report.servedSummary.mismatch} not-listed=${report.servedSummary.notListed}${report.servedSummary.error ? ` error=${report.servedSummary.error}` : ""}`);
+    for (const [id, v] of Object.entries(report.served || {})) {
+      if (typeof v === "string" && (v.includes("MISMATCH") || v.includes("not-listed"))) console.error(`configure-nine-router:   ${id}: ${v}`);
+    }
+  }
   console.log("===999-CONFIG-REPORT===");
   console.log(JSON.stringify(report));
+  if (servedBad) process.exitCode = 4;
 }
 
 main().catch((e) => {

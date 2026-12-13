@@ -25,7 +25,7 @@ function fakeRouter(seed = {}) {
       st.log.push(`${req.method} ${u}`);
       const send = (o, h = {}) => { res.writeHead(200, { "content-type": "application/json", ...h }); res.end(JSON.stringify(o)); };
       if (u === "/api/auth/login") return send({ success: true }, { "set-cookie": "auth_token=x; Path=/" });
-      if (seed.requireToken && req.headers["x-9r-cli-token"] !== TOKEN && !req.headers.cookie) { res.writeHead(401); return res.end("{}"); }
+      if (seed.requireToken && u !== "/v1/models" && req.headers["x-9r-cli-token"] !== TOKEN && !req.headers.cookie) { res.writeHead(401); return res.end("{}"); }
       if (u === "/api/settings") {
         if (req.method === "PATCH") Object.assign(st.settings, j);
         // Real 9Router 0.6.1 shape (verified live, QC round 3): GET returns
@@ -76,13 +76,30 @@ const OR_ENV = {
   RESOLVED_MODELS: JSON.stringify({ openrouter: { free: ["a:free"], total: 2, ids: ["deepseek/deepseek-v4.1-flash", "a:free"] } }),
 };
 const names = (st) => Object.fromEntries(st.combos.map((c) => [c.name, c.models]));
+// Complete served listing (configure's expected table, providers filtered by
+// keys present per test). Fake must serve every expected id for keyed
+// providers or N6-severity exit 4 fires on intentionally partial seeds.
+const CLEAN_SERVED = [
+  { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 256000 } },
+  { id: "agnes/agnes-2.5-pro", caps: { reasoning: true, contextWindow: 256000 } },
+  { id: "ollama/glm-5.2", caps: { reasoning: true, contextWindow: 1000000 } },
+  { id: "ollama/kimi-k2.6", caps: { reasoning: true, contextWindow: 262144 } },
+  { id: "ollama/gemma4:31b", caps: { reasoning: false, contextWindow: 262144 } },
+  { id: "ollama/deepseek-v4.1-flash", caps: { reasoning: true, contextWindow: 1048576 } },
+  { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 } },
+  { id: "ollama/glm-5.3-flash:cloud", caps: { reasoning: true, contextWindow: 1048576 } },
+  { id: "ollama/mimo-v2.6-flash", caps: { reasoning: true, contextWindow: 1048576 } },
+  { id: "ollama/mimo-v2.6-flash:cloud", caps: { reasoning: true, contextWindow: 1048576 } },
+  { id: "openrouter/nvidia/nemotron-3.5-super-vl:free", caps: { reasoning: true, contextWindow: 1000000 } },
+  { id: "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", caps: { reasoning: true, contextWindow: 256000 } },
+];
 let failed = 0;
 async function t(name, fn) {
   try { await fn(); console.log(`PASS  ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}: ${e.message}`); }
 }
 
 await t("openrouter route, no DeepSeek/Agnes keys: OpenRouter-DeepSeek combos, no Agnes, no dead provider", async () => {
-  const { server, st, base } = await fakeRouter();
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, OR_ENV);
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
@@ -101,7 +118,7 @@ await t("openrouter route, no DeepSeek/Agnes keys: OpenRouter-DeepSeek combos, n
 });
 
 await t("openrouter route fails precisely when the exact model is not in the live catalog", async () => {
-  const { server, base } = await fakeRouter();
+  const { server, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, { ...OR_ENV, RESOLVED_MODELS: JSON.stringify({ openrouter: { free: [], total: 1, ids: ["other/model"] } }) });
   server.close();
   assert.notEqual(r.code, 0);
@@ -110,6 +127,7 @@ await t("openrouter route fails precisely when the exact model is not in the liv
 
 await t("existing combo is kept untouched (models and strategy), missing ones created", async () => {
   const { server, st, base } = await fakeRouter({
+    served: CLEAN_SERVED,
     combos: [{ id: "mine", name: "sonnet-chain", models: ["custom/client-model"] }],
     strategies: { "sonnet-chain": { fallbackStrategy: "round-robin" } },
   });
@@ -126,7 +144,7 @@ await t("existing combo is kept untouched (models and strategy), missing ones cr
 });
 
 await t("--update-combos updates the existing combo", async () => {
-  const { server, st, base } = await fakeRouter({ combos: [{ id: "mine", name: "sonnet-chain", models: ["custom/client-model"] }] });
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED, combos: [{ id: "mine", name: "sonnet-chain", models: ["custom/client-model"] }] });
   const r = await run(base, OR_ENV, ["--update-combos"]);
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
@@ -135,7 +153,7 @@ await t("--update-combos updates the existing combo", async () => {
 });
 
 await t("CLI token is preferred over the dashboard password", async () => {
-  const { server, st, base } = await fakeRouter({ requireToken: true });
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED, requireToken: true });
   const r = await run(base, { ...OR_ENV, NINEROUTER_CLI_TOKEN: TOKEN });
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
@@ -145,7 +163,7 @@ await t("CLI token is preferred over the dashboard password", async () => {
 });
 
 await t("bad CLI token falls back to the dashboard password", async () => {
-  const { server, base } = await fakeRouter({ requireToken: true });
+  const { server, base } = await fakeRouter({ served: CLEAN_SERVED, requireToken: true });
   const r = await run(base, { ...OR_ENV, NINEROUTER_CLI_TOKEN: "wrong" });
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
@@ -153,7 +171,7 @@ await t("bad CLI token falls back to the dashboard password", async () => {
 });
 
 await t("N2: built-in agnes connection created with the key so agnes/* resolves", async () => {
-  const { server, st, base } = await fakeRouter();
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a-key", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
   });
@@ -166,9 +184,7 @@ await t("N2: built-in agnes connection created with the key so agnes/* resolves"
 
 await t("N7: re-run preserves the owner capacity-adapter vision choice", async () => {
   const ownerVision = { enabled: true, roundRobin: true, models: ["owner/chosen-model"] };
-  const { server, st, base } = await fakeRouter({
-    strategies: {},
-  });
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED, strategies: {} });
   st.settings.capacityAdapter = { vision: ownerVision, pdf: { enabled: true, roundRobin: false, models: ["owner/pdf"] } };
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
@@ -185,15 +201,9 @@ await t("N7: re-run preserves the owner capacity-adapter vision choice", async (
 });
 
 await t("N6: served listing is read and reported (not the kv store)", async () => {
-  const { server, base } = await fakeRouter({
-    served: [
-      { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 256000 } },
-      { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 } },
-      { id: "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", caps: { reasoning: true, contextWindow: 256000 } },
-    ],
-  });
+  const { server, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, {
-    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OPENROUTER_API_KEY: "or-key", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
   });
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
@@ -205,26 +215,25 @@ await t("N6: served listing is read and reported (not the kv store)", async () =
   assert.equal(r.report.servedSummary.mismatch, 0, "clean served listing must have zero mismatches");
 });
 
-await t("N6 round-3: a served MISMATCH is counted for the setup report", async () => {
-  const { server, base } = await fakeRouter({
-    served: [
-      // Real 0.6.1 serves agnes at 200000 while configured is 256000 (QC evidence).
-      { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 200000 } },
-      { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 } },
-    ],
-  });
+await t("N6 residual: served MISMATCH fails configure (exit 4) and names the model on stderr", async () => {
+  const served = CLEAN_SERVED.map((m) => m.id === "agnes/agnes-2.5-flash"
+    // Real 0.6.1 serves agnes at 200000 while configured is 256000 (QC evidence).
+    ? { ...m, caps: { reasoning: true, contextWindow: 200000 } }
+    : m);
+  const { server, base } = await fakeRouter({ served });
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
   });
   server.close();
-  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.equal(r.code, 4, "mismatch must exit 4, got " + r.code + " err=" + r.err.slice(-400));
   assert.ok(r.report.served["agnes/agnes-2.5-flash"].includes("MISMATCH"), "agnes 200000 vs 256000 must be a MISMATCH: " + r.report.served["agnes/agnes-2.5-flash"]);
   assert.equal(r.report.servedSummary.mismatch, 1, "servedSummary must count the mismatch so setup can warn");
-  assert.ok(r.report.servedSummary.notListed >= 1, "unlisted expected ids must be counted too");
+  assert.equal(r.report.servedSummary.notListed, 0, "complete listing must have zero not-listed");
+  assert.ok(r.err.includes("agnes/agnes-2.5-flash") && r.err.includes("MISMATCH"), "stderr must name the mismatched model");
 });
 
 await t("N10 round-3: hasPassword field read — owner box reports kept, never false factory-default", async () => {
-  const { server, st, base } = await fakeRouter({ strategies: {} });
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED, strategies: {} });
   st.settings.hasPassword = true; // real 0.6.1 GET shape; no `password` key exists
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
@@ -237,7 +246,7 @@ await t("N10 round-3: hasPassword field read — owner box reports kept, never f
 });
 
 await t("N10: factory-default box gets a dashboard password set, never printed", async () => {
-  const { server, st, base } = await fakeRouter();
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "123456", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a",
     NINEROUTER_SET_PASSWORD: "minted-secret-value", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
@@ -257,7 +266,7 @@ await t("N10: factory-default box gets a dashboard password set, never printed",
 });
 
 await t("default direct route with all keys still builds the original Agnes + DeepSeek Direct combos", async () => {
-  const { server, st, base } = await fakeRouter();
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED });
   const r = await run(base, {
     NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "pro", AGNES_PLAN: "starter",
   });

@@ -6,7 +6,8 @@
 // Required env:
 //   NINEROUTER_BASE      http://127.0.0.1:20128
 //   NINEROUTER_TOKEN     the local 9Router API key
-//   OLLAMA_PLAN          free|pro|max (derives concurrency expectation)
+//   OLLAMA_PLAN          20|100 (canonical vocabulary, credential-contract.md;
+//                        legacy free/pro/max normalized on read)
 //
 // Optional env to skip provider lanes:
 //   SKIP_DEEPSEEK=1  SKIP_OLLAMA=1  SKIP_AGNES=1  SKIP_FUSION=1  SKIP_OPENROUTER=1
@@ -18,7 +19,7 @@
 import { NineRouterClient } from "./nine-router-api.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
-const PLAN = process.env.OLLAMA_PLAN || "pro";
+const PLAN = process.env.OLLAMA_PLAN || "100";
 
 let failures = 0;
 let passes = 0;
@@ -141,8 +142,59 @@ async function main() {
     console.log("SKIP  Fusion (SKIP_FUSION=1)");
   }
 
-  // 6. Concurrency guardrail expectation from plan.
-  const expectConcurrency = PLAN === "free" ? 1 : PLAN === "max" ? 8 : 2;
+  // 6. Served-vs-configured windows (N6): the values clients see come from
+  //    /v1/models. A mismatch (e.g. real 0.6.1 serves agnes-2.5-flash at
+  //    200000 while configured is 256000) must FAIL validation, not pass
+  //    silently — setup smoke tests gate on this exit code. Same expected
+  //    table as configure-nine-router.mjs §9a.
+  if (!skipAg || !skipOl || process.env.SKIP_OPENROUTER) {
+    const expectWindow = {
+      "agnes/agnes-2.5-flash": 256000,
+      "agnes/agnes-2.5-pro": 256000,
+      "ollama/glm-5.2": 1000000,
+      "ollama/kimi-k2.6": 262144,
+      "ollama/gemma4:31b": 262144,
+      "ollama/deepseek-v4.1-flash": 1048576,
+      "ollama/glm-5.3-flash": 1048576,
+      "ollama/glm-5.3-flash:cloud": 1048576,
+      "ollama/mimo-v2.6-flash": 1048576,
+      "ollama/mimo-v2.6-flash:cloud": 1048576,
+      "openrouter/nvidia/nemotron-3.5-super-vl:free": 1000000,
+      "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 256000,
+    };
+    const servedWindow = (m) => {
+      for (const bag of [m?.caps, m?.capabilities, m]) {
+        if (!bag || typeof bag !== "object") continue;
+        for (const k of ["contextWindow", "context_window", "max_model_len", "contextLength"]) {
+          if (typeof bag[k] === "number") return bag[k];
+        }
+      }
+      return null;
+    };
+    try {
+      const served = await client.listServedModels();
+      const byId = new Map();
+      for (const m of served) {
+        const id = m && (m.id || m.name);
+        if (typeof id === "string") byId.set(id, m);
+      }
+      for (const [id, want] of Object.entries(expectWindow)) {
+        const provider = id.split("/")[0];
+        if ((provider === "agnes" && skipAg) || (provider === "ollama" && skipOl) || (provider === "openrouter" && process.env.SKIP_OPENROUTER)) continue;
+        const m = byId.get(id);
+        if (!m) { check(`Served window ${id}`, false, "not-listed in /v1/models"); continue; }
+        const got = servedWindow(m);
+        check(`Served window ${id}`, got === want, got === null ? `unreported (want ${want})` : `window=${got} (want ${want})`);
+      }
+    } catch (e) {
+      check("Served /v1/models listing", false, `unreadable: ${e.message}`);
+    }
+  }
+
+  // 7. Concurrency guardrail expectation from plan (canonical 20|100;
+  //    legacy free->20, pro/max->100 normalized like setup does).
+  const normPlan = PLAN === "free" ? "20" : (PLAN === "pro" || PLAN === "max") ? "100" : PLAN;
+  const expectConcurrency = normPlan === "100" ? 8 : 2;
   // We can't read the child env here; the orchestrator verifies this separately.
   // Emit the expectation for the orchestrator to cross-check.
   console.log(`INFO  OLLAMA_PLAN=${PLAN} expected CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY=${expectConcurrency}`);
