@@ -4,11 +4,18 @@
 // A routed id may carry suffixes the router understands but a naive
 // allowlist does not: the `[1m]` context marker (opus-chain[1m],
 // deepseek-chain[1m] — the 1M-context lane spellings) and the `(max)`
-// thinking suffix. N10: `claude-nine` printed a cosmetic
-// `unrecognized_model` warning for `opus-chain[1m]` because the id was
-// validated verbatim. Stripping the recognized suffixes HERE — one place,
-// imported by every validator — makes `opus-chain[1m]` validate as the
-// known combo `opus-chain` while a genuinely unknown id still warns.
+// thinking suffix.
+//
+// N10 honesty note (QC round 1 correction): the `unrecognized_model`
+// warning observed on Angela's fresh Mac is NOT emitted anywhere in this
+// repo — no validator here printed it (searched: launcher, guards,
+// configure, pre-PR tree). The emitter lives outside this repo (Claude
+// Code / harness side), so this module cannot silence it directly. What
+// it DOES fix, substantiated: every validator IN this repo that compares
+// a routed id against a known set now strips the recognized suffixes
+// first via this one parser, so `opus-chain[1m]` validates as the known
+// combo `opus-chain` here instead of tripping a verbatim compare; a
+// genuinely unknown id still warns via unrecognizedModelWarning.
 //
 // Pure functions only; CLI: `node model-id.mjs <id>` prints the base id.
 // Zero dependencies.

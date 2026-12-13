@@ -102,6 +102,23 @@ class CanonicalisationTests(FixtureCase):
         self.assertEqual(entries, [])
         self.assertIn("missing", reason)
 
+    def test_workflow_guard_state_dir_is_excluded(self):
+        # staffing.py writes capacity-probe-cache.json into HERE/state at
+        # runtime; that dir is gitignored, so a clean checkout never has it.
+        # Digesting it made a recorded pin red on CI only (PR #585 breaker).
+        root = make_bundle(Path(tempfile.mkdtemp(dir=self.tmp)))
+        wg = root / SKILL / "hooks/workflow-guard"
+        first = ba.tree_digest(root / SKILL)[0]
+        (wg / "state").mkdir(parents=True)
+        (wg / "state/capacity-probe-cache.json").write_text('{"t":1}\n',
+                                                            encoding="utf-8")
+        self.assertEqual(first, ba.tree_digest(root / SKILL)[0],
+                         "workflow-guard runtime state must not change the digest")
+        # An ordinary state/ dir elsewhere is source and must still count.
+        (root / SKILL / "data/state").mkdir(parents=True)
+        (root / SKILL / "data/state/note.txt").write_text("y\n", encoding="utf-8")
+        self.assertNotEqual(first, ba.tree_digest(root / SKILL)[0])
+
     def test_binary_files_hash_raw(self):
         root = make_bundle(Path(tempfile.mkdtemp(dir=self.tmp)))
         (root / SKILL / "icon.bin").write_bytes(b"\x00\x01\r\n\x02")

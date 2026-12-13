@@ -23,9 +23,10 @@
 # different matcher, that entry's matcher is updated (or, when the entry also
 # runs other hooks, the one hook is moved to its own entry so the others keep
 # their matcher). A registered command whose file is gone is repointed at the
-# fresh copy. settings.json is backed up to
-# settings.json.bak-spec-protocol-<ISO8601Z> before any change; a run that
-# changes nothing writes nothing and makes no backup. The file is never printed.
+# fresh copy. N8: a backup copy (settings.json.bak-spec-protocol-<ISO8601Z>)
+# is written before any change ONLY when NINE_BACKUP_SETTINGS=1 — no backups
+# without asking; a run that changes nothing writes nothing either way. The
+# file is never printed.
 #
 # Then runs every copied hook's --selftest (the ones that have one).
 #
@@ -147,8 +148,12 @@ for event, matcher, fname in WANT:
 if json.dumps(data, sort_keys=True) == before:
     print("INSTALL-HOOKS | root=%s | settings=unchanged" % root)
     sys.exit(0)
-if os.path.exists(path) and not os.path.exists(bak):  # never overwrite an earlier backup
+# N8: settings backups are opt-in (NINE_BACKUP_SETTINGS=1); default writes the
+# merged file only — no backup without asking.
+backed_up = False
+if os.environ.get("NINE_BACKUP_SETTINGS") == "1" and os.path.exists(path) and not os.path.exists(bak):  # never overwrite an earlier backup
     shutil.copy2(path, bak)
+    backed_up = True
     if hasattr(os, "chflags"):  # a copy of a locked file inherits the lock flag; the backup must stay deletable
         os.chflags(bak, os.stat(bak).st_flags & ~0x2)
 tmp = path + ".tmp.%d" % os.getpid()
@@ -156,7 +161,7 @@ with open(tmp, "w", encoding="utf-8") as fh:
     json.dump(data, fh, indent=2)
     fh.write("\n")
 os.replace(tmp, path)
-print("INSTALL-HOOKS | root=%s | settings=merged | backup=%s" % (root, bak if os.path.exists(bak) else "none (no prior file)"))
+print("INSTALL-HOOKS | root=%s | settings=merged | backup=%s" % (root, bak if backed_up else "none (no prior file or NINE_BACKUP_SETTINGS!=1)"))
 PYEOF
   rc=$?
   sl_relock_all
@@ -188,6 +193,20 @@ run_selftest() {
      {"type": "command", "command": "python3 /nonexistent/dispatch-gate.py"}]}],
   "Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}
 JSON
+  # N8 default: no env opt-in -> zero backups on the first (changing) run.
+  out="$(NINE_BACKUP_SETTINGS= bash "${SELF}" --root "${T}/root" 2>&1)"; rc=$?
+  [ -z "$(ls "${T}/root/settings.json.bak-spec-protocol-"* 2>/dev/null)" ] || ok=0
+  # Opt-in run on a fresh root shape: exactly one backup with NINE_BACKUP_SETTINGS=1.
+  mkdir -p "${T}/root2"
+  cp "${T}/root/settings.json" "${T}/root2/settings.json.bak-seed"
+  python3 - "${T}/root2/settings.json" <<'PYEOF' || ok=0
+import json, sys
+# root2 starts from a settings file that still needs the merge (no env cap yet is
+# fine — the merge adds it). Use a minimal pre-merge file so a change is certain.
+json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}, open(sys.argv[1], "w"))
+PYEOF
+  NINE_BACKUP_SETTINGS=1 bash "${SELF}" --root "${T}/root2" >/dev/null 2>&1 || ok=0
+  [ "$(ls "${T}/root2" | grep -c '^settings.json.bak-spec-protocol-')" = "1" ] || ok=0
   out="$(bash "${SELF}" --root "${T}/root" 2>&1)"; rc=$?
   c1="$(shasum -a 256 "${T}/root/settings.json" | awk '{print $1}')"
   bash "${SELF}" --root "${T}/root" >/dev/null 2>&1
@@ -211,11 +230,12 @@ PYEOF
   [ "${c1}" = "${c2}" ] || ok=0
   [ -f "${T}/root/hooks/workflow-guard/staffing.py" ] && [ -f "${T}/root/hooks/workflow-guard/capacity_probe.py" ] || ok=0
   python3 -c 'import json,sys,subprocess; d=json.load(open(sys.argv[1])); c=json.loads(subprocess.check_output([sys.executable,sys.argv[2]]))["per_workflow_cap"]; assert d["env"]["CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS"]==str(c) and 1<=c<=10' "${T}/root/settings.json" "${T}/root/hooks/workflow-guard/capacity_probe.py" || ok=0
-  ls "${T}/root" | grep -q '^settings.json.bak-spec-protocol-' || ok=0
-  [ "$(ls "${T}/root" | grep -c '^settings.json.bak-spec-protocol-')" = "1" ] || ok=0
+  # N8: default runs made zero backups in root; the opt-in root2 made exactly one.
+  [ -z "$(ls "${T}/root/settings.json.bak-spec-protocol-"* 2>/dev/null)" ] || ok=0
+  [ "$(ls "${T}/root2" | grep -c '^settings.json.bak-spec-protocol-')" = "1" ] || ok=0
   case "${out}" in *DECOY*) ok=0 ;; esac
   if [ "${ok}" = "1" ]; then
-    echo "install-hooks.sh selftest: PASS (merge kept foreign keys/hooks, moved dispatch-gate to Workflow|Agent|Task|SendMessage (timeout 120), one backup, re-run byte-identical; first-run rc=${rc})"
+    echo "install-hooks.sh selftest: PASS (merge kept foreign keys/hooks, moved dispatch-gate to Workflow|Agent|Task|SendMessage (timeout 120), N8 default zero backups + opt-in one backup, re-run byte-identical; first-run rc=${rc})"
     exit 0
   fi
   echo "install-hooks.sh selftest: FAIL"

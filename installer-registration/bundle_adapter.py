@@ -41,7 +41,12 @@ change meaning):
   binary     raw bytes (a NUL in the first 8 KiB, or non-UTF-8 content)
   symlinks   recorded by target string, never followed (no loops, no escapes)
   excluded   .git, node_modules, __pycache__, .pytest_cache, .venv, .DS_Store,
-             *.pyc - build/editor dross that is not part of the artefact
+             *.pyc, workflow-guard runtime state (the `state/` dir under
+             `hooks/workflow-guard/` or `tools/hooks/`, written by the guard
+             at runtime and gitignored) - build/editor/runtime dross that is
+             not part of the artefact. Without this exclusion a developer
+             checkout that once ran the guard digests a file a clean CI
+             checkout never has, and the recorded pin goes red on CI only.
   missing    an absent tree digests to (None, [], reason); it never crashes
 
 INSTALLER PARITY. Both installers call --list-skills and --install-plan, so
@@ -113,12 +118,18 @@ CANONICALISATION = (
     "dropped, one final lf | "
     "binary: raw bytes (nul in first 8kib or non-utf-8) | "
     "symlinks: target string, not followed | "
-    "excluded: .git node_modules __pycache__ .pytest_cache .venv .DS_Store *.pyc"
+    "excluded: .git node_modules __pycache__ .pytest_cache .venv .DS_Store *.pyc "
+    "workflow-guard/state tools/hooks/state (runtime, gitignored)"
 )
 
 SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__", ".pytest_cache", ".venv"})
 SKIP_FILES = frozenset({".DS_Store"})
 SKIP_SUFFIXES = (".pyc",)
+# Runtime state written by the workflow guard (staffing.py default_state_dir:
+# HERE/state). Gitignored in .gitignore for hook-skill; the spec-protocol copy
+# under tools/hooks/state is the same file by the same writer. A `state`
+# directory directly under a hooks dir is never source.
+SKIP_STATE_PARENTS = frozenset({"workflow-guard", "hooks"})
 
 # Per-host invocation claims. The macOS installer's adapter-driven install path
 # is PROBED for real here (verify_host_invocation reproduces the exact
@@ -213,6 +224,11 @@ def tree_manifest(root: Path):
                 entries.append(("link", rel, target))
             elif child.is_dir():
                 if name in SKIP_DIRS:
+                    continue
+                # workflow-guard runtime state (see SKIP_STATE_PARENTS): never
+                # part of the shipped artefact, absent in a clean checkout.
+                parent_name = prefix.rsplit("/", 1)[-1] if prefix else ""
+                if name == "state" and parent_name in SKIP_STATE_PARENTS:
                     continue
                 walk(child, rel)
             elif child.is_file():

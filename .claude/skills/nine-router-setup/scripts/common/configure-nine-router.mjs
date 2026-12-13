@@ -709,8 +709,11 @@ async function main() {
     if (typeof route !== "string") continue;
     if (route.includes("/")) continue; // raw provider model — covered above
     // N10: a suffixed lane name (opus-chain[1m]) is the combo it names with
-    // the 1M marker — known, not unrecognized_model. model-id.mjs strips
-    // the recognized suffixes on BOTH sides (one parser, no verbatim compare).
+    // the 1M marker — known here once suffixes are stripped. model-id.mjs
+    // strips the recognized suffixes on BOTH sides (one parser, no verbatim
+    // compare). Note: this guards THIS repo's route check only; the
+    // cosmetic unrecognized_model warning seen on the fresh Mac is emitted
+    // outside this repo (no emitter here — see model-id.mjs header).
     if (isKnownModel(route, comboNames)) continue; // matches a combo created this run (suffixes ignored)
     err(
       `route "${lane}" resolves to "${route}", which is neither a provider model nor a combo created this run (combos created: ${comboNames.join(", ") || "none"})`
