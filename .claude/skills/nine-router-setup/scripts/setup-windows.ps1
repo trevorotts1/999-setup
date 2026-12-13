@@ -150,33 +150,54 @@ function Ensure-WingetPackage([string]$id, [string]$cmd) {
     return (Test-Runs $cmd @('--version'))
 }
 
+# N9: ONE plan vocabulary (credential-contract.md + capacity-resolver.sh):
+# OLLAMA_PLAN=20|100, AGNES_PLAN=free|40|100. Legacy words normalize on read.
+function Normalize-Plans($creds) {
+    if ($creds['OLLAMA_PLAN'] -eq 'free') { $creds['OLLAMA_PLAN'] = '20' }
+    elseif ($creds['OLLAMA_PLAN'] -in @('pro','max')) { $creds['OLLAMA_PLAN'] = '100' }
+    switch ($creds['AGNES_PLAN']) {
+        'starter' { $creds['AGNES_PLAN'] = 'free' }
+        'plus' { $creds['AGNES_PLAN'] = '40' }
+        'pro' { $creds['AGNES_PLAN'] = '100' }
+    }
+    return $creds
+}
+
 function Get-Concurrency([string]$plan) {
-    switch ($plan) { 'free' { 1 } 'max' { 8 } default { 2 } }
+    switch ($plan) { '20' { 2 } '100' { 8 } default { 8 } }
 }
 
 # Ensure-Pillow - Pillow for the bundled blackceo-signature-page skill, whose
 # PDF review (scripts/combine_review_pdf.py, tests/test_scripts.py) imports it.
-# Order form: `py -m pip install Pillow` (the PEP 668 --break-system-packages
-# problem is macOS/Homebrew, not Windows, so it is never used here either).
-# Falls back to `python -m pip install Pillow` only when the `py` launcher is
-# absent, and never returns a status it did not prove by a real import.
+# N10: target the shared pydeps folder (%USERPROFILE%\.claude\pydeps\py<X.Y>,
+# override $env:OC_PYDEPS_DIR) — the same contract ensure_jsonschema uses and
+# the folder the signature skill puts first on sys.path. A plain/`--user`
+# install into a managed interpreter is refused (PEP 668); `--target` is the
+# one form every interpreter accepts. Falls back to `python` only when the
+# `py` launcher is absent, and never returns a status it did not prove by a
+# real import with the pydeps folder on sys.path.
 # Never fatal: a runtime without Pillow is reported BY NAME in the dependency
 # summary so the installing agent sees it before running the PDF test.
 function Ensure-Pillow {
-    if (Test-Runs 'python' @('-c', 'import PIL')) { return 'OK   already importable' }
+    $pyv = (& python -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null) -split '\.'
+    if (-not $pyv -or $pyv.Count -lt 2) { $pyv = @('0','0') }
+    $deps = $env:OC_PYDEPS_DIR
+    if (-not $deps) { $deps = Join-Path $env:USERPROFILE ".claude\pydeps\py$($pyv[0]).$($pyv[1])" }
+    $probe = "import sys; sys.path.insert(0, '$deps'); import PIL; print(PIL.__version__)"
+    if (Test-Runs 'python' @('-B','-c', $probe)) { return "OK   already importable via pydeps ($deps)" }
     $pipExe = $null
     if (Test-Runs 'py' @('-m', 'pip', '--version')) { $pipExe = 'py' }
     elseif (Test-Runs 'python' @('-m', 'pip', '--version')) { $pipExe = 'python' }
     if (-not $pipExe) {
         return 'MISSING - neither py nor python has pip; PDF review of blackceo-signature-page will fail until Pillow is installed'
     }
-    & $pipExe -m pip install Pillow | Out-Host
+    & $pipExe -m pip install --target $deps Pillow | Out-Host
     Refresh-Path
     # The import is the verdict, not the exit code: pip can exit 0 and still
     # leave 'import PIL' failing (a shim, or a path this interpreter does not
     # see), so say exactly that instead of reporting a status not proven.
-    if (Test-Runs 'python' @('-c', 'import PIL')) { return "OK   $pipExe -m pip install Pillow" }
-    return "MISSING - still not importable after '$pipExe -m pip install Pillow'; PDF review of blackceo-signature-page will fail until Pillow is installed"
+    if (Test-Runs 'python' @('-B','-c', $probe)) { return "OK   $pipExe -m pip install --target $deps Pillow" }
+    return "MISSING - still not importable after '$pipExe -m pip install --target $deps Pillow'; PDF review of blackceo-signature-page will fail until Pillow is installed"
 }
 
 # Ensure-Jsonschema - the Black Friday Launcher's ONE third-party runtime
@@ -462,8 +483,9 @@ try {
             Write-Blocker "$k is set to placeholder text in $apiDocs"
         }
     }
-    Validate-Plan $creds['OLLAMA_PLAN'] 'free pro max' 'OLLAMA_PLAN'
-    Validate-Plan $creds['AGNES_PLAN'] 'starter plus pro' 'AGNES_PLAN'
+    $creds = Normalize-Plans $creds
+    Validate-Plan $creds['OLLAMA_PLAN'] '20 100' 'OLLAMA_PLAN'
+    Validate-Plan $creds['AGNES_PLAN'] 'free 40 100' 'AGNES_PLAN'
 
     # OPENROUTER_API_KEY is OPTIONAL: absent/placeholder = skip the lane, never a blocker.
     $openrouterKey = $creds['OPENROUTER_API_KEY']
@@ -628,7 +650,7 @@ try {
         if (-not (Test-Path $nineCmd)) { $nineCmd = $nineBin }
         # --host 127.0.0.1 is a security requirement: default binds 0.0.0.0 and
         # exposes the dashboard + /v1 (holding provider keys) to the LAN.
-        $setupRouterProc = Start-Process -FilePath $nineCmd -ArgumentList @('--no-browser','--host','127.0.0.1') -WindowStyle Hidden -PassThru
+        $setupRouterProc = Start-Process -FilePath $nineCmd -ArgumentList @('--no-browser','--host','127.0.0.1','--skip-update') -WindowStyle Hidden -PassThru
         if (-not (Wait-Health)) { Write-Blocker "9Router did not become healthy on $Base" }
     }
 
@@ -1180,7 +1202,7 @@ console.log('set');
     # 12. Completion report. Provider lines derive from the live post-config probes
     #     (report.verified) - never hardcoded "OK". The dashboard link is surfaced
     #     so the client can favorite it.
-    $reserved = if ($creds['OLLAMA_PLAN'] -eq 'pro') { 1 } else { 0 }
+    $reserved = if ($creds['OLLAMA_PLAN'] -eq '100') { 1 } else { 0 }
     $vFable = if ($report.verified.fable) { $report.verified.fable } else { 'unknown' }
     $vAgnes = if ($report.verified.agnes) { $report.verified.agnes } else { 'unknown' }
     $vOpus = if ($report.verified.opus) { $report.verified.opus } else { 'unknown' }

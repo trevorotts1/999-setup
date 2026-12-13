@@ -28,7 +28,7 @@ _resolve_9router_root() {
   done
   d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
   [ -n "$d" ] && [ -f "$d/package.json" ] && { echo "$d"; return; }
-  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules"}; do
+  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules" "$HOME/.local/share/999/npm/lib/node_modules"}; do
     [ -f "$d/9router/package.json" ] && { echo "$d/9router"; return; }
   done
   echo "$HOME/.npm-global/lib/node_modules/9router"

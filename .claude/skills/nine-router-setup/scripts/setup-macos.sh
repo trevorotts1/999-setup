@@ -125,11 +125,26 @@ resolve_claude() {
   printf '%s' "$c"
 }
 
+# N9: ONE plan vocabulary (credential-contract.md + spec-protocol
+# capacity-resolver.sh): OLLAMA_PLAN=20|100, AGNES_PLAN=free|40|100.
+# Legacy words (free/pro/max, starter/plus/pro) normalize on read.
+normalize_plans() {
+  case "${OLLAMA_PLAN:-}" in
+    free) OLLAMA_PLAN=20 ;;
+    pro|max) OLLAMA_PLAN=100 ;;
+  esac
+  case "${AGNES_PLAN:-}" in
+    starter) AGNES_PLAN=free ;;
+    plus) AGNES_PLAN=40 ;;
+    pro) AGNES_PLAN=100 ;;
+  esac
+}
+
 concurrency_for_plan() {
   case "$1" in
-    free) echo 1 ;;
-    max) echo 8 ;;
-    *) echo 2 ;;
+    20|free) echo 2 ;;
+    100|max|pro) echo 8 ;;
+    *) echo 8 ;;
   esac
 }
 
@@ -192,34 +207,45 @@ require_clt() {
 
 # ensure_pillow — Pillow for the bundled blackceo-signature-page skill, whose
 # PDF review (tests/test_scripts.py, scripts/combine_review_pdf.py) imports it.
-# The CLT python is externally managed (PEP 668), so the ONLY safe form is
-# `--user`; --break-system-packages is never used. Never fatal: the rest of
-# setup (router, launcher, routing) is unaffected, and a runtime that cannot
-# import Pillow is reported BY NAME in the dependency summary so the agent that
-# installs the skill sees it before running the PDF test.
+# N10: on a Homebrew-managed python3 (PEP 668 externally managed), BOTH
+# `--user` and plain installs are refused — the old `--user` form failed
+# there and the PDF review then failed on import. The one form every
+# externally-managed interpreter accepts is `pip install --target` into the
+# shared pydeps folder (the same contract ensure_jsonschema uses:
+# $HOME/.claude/pydeps/py<X.Y>, override $OC_PYDEPS_DIR). The signature-page
+# skill puts that folder first on sys.path (stage_gate.py pydeps block), so
+# the probe below judges the install the way the skill does: a real import
+# with the folder injected, never pip's exit code. --break-system-packages
+# is never used. Never fatal: the rest of setup (router, launcher, routing)
+# is unaffected, and a runtime that cannot import Pillow is reported BY NAME
+# in the dependency summary so the agent that installs the skill sees it
+# before running the PDF test.
 ensure_pillow() {
-  local out rc
-  out="$(python3 -c 'import PIL' 2>&1)" && rc=0 || rc=$?
-  if [ "$rc" -eq 0 ]; then
-    DEP_SUMMARY+=("$(printf '%-14s OK   %s' pillow "already importable ($(python3 -c 'import PIL;print(PIL.__version__)' 2>/dev/null || echo '?')")")
+  local out rc deps pyver
+  pyver="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo 0.0)"
+  deps="${OC_PYDEPS_DIR:-$HOME/.claude/pydeps/py$pyver}"
+  # Probe exactly as the skill imports: pydeps folder first on sys.path.
+  pillow_probe() { python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import PIL; print(PIL.__version__)' "$deps" 2>/dev/null; }
+  if out="$(pillow_probe)"; then
+    DEP_SUMMARY+=("$(printf '%-14s OK   %s' pillow "already importable via pydeps ($out)")")
     return 0
   fi
-  log "Installing Pillow (user install; needed by the blackceo-signature-page PDF review)..."
+  log "Installing Pillow into $deps (needed by the blackceo-signature-page PDF review)..."
   set +e
-  out="$(python3 -m pip install --user Pillow 2>&1)"
+  out="$(python3 -m pip install --quiet --disable-pip-version-check --no-input --target "$deps" Pillow 2>&1)"
   rc=$?
   set -e
-  if [ "$rc" -eq 0 ] && python3 -c 'import PIL' >/dev/null 2>&1; then
-    DEP_SUMMARY+=("$(printf '%-14s OK   %s' pillow "python3 -m pip install --user Pillow ($(python3 -c 'import PIL;print(PIL.__version__)' 2>/dev/null))")")
+  if out="$(pillow_probe)"; then
+    DEP_SUMMARY+=("$(printf '%-14s OK   %s' pillow "pip install --target $deps ($out)")")
     return 0
   fi
   # Report WHY, without claiming a status the run did not produce: pip can exit
   # 0 and still leave 'import PIL' failing (a shim, or a path the interpreter
   # does not see), so the import is the verdict and rc only explains it.
   if [ "$rc" -eq 0 ]; then
-    PILLOW_WHY="pip exited 0 but 'import PIL' still fails"
+    PILLOW_WHY="pip exited 0 but 'import PIL' still fails with $deps on sys.path"
   else
-    PILLOW_WHY="python3 -m pip install --user Pillow failed (rc=$rc)"
+    PILLOW_WHY="python3 -m pip install --target $deps Pillow failed (rc=$rc)"
   fi
   DEP_SUMMARY+=("$(printf '%-14s MISSING — %s; PDF review of blackceo-signature-page will fail until Pillow is installed' pillow "$PILLOW_WHY")")
   log "WARNING: Pillow not importable after install ($PILLOW_WHY): $(printf '%s' "$out" | head -3)"
@@ -524,6 +550,7 @@ install_launcher_support() {
   install -m 644 "$COMMON/fix-9router-catalog.mjs" "$HOME/.local/bin/fix-9router-catalog.mjs"
   install -m 644 "$COMMON/fix-9router-toolnames.mjs" "$HOME/.local/bin/fix-9router-toolnames.mjs"
   install -m 644 "$COMMON/ensure-reasoning.mjs" "$HOME/.local/bin/ensure-reasoning.mjs"
+  install -m 644 "$COMMON/model-id.mjs" "$HOME/.local/bin/model-id.mjs"
   log "installed claude-code-lib.sh, get-9router-key.sh, fix-9router-catalog.mjs, fix-9router-toolnames.mjs and ensure-reasoning.mjs in $HOME/.local/bin"
 }
 
@@ -551,7 +578,8 @@ write_nine_settings() {
       try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { console.error("unparseable"); process.exit(2); }
       if (!j || typeof j !== "object" || Array.isArray(j)) { console.error("not an object"); process.exit(2); }
       if (j.permissions && j.permissions.defaultMode) { console.log("kept"); process.exit(0); }
-      fs.copyFileSync(f, f + ".bak-" + Date.now());
+      // N8: settings backups are opt-in (NINE_BACKUP_SETTINGS=1). The temp
+      // write below is the only file this merge ever creates by default.
       j.permissions = Object.assign({}, j.permissions, { defaultMode: "bypassPermissions" });
       fs.writeFileSync(f + ".tmp", JSON.stringify(j, null, 2) + "\n", { mode: 0o600 });
       fs.renameSync(f + ".tmp", f);
@@ -1432,7 +1460,7 @@ main() {
   # absolute path.
   NINE_BIN="$(bash "$MACOS/install-nine-router.sh")" || exit 1
   [ -n "$NINE_BIN" ] && [ -x "$NINE_BIN" ] || fail "install-nine-router.sh did not return an executable path (got: '$NINE_BIN')."
-  NINE_VER="$("$NINE_BIN" --version 2>&1)" || fail "9router at $NINE_BIN does not execute (--version failed): $NINE_VER"
+  NINE_VER="$("$NINE_BIN" --version --skip-update </dev/null 2>&1)" || fail "9router at $NINE_BIN does not execute (--version failed): $NINE_VER"
   # Deliver + apply the 9Router bundle guards (assets/guards). Re-run after every 9Router upgrade:
   #   bash scripts/macos/install-9router-guards.sh [--upgrade [VERSION]]
   # Not fatal here: it exits 1 naming each patch it could not prove present.
@@ -1496,9 +1524,10 @@ main() {
   # Plans are only meaningful (and only validated) for a provider that has a key.
   # A missing plan name falls back; only a wrong non-empty value fails.
   # agent-pull-fix: R11
-  OLLAMA_PLAN="${OLLAMA_PLAN:-pro}"; AGNES_PLAN="${AGNES_PLAN:-starter}"
-  if [ -n "${OLLAMA_API_KEY:-}" ]; then validate_plan "${OLLAMA_PLAN:-}" "free pro max" "OLLAMA_PLAN"; fi
-  if [ -n "${AGNES_API_KEY:-}" ]; then validate_plan "${AGNES_PLAN:-}" "starter plus pro" "AGNES_PLAN"; fi
+  OLLAMA_PLAN="${OLLAMA_PLAN:-100}"; AGNES_PLAN="${AGNES_PLAN:-free}"
+  normalize_plans
+  if [ -n "${OLLAMA_API_KEY:-}" ]; then validate_plan "${OLLAMA_PLAN:-}" "20 100" "OLLAMA_PLAN"; fi
+  if [ -n "${AGNES_API_KEY:-}" ]; then validate_plan "${AGNES_PLAN:-}" "free 40 100" "AGNES_PLAN"; fi
 
   # OPENROUTER_API_KEY is OPTIONAL: absent/placeholder = skip the lane, never a blocker.
   case "${OPENROUTER_API_KEY:-}" in
@@ -1536,16 +1565,45 @@ main() {
     mkdir -p "$HOME/Library/Logs/BlackCEO-999"
     # --host 127.0.0.1 is a security requirement: default binds 0.0.0.0 and
     # exposes the dashboard + /v1 (holding provider keys) to the LAN.
-    nohup "$NINE_BIN" --no-browser --host 127.0.0.1 > "$HOME/Library/Logs/BlackCEO-999/9router.log" 2>&1 &
+    # --skip-update (N1): without it the 0.6.x CLI prints "Exiting..." and
+    # setup stops with "BLOCKER: 9Router did not become healthy" on a fresh
+    # Mac. The claude-nine launcher already passes it; setup must match.
+    nohup "$NINE_BIN" --no-browser --host 127.0.0.1 --skip-update </dev/null > "$HOME/Library/Logs/BlackCEO-999/9router.log" 2>&1 &
     SETUP_ROUTER_PID=$!
     log "9Router starting on :$PORT"
   fi
   wait_for_health || fail "9Router did not become healthy on $BASE"
 
-  # No dashboard password rotation: the user owns the 9Router dashboard
-  # password and manages it themselves. Use the default only to log in and
-  # configure.
+  # N10: dashboard password. Login uses the factory default (or the stored
+  # owner password when NINEROUTER_DASHBOARD_PW / the stored credential file
+  # provides one). When the box still runs the factory default, setup mints
+  # a strong password, hands it to the configure helper ONCE via env to set
+  # it (PATCH /api/settings newPassword), and stores it with the other local
+  # secrets (~/.9router/dashboard-password, mode 600, same store family as
+  # the gateway token file). It is NEVER printed. An owner-set password is
+  # never rotated. The router binds 127.0.0.1 only (above), so this is
+  # hardening of the local surface, not a LAN exposure fix.
   DASHBOARD_PW="${NINEROUTER_DASHBOARD_PW:-123456}"
+  DASHBOARD_PW_SET=""
+  if [ "$DASHBOARD_PW" = "123456" ]; then
+    _pw_file="$HOME/.9router/dashboard-password"
+    if [ -s "$_pw_file" ]; then
+      _stored_pw="$(cat "$_pw_file" 2>/dev/null || true)"
+      case "$_stored_pw" in
+        ""|123456) : ;;
+        *) DASHBOARD_PW_SET="$_stored_pw" ;;
+      esac
+      unset _stored_pw
+    fi
+    if [ -z "$DASHBOARD_PW_SET" ]; then
+      DASHBOARD_PW_SET="$(openssl rand -base64 24 2>/dev/null | tr -d '\n' || head -c 24 /dev/urandom | base64 | tr -d '\n')"
+    fi
+    if [ -n "$DASHBOARD_PW_SET" ]; then
+      ( umask 077; mkdir -p "$HOME/.9router" && chmod 700 "$HOME/.9router" && printf '%s' "$DASHBOARD_PW_SET" > "$_pw_file.tmp.$$" && chmod 600 "$_pw_file.tmp.$$" && mv "$_pw_file.tmp.$$" "$_pw_file" ) || true
+      log "Dashboard password: generated and stored mode-600 at ~/.9router/dashboard-password (never printed); configure will set it if the box still runs the factory default."
+    fi
+    unset _pw_file
+  fi
 
   # 6. Live model resolution (shared helper; env keys stay in memory only).
   log "Resolving live provider catalogs..."
@@ -1571,6 +1629,7 @@ main() {
     DEEPSEEK_FLASH_VARIANT="${DEEPSEEK_FLASH_VARIANT:-}" \
     RESOLVED_MODELS="$RESOLVED_JSON" \
     NINEROUTER_CLI_TOKEN="${NINEROUTER_CLI_TOKEN:-}" \
+    NINEROUTER_SET_PASSWORD="${DASHBOARD_PW_SET:-}" \
     NINE_DEEPSEEK_ROUTE="$NINE_DEEPSEEK_ROUTE" \
     "$NODE_BIN" "$COMMON/configure-nine-router.mjs" $([ "$UPDATE_COMBOS" = 1 ] && echo --update-combos) 2>&1
   )" || fail "9Router configuration failed"
@@ -1581,9 +1640,11 @@ main() {
     fail "configure-nine-router.mjs did not emit a config report (check 9Router health)"
   fi
 
-  # No dashboard password rotation: the configure helper never changes the
-  # password, so DASHBOARD_PW stays whatever was passed in (default 123456).
-  # The report's mustChangePassword flag is advisory messaging only.
+  # N10: if the configure helper set the dashboard password, the factory
+  # default no longer logs in — but the stored credential (above) is the
+  # source of truth for later runs (read back when DASHBOARD_PW is the
+  # factory default). Discard the in-memory copy now; never print it.
+  unset DASHBOARD_PW_SET
 
   # Store the local router token in Keychain. GET /api/keys returns the raw key
   # value (verified 0.5.45; re-verified 0.5.50), so list then create-if-absent
@@ -2177,10 +2238,22 @@ main() {
   fi
   log "Hosting login: $HOSTING_LOGIN_LINE"
 
-  if [ "$(printf '%s' "$CONFIG_REPORT" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const r=JSON.parse(s)||{};process.stdout.write(r.mustChangePassword?"true":"false")}catch{process.stdout.write("false")}})' 2>/dev/null || echo false)" = "true" ]; then
-    PASSWORD_NOTE="
-Dashboard: the password is the default \`123456\`; change it yourself in the dashboard when you are ready."
-  fi
+  # N10: report the password outcome from the configure report — a strong
+  # password was generated, stored mode-600, and set when the box still ran
+  # the factory default; hasPassword false means the router still accepts
+  # the factory default (configure reported why). Never print the value.
+  _pw_outcome="$(printf '%s' "$CONFIG_REPORT" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const r=JSON.parse(s)||{};process.stdout.write(r.dashboardPasswordSet||"unreported")}catch{process.stdout.write("unreported")}})' 2>/dev/null || echo unreported)"
+  case "$_pw_outcome" in
+    "set ("*) PASSWORD_NOTE="
+Dashboard: a strong password was set for you and stored with your other setup secrets at ~/.9router/dashboard-password (mode 600). It is never printed here; the dashboard login uses it (127.0.0.1 only)." ;;
+    "skipped ("*) PASSWORD_NOTE="
+Dashboard: no password was set this run ($_pw_outcome). The dashboard still uses the factory default — set one in the dashboard, or re-run setup to mint and store one." ;;
+    "kept ("*) PASSWORD_NOTE="
+Dashboard: your existing dashboard password was kept untouched." ;;
+    *) PASSWORD_NOTE="
+Dashboard password: $_pw_outcome (see ~/.9router/dashboard-password if one was stored)." ;;
+  esac
+  unset _pw_outcome
   cat <<REPORT
 
 999 SETUP: COMPLETE
@@ -2230,7 +2303,7 @@ Haiku -> $R_HAIKU$([ -n "${AGNES_API_KEY:-}" ] && echo ", then agnes/agnes-2.5-f
 $THINKING_LINES${PASSWORD_NOTE}
 Ollama plan: $OLLAMA_PLAN
 Ollama Claude/9Router concurrency budget: $CONCURRENCY
-Reserved for OpenClaw: $([ "$OLLAMA_PLAN" = "pro" ] && echo 1 || echo 0)
+Reserved for OpenClaw: $([ "$OLLAMA_PLAN" = "100" ] && echo 1 || echo 0)
 
 Vision auto-switch -> Kimi K2.6: $VISION_LINE
 PDF auto-switch: DISABLED - not verified end-to-end
@@ -2249,7 +2322,7 @@ Dashboard: $DASHBOARD_URL - open this in your browser to manage providers and mo
 Launch routed Claude Code with: claude-nine
 (claude-codex is the same session pinned to a Codex model — add a cx/ provider first.)
 
-No API keys were printed (the dashboard password is the documented default above).
+No API keys were printed (the dashboard password, when set, lives mode-600 at ~/.9router/dashboard-password).
 REPORT
 }
 

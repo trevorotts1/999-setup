@@ -199,6 +199,34 @@ export class NineRouterClient {
     return data?.models || [];
   }
 
+  /**
+   * The SERVED model listing — GET /v1/models with the local API key. This is
+   * what clients actually see (N6): kv `customModels` rows can hold perfect
+   * reasoning/window values while /v1/models still serves catalog defaults.
+   * Validation must read this, never the kv store.
+   */
+  async listServedModels() {
+    const headers = { "Content-Type": "application/json" };
+    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), this.timeoutMs);
+    let res;
+    try {
+      res = await fetch(this._url("/v1/models"), { headers, signal: ctrl.signal });
+    } catch (err) {
+      throw new Error(`request failed GET /v1/models: ${err.message}`);
+    }
+    clearTimeout(t);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!res.ok) {
+      const msg = data && typeof data === "object" && data.error ? data.error : text || res.statusText;
+      throw new Error(`HTTP ${res.status} GET /v1/models: ${msg}`);
+    }
+    return data?.data || data?.models || [];
+  }
+
   // ---- gateway (chat) ----
 
   /**

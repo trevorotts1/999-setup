@@ -49,6 +49,16 @@ export const WRONG_DEFAULT_WINDOW = 128000;
 export const REAL_WINDOWS = Object.freeze({
   'deepseek-v4-flash': 1000000,
   'deepseek-v4.1-flash': 1000000,
+  // Ollama Cloud `show` (1048576, not the 1000000 catalog default) — N4.
+  'deepseek-v4.1-flash:1017': 1048576,
+  'glm-5.3-flash': 1048576,
+  'mimo-v2.6-flash': 1048576,
+  // OpenRouter live catalog values — N4.
+  'nemotron-3.5-super-vl:free': 1000000,
+  'nemotron-3-nano-omni-30b-a3b-reasoning:free': 256000,
+  // Bundle catalog key forms (openrouter/nvidia passthrough ids) — N4/N6.
+  'nemotron-3.5-super-vl-free': 1048576,
+  'nemotron-3-nano-omni-30b-a3b-reasoning': 256000,
   'agnes-2.5-flash': 256000,
   'agnes-2.5-pro': 256000,
   'agnes-3.0-flash': 1000000,
@@ -134,18 +144,31 @@ export function ensureCatalogEntry(entry) {
   let e = entry;
   const fixes = [];
   if (!/\bcontextWindow\s*:/.test(e)) return { out: e, fixes }; // price table, not a catalog entry
-  if (!/\breasoning\s*:/.test(e)) {
-    e = e.replace(/:\{/, ':{reasoning:true,');
-    fixes.push('reasoning=true');
+  // N5: 9Router 0.6.x chunks are minified — `reasoning:!0` / `reasoning:!1`,
+  // never `reasoning:true`. The old insert matched only the `true` form, so
+  // its replace silently no-opped while the fix was still reported (a false
+  // pass; --check exited 3 forever). Every fix below is pushed only when the
+  // string actually changed.
+  const minified = /\breasoning\s*:\s*!/.test(e);
+  const on = minified ? '!0' : 'true';
+  const mOff = e.match(/\breasoning\s*:\s*(!1|false)\b/);
+  if (mOff) {
+    const next = e.replace(/\breasoning\s*:\s*(?:!1|false)\b/, `reasoning:${on}`);
+    if (next !== e) { e = next; fixes.push('reasoning=true'); }
+  } else if (!/\breasoning\s*:/.test(e)) {
+    const next = e.replace(/:\{/, `:{reasoning:${on},`);
+    if (next !== e) { e = next; fixes.push('reasoning=true'); }
   }
   if (!/\bsupportedReasoningEfforts\s*:/.test(e)) {
     const levels = LEVELS.map((l) => `'${l}'`).join(',');
+    let next;
     if (/\bcompat\s*:/.test(e)) {
-      e = e.replace(/\bcompat\s*:\s*\{/, `compat:{supportedReasoningEfforts:[${levels}],supportsReasoningEffort:true,`);
+      next = e.replace(/\bcompat\s*:\s*\{/, `compat:{supportedReasoningEfforts:[${levels}],supportsReasoningEffort:${on},`);
     } else {
-      e = e.replace(/\breasoning\s*:\s*true,?/, (m) => `${m.replace(/,$/, '')},compat:{supportsReasoningEffort:true,supportedReasoningEfforts:[${levels}]},`);
+      const compatText = `compat:{supportsReasoningEffort:${on},supportedReasoningEfforts:[${levels}]}`;
+      next = e.replace(/\breasoning\s*:\s*(?:!0|true)\b,?/, (m) => (m.endsWith(',') ? `${m}${compatText},` : `${m},${compatText},`));
     }
-    fixes.push(`supportedReasoningEfforts=[${LEVELS.join(',')}]`);
+    if (next !== e) { e = next; fixes.push(`supportedReasoningEfforts=[${LEVELS.join(',')}]`); }
   }
   return { out: e, fixes };
 }
@@ -180,7 +203,8 @@ export function fixChunks(pkgDir, apply) {
       });
     }
     if (!apply || out === src) continue;
-    if (!fs.existsSync(file + '.orig')) fs.copyFileSync(file, file + '.orig');
+    // N8: .orig pristine copies are opt-in (no backups without asking).
+    if (process.env.NINE_BACKUP_ORIG === '1' && !fs.existsSync(file + '.orig')) fs.copyFileSync(file, file + '.orig');
     const tmp = `${file}.tmp-${process.pid}`;
     fs.writeFileSync(tmp, out);
     fs.renameSync(tmp, file);
@@ -288,6 +312,22 @@ function selftest() {
   assert(/\breasoning:true/.test(cat.out) && /\bsupportedReasoningEfforts/.test(cat.out), 'catalog entry gains reasoning');
   const cat2 = ensureCatalogEntry('"deepseek-flash":{input:.14}');
   assert(cat2.fixes.length === 0, 'price table untouched by pure helper');
+  // N5: minified 0.6.x chunk form — reasoning:!0 present, compat absent.
+  // The old pattern matched only `reasoning:true` and reported a fix that
+  // never landed; the output must actually carry the compat block now.
+  const mini = ensureCatalogEntry('"deepseek-flash":{vision:!0,reasoning:!0,thinkingFormat:"deepseek",contextWindow:128e3,maxOutput:64e3}');
+  assert(/supportsReasoningEffort:!0/.test(mini.out) && /supportedReasoningEfforts:\['low','medium','high','xhigh','max'\]/.test(mini.out), 'minified entry gains compat (N5)');
+  assert(mini.fixes.length === 1, 'minified entry reports exactly the compat fix');
+  const mini2 = ensureCatalogEntry(mini.out);
+  assert(mini2.fixes.length === 0 && mini2.out === mini.out, 'minified entry idempotent');
+  const miniOff = ensureCatalogEntry('"deepseek-flash":{reasoning:!1,contextWindow:128e3}');
+  assert(/reasoning:!0/.test(miniOff.out) && /supportedReasoningEfforts/.test(miniOff.out), 'reasoning:!1 flipped to !0 with compat (N5)');
+  // N4: real windows for the models the fresh-Mac run missed.
+  assert(ensureKvModel('ollama|deepseek-v4.1-flash:1017|llm', { id: 'deepseek-v4.1-flash:1017', contextWindow: 128000 }).out.contextWindow === 1048576, 'deepseek-v4.1-flash:1017 window 1048576 (N4)');
+  assert(ensureKvModel('ollama|glm-5.3-flash|llm', { id: 'glm-5.3-flash', contextWindow: 128000 }).out.contextWindow === 1048576, 'glm-5.3-flash window 1048576 (N4)');
+  assert(ensureKvModel('ollama|mimo-v2.6-flash|llm', { id: 'mimo-v2.6-flash', contextWindow: 128000 }).out.contextWindow === 1048576, 'mimo-v2.6-flash window 1048576 (N4)');
+  assert(ensureKvModel('openrouter|nemotron-3.5-super-vl:free|llm', { id: 'nemotron-3.5-super-vl:free', contextWindow: 128000 }).out.contextWindow === 1000000, 'nemotron-3.5-super-vl:free window 1000000 (N4)');
+  assert(ensureKvModel('openrouter|nemotron-3-nano-omni-30b-a3b-reasoning:free|llm', { id: 'nemotron-3-nano-omni-30b-a3b-reasoning:free', contextWindow: 128000 }).out.contextWindow === 256000, 'nemotron-3-nano-omni:free window 256000 (N4)');
   console.log('SELFTEST OK');
   process.exit(0);
 }

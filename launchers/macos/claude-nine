@@ -153,12 +153,19 @@ unset _ds_check
 #
 # Exit codes are kept distinct on purpose: absent is not the same claim as
 # could-not-look, and this must never report the second as the first.
-# Only scanned where that patched build lives (~/.npm-global); nine-router-setup
-# installs 9Router under its own prefix, so on a client this is a silent no-op.
+# N3: scan the real install under the 999 prefix first (next: ~/.npm-global);
+# the old block only looked at ~/.npm-global, so on a client this was a
+# silent no-op that never verified the fix setup actually patched.
+_ollama_root=""
+for _d in "$HOME/.local/share/999/npm/lib/node_modules/9router/app/.next-cli-build" \
+          "$HOME/.npm-global/lib/node_modules/9router/app/.next-cli-build"; do
+  [ -d "$_d" ] && { _ollama_root="$_d"; break; }
+done
+unset _d
 _ollama_rc=0
-[ ! -d "$HOME/.npm-global/lib/node_modules/9router/app/.next-cli-build" ] || node -e '
+[ -z "$_ollama_root" ] || OLLAMA_SCAN_ROOT="$_ollama_root" node -e '
 const fs=require("fs"),path=require("path");
-const root=process.env.HOME+"/.npm-global/lib/node_modules/9router/app/.next-cli-build";
+const root=process.env.OLLAMA_SCAN_ROOT;
 const RE=/\.OLLAMA\)&&[A-Za-z_$]+\.finishReason\)\{[^{}]*data: \[DONE\]/;
 let ok=false;
 function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(ok)return;
@@ -172,9 +179,9 @@ process.exit(ok?0:1);
 case "$_ollama_rc" in
   0) ;;
   1) echo "⚠️  Ollama streaming terminator fix missing — Ollama streams may omit [DONE]." >&2 ;;
-  *) echo "⚠️  Ollama streaming terminator fix UNVERIFIED — could not scan $HOME/.npm-global/lib/node_modules/9router/app/.next-cli-build" >&2 ;;
+  *) echo "⚠️  Ollama streaming terminator fix UNVERIFIED — could not scan ${_ollama_root:-any 9router install}" >&2 ;;
 esac
-unset _ollama_rc
+unset _ollama_rc _ollama_root
 
 # Keep the 9Router agnes-3.0-flash capability entry applied. Without it, the
 # Agnes AI provider node's agnes-3.0-flash model falls back to

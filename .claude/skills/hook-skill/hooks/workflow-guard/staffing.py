@@ -598,7 +598,12 @@ def migrate(conn):
         # tamper detection (guard.py): snapshots of the protected set per Bash call, the alerts they raise, and the writes that are expected
         "CREATE TABLE IF NOT EXISTS tamper_snap(session TEXT,tool_use_id TEXT,taken REAL,command TEXT,snap TEXT,PRIMARY KEY(session,tool_use_id));"
         "CREATE TABLE IF NOT EXISTS tamper_alerts(key TEXT PRIMARY KEY,session TEXT,tool_use_id TEXT,path TEXT,change TEXT,command TEXT,at REAL,cleared INTEGER DEFAULT 0,cleared_reason TEXT,cleared_at REAL);"
-        "CREATE TABLE IF NOT EXISTS sanctioned_writes(path TEXT,sha256 TEXT,at REAL,PRIMARY KEY(path,sha256));")
+        "CREATE TABLE IF NOT EXISTS sanctioned_writes(path TEXT,sha256 TEXT,at REAL,PRIMARY KEY(path,sha256));"
+        # N10: launches is read by journal_view/_records_proof (JOINs on it) but was only
+        # created on the guard.py path — a fresh dispatch-gate-only journal had no such
+        # table, every pin check died on sqlite3.Error (swallowed, fail-open), and armed
+        # sessions lost their plan the moment cwd moved (selftest 8g/8h, exit 1 on install).
+        "CREATE TABLE IF NOT EXISTS launches(id TEXT PRIMARY KEY,session TEXT,transcript TEXT,created REAL,script_hash TEXT,state TEXT,name TEXT,peak INTEGER,receipt TEXT);")
     if fresh:  # one-time carry-over of the old single-pin table; never again, or deleted pins would come back
         conn.execute("INSERT OR IGNORE INTO session_pins SELECT session,plan,armed FROM session_plans")
         conn.commit()

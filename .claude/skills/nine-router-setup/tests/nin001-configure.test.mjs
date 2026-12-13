@@ -27,6 +27,7 @@ function fakeRouter(seed = {}) {
       if (u === "/api/auth/login") return send({ success: true }, { "set-cookie": "auth_token=x; Path=/" });
       if (seed.requireToken && req.headers["x-9r-cli-token"] !== TOKEN && !req.headers.cookie) { res.writeHead(401); return res.end("{}"); }
       if (u === "/api/settings") { if (req.method === "PATCH") Object.assign(st.settings, j); return send(st.settings); }
+      if (u === "/v1/models") return send({ data: seed.served || [] });
       if (u === "/api/keys") { if (req.method === "POST") { const k = { id: "k1", name: j.name, key: "localkey" }; st.keys.push(k); return send(k); } return send({ keys: st.keys }); }
       if (u === "/api/provider-nodes") { if (req.method === "POST") { const n = { id: `node${++st.n}`, ...j }; st.nodes.push(n); return send({ node: n }); } return send({ nodes: st.nodes }); }
       if (u === "/api/providers") { if (req.method === "POST") { const c = { id: `c${++st.n}`, ...j }; st.providers.push(c); return send({ connection: c }); } return send({ connections: st.providers }); }
@@ -137,6 +138,68 @@ await t("bad CLI token falls back to the dashboard password", async () => {
   server.close();
   assert.equal(r.code, 0, r.err.slice(-400));
   assert.equal(r.report.auth, "dashboard-password");
+});
+
+await t("N2: built-in agnes connection created with the key so agnes/* resolves", async () => {
+  const { server, st, base } = await fakeRouter();
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a-key", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.ok(st.providers.some((p) => p.provider === "agnes" && p.apiKey === "a-key"), "built-in agnes connection missing or keyless");
+  assert.ok(String(r.report.providers.agnesBuiltin).includes("created"), "report must name the built-in creation: " + r.report.providers.agnesBuiltin);
+  assert.ok(!(r.out + r.err).includes("a-key"), "agnes key printed");
+});
+
+await t("N7: re-run preserves the owner capacity-adapter vision choice", async () => {
+  const ownerVision = { enabled: true, roundRobin: true, models: ["owner/chosen-model"] };
+  const { server, st, base } = await fakeRouter({
+    strategies: {},
+  });
+  st.settings.capacityAdapter = { vision: ownerVision, pdf: { enabled: true, roundRobin: false, models: ["owner/pdf"] } };
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.deepEqual(st.settings.capacityAdapter.vision, ownerVision, "owner vision choice was reset");
+  assert.deepEqual(st.settings.capacityAdapter.pdf.models, ["owner/pdf"], "owner pdf choice was reset");
+  assert.ok(st.settings.capacityAdapter.audioInput, "missing lanes still defaulted");
+  assert.ok(r.report.capacityPreserved.includes("vision"), "report must name preserved lanes");
+});
+
+await t("N6: served listing is read and reported (not the kv store)", async () => {
+  const { server, base } = await fakeRouter({
+    served: [
+      { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 256000 } },
+      { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 } },
+      { id: "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", caps: { reasoning: true, contextWindow: 256000 } },
+    ],
+  });
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.ok(r.report.served && r.report.served["agnes/agnes-2.5-flash"].includes("256000"), "served agnes window not reported: " + JSON.stringify(r.report.served));
+  assert.ok(r.report.served["ollama/glm-5.3-flash"].includes("1048576"), "served glm window not reported");
+  assert.ok(r.report.served["openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"].includes("256000"), "served nemotron window not reported");
+});
+
+await t("N10: factory-default box gets a dashboard password set, never printed", async () => {
+  const { server, st, base } = await fakeRouter();
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "123456", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a",
+    NINEROUTER_SET_PASSWORD: "minted-secret-value", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.equal(st.settings.password, undefined, "fake router stores settings raw; password field must go through patch");
+  assert.ok(st.log.some((l) => l === "PATCH /api/settings"), "no settings patch logged");
+  assert.equal(r.report.hasPassword, false, "fake settings carry no password hash, hasPassword must say so honestly");
+  assert.ok(String(r.report.dashboardPasswordSet).includes("failed") || String(r.report.dashboardPasswordSet).includes("set"), "outcome must be reported: " + r.report.dashboardPasswordSet);
+  assert.ok(!(r.out + r.err).includes("minted-secret-value"), "dashboard password printed");
 });
 
 await t("default direct route with all keys still builds the original Agnes + DeepSeek Direct combos", async () => {
