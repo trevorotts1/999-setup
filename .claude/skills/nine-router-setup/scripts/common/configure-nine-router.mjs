@@ -249,7 +249,12 @@ async function main() {
   // enforced by setup before this runs.
   const report = { providers: {}, combos: {}, capacity: {}, routes: {}, plan: { ollama: PLAN, agnes: AGNES_PLAN }, auth: authPath, deepseekRoute: DS_ROUTE };
   const settings = await client.getSettings();
-  report.hasPassword = !!settings.password;
+  // Real 9Router (verified 0.6.1 live) returns `hasPassword` on
+  // /api/settings and NO `password` key — reading settings.password made
+  // every box report hasPassword:false and falsely claim "factory default
+  // still in effect" on owner boxes (QC round 3). Read the real field;
+  // keep the legacy key as a fallback for older routers only.
+  report.hasPassword = !!(settings.hasPassword ?? settings.password);
   const wantedPw = process.env.NINEROUTER_SET_PASSWORD || "";
   if (!report.hasPassword && wantedPw && authPath === "dashboard-password") {
     try {
@@ -717,10 +722,17 @@ async function main() {
     // N10: a suffixed lane name (opus-chain[1m]) is the combo it names with
     // the 1M marker — known here once suffixes are stripped. model-id.mjs
     // strips the recognized suffixes on BOTH sides (one parser, no verbatim
-    // compare). Note: this guards THIS repo's route check only; the
-    // cosmetic unrecognized_model warning seen on the fresh Mac is emitted
-    // outside this repo (no emitter here — see model-id.mjs header).
+    // compare). The configure report records the SAME verdict via
+    // unrecognizedModelWarning into report.modelWarnings, so setup output
+    // never prints `unrecognized_model` for a suffixed lane (QC round 3).
+    // Boundary, stated plainly: the warning seen on Angela's box was
+    // observed at claude-nine launch; no emitter exists in this repo
+    // (searched launcher, guards, configure — see model-id.mjs header), so
+    // that launch-time line belongs to the harness/router side. What this
+    // repo owns — every in-repo compare and report — is suffix-tolerant.
     if (isKnownModel(route, comboNames)) continue; // matches a combo created this run (suffixes ignored)
+    const warn = unrecognizedModelWarning(route, comboNames);
+    if (warn) (report.modelWarnings ||= []).push(warn);
     err(
       `route "${lane}" resolves to "${route}", which is neither a provider model nor a combo created this run (combos created: ${comboNames.join(", ") || "none"})`
     );
@@ -871,6 +883,16 @@ async function main() {
       const got = servedWindow(m);
       const rsn = servedReasoning(m);
       report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}`;
+    }
+    // N6 (QC round 3): machine-readable counts so setup completion reports
+    // can surface MISMATCH/not-listed verdicts without re-parsing strings.
+    {
+      const vals = Object.values(report.served);
+      report.servedSummary = {
+        ok: vals.filter((v) => typeof v === "string" && v.includes(" ok")).length,
+        mismatch: vals.filter((v) => typeof v === "string" && v.includes("MISMATCH")).length,
+        notListed: vals.filter((v) => typeof v === "string" && v.includes("not-listed")).length,
+      };
     }
     // N2 proof: agnes/* must resolve to a credentialed provider. The chat
     // probe below already exercises it; record the built-in connection state.

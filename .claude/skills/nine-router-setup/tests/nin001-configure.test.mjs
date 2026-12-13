@@ -26,7 +26,19 @@ function fakeRouter(seed = {}) {
       const send = (o, h = {}) => { res.writeHead(200, { "content-type": "application/json", ...h }); res.end(JSON.stringify(o)); };
       if (u === "/api/auth/login") return send({ success: true }, { "set-cookie": "auth_token=x; Path=/" });
       if (seed.requireToken && req.headers["x-9r-cli-token"] !== TOKEN && !req.headers.cookie) { res.writeHead(401); return res.end("{}"); }
-      if (u === "/api/settings") { if (req.method === "PATCH") Object.assign(st.settings, j); return send(st.settings); }
+      if (u === "/api/settings") {
+        if (req.method === "PATCH") Object.assign(st.settings, j);
+        // Real 9Router 0.6.1 shape (verified live, QC round 3): GET returns
+        // `hasPassword`, never a `password` key. Mirror that here so a
+        // regression to settings.password fails loudly.
+        const out = { ...st.settings };
+        delete out.password;
+        out.hasPassword = !!(st.settings.hasPassword || st.settings.newPassword);
+        // The fake PATCH above stored newPassword into settings; a real
+        // router hashes it and drops the plaintext from the GET surface.
+        delete out.newPassword; delete out.currentPassword;
+        return send(out);
+      }
       if (u === "/v1/models") return send({ data: seed.served || [] });
       if (u === "/api/keys") { if (req.method === "POST") { const k = { id: "k1", name: j.name, key: "localkey" }; st.keys.push(k); return send(k); } return send({ keys: st.keys }); }
       if (u === "/api/provider-nodes") { if (req.method === "POST") { const n = { id: `node${++st.n}`, ...j }; st.nodes.push(n); return send({ node: n }); } return send({ nodes: st.nodes }); }
@@ -188,6 +200,40 @@ await t("N6: served listing is read and reported (not the kv store)", async () =
   assert.ok(r.report.served && r.report.served["agnes/agnes-2.5-flash"].includes("256000"), "served agnes window not reported: " + JSON.stringify(r.report.served));
   assert.ok(r.report.served["ollama/glm-5.3-flash"].includes("1048576"), "served glm window not reported");
   assert.ok(r.report.served["openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"].includes("256000"), "served nemotron window not reported");
+  // QC round 3 (N6): machine-readable summary setup reports consume.
+  assert.ok(r.report.servedSummary && r.report.servedSummary.ok >= 3, "servedSummary ok count missing: " + JSON.stringify(r.report.servedSummary));
+  assert.equal(r.report.servedSummary.mismatch, 0, "clean served listing must have zero mismatches");
+});
+
+await t("N6 round-3: a served MISMATCH is counted for the setup report", async () => {
+  const { server, base } = await fakeRouter({
+    served: [
+      // Real 0.6.1 serves agnes at 200000 while configured is 256000 (QC evidence).
+      { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 200000 } },
+      { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 } },
+    ],
+  });
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.ok(r.report.served["agnes/agnes-2.5-flash"].includes("MISMATCH"), "agnes 200000 vs 256000 must be a MISMATCH: " + r.report.served["agnes/agnes-2.5-flash"]);
+  assert.equal(r.report.servedSummary.mismatch, 1, "servedSummary must count the mismatch so setup can warn");
+  assert.ok(r.report.servedSummary.notListed >= 1, "unlisted expected ids must be counted too");
+});
+
+await t("N10 round-3: hasPassword field read — owner box reports kept, never false factory-default", async () => {
+  const { server, st, base } = await fakeRouter({ strategies: {} });
+  st.settings.hasPassword = true; // real 0.6.1 GET shape; no `password` key exists
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.equal(r.report.hasPassword, true, "report.hasPassword must read settings.hasPassword");
+  assert.ok(String(r.report.dashboardPasswordSet).startsWith("kept"), "owner password must be reported kept, not skipped/factory: " + r.report.dashboardPasswordSet);
+  assert.ok(!st.settings.newPassword, "no password PATCH may happen on an owner box");
 });
 
 await t("N10: factory-default box gets a dashboard password set, never printed", async () => {

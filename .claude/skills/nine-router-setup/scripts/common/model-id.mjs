@@ -6,16 +6,20 @@
 // deepseek-chain[1m] — the 1M-context lane spellings) and the `(max)`
 // thinking suffix.
 //
-// N10 honesty note (QC round 1 correction): the `unrecognized_model`
-// warning observed on Angela's fresh Mac is NOT emitted anywhere in this
-// repo — no validator here printed it (searched: launcher, guards,
-// configure, pre-PR tree). The emitter lives outside this repo (Claude
-// Code / harness side), so this module cannot silence it directly. What
-// it DOES fix, substantiated: every validator IN this repo that compares
-// a routed id against a known set now strips the recognized suffixes
-// first via this one parser, so `opus-chain[1m]` validates as the known
-// combo `opus-chain` here instead of tripping a verbatim compare; a
-// genuinely unknown id still warns via unrecognizedModelWarning.
+// N10 honesty note (QC rounds 1 and 3): the `unrecognized_model` warning
+// observed on Angela's fresh Mac at claude-nine launch is NOT emitted
+// anywhere in this repo — no validator here printed it (searched:
+// launcher, guards, configure, pre-PR tree). The emitter lives outside
+// this repo (Claude Code / harness side), so this module cannot silence
+// that launch-time line directly, and this fix does NOT claim to. What it
+// DOES fix, substantiated: every validator IN this repo that compares a
+// routed id against a known set now strips the recognized suffixes first
+// via this one parser, so `opus-chain[1m]` validates as the known combo
+// `opus-chain` here instead of tripping a verbatim compare, and the
+// configure report routes its warning text through
+// unrecognizedModelWarning so in-repo output never prints
+// `unrecognized_model` for a suffixed lane; a genuinely unknown id still
+// warns via unrecognizedModelWarning.
 //
 // Pure functions only; CLI: `node model-id.mjs <id>` prints the base id.
 // Zero dependencies.

@@ -741,24 +741,43 @@ try {
     }
     $report = $cfgArr[$sentinelIdx + 1] | ConvertFrom-Json
 
-    # N10: $dashPw is the login password for this run AND the token fetch
-    # below (stored value on re-runs — never the factory default after a
-    # set). Discard the minted copy; it lives DPAPI-protected on disk.
+    # N10 first-run ordering (QC round 3, mirrors macOS): when configure
+    # just SET the minted password, $dashPw still holds the factory default
+    # ('123456') — the token fetch below would 401 and its fallback was
+    # skipped precisely because the value WAS '123456'. Promote the minted
+    # value to the login password for THIS run the moment the report says
+    # "set". The value lives DPAPI-protected on disk; never printed.
+    # Discard the in-process SET copy after promotion.
+    if ([string]$report.dashboardPasswordSet -like 'set (*' -and $dashPwSet) { $dashPw = $dashPwSet }
     $dashPwSet = ''
     Remove-Item Env:NINEROUTER_SET_PASSWORD -ErrorAction SilentlyContinue
 
     # Obtain the local router token (create/reuse) and DPAPI-protect it.
     $env:NINEROUTER_DASHBOARD_PW = $dashPw
+    # Stored-password fallback candidate for the token script (see below).
+    # Read back the DPAPI value; never printed. Empty when none stored.
+    $env:NINEROUTER_STORED_PW = ''
+    try {
+        $storedPwNow = & (Join-Path $Win 'Protect-LocalState.ps1') -Action get-dashboard-password 2>$null
+        if ($storedPwNow) { $env:NINEROUTER_STORED_PW = ($storedPwNow | Select-Object -Last 1).Trim() }
+    } catch { }
     $commonFwd = $Common -replace '\\','/'
     $tokenScript = @'
 import { pathToFileURL } from 'node:url';
 const { NineRouterClient } = await import(pathToFileURL(process.env.COMMON_DIR + '/nine-router-api.mjs').href);
 const c = new NineRouterClient(process.env.NINEROUTER_BASE);
 let ok = (await c.login(process.env.NINEROUTER_DASHBOARD_PW).catch(() => null))?.success;
-// Idempotent-rerun fallback: a password that did not rotate (or was already
-// rotated on an earlier run) must not fail the token fetch on login.
+// Fallbacks both directions (QC round 3): stored password first; if it
+// fails and is not the factory default, try '123456' (a box configure
+// never rotated). If the login value IS '123456', try the stored DPAPI
+// password handed in via env — covers a first run where configure set
+// the minted password and this process still holds the factory default
+// (the ps1 side normally promotes it above; belt and braces).
 if (!ok && process.env.NINEROUTER_DASHBOARD_PW !== '123456') {
   ok = (await c.login('123456').catch(() => null))?.success;
+}
+if (!ok && process.env.NINEROUTER_DASHBOARD_PW === '123456' && process.env.NINEROUTER_STORED_PW && process.env.NINEROUTER_STORED_PW !== '123456') {
+  ok = (await c.login(process.env.NINEROUTER_STORED_PW).catch(() => null))?.success;
 }
 if (!ok) throw new Error('dashboard login failed');
 const keys = await c.listKeys();
@@ -1278,6 +1297,26 @@ console.log('set');
     } else {
         $passwordNote = "Dashboard password: $pwOutcome.`n"
     }
+
+    # N6 (QC round 3): surface the SERVED /v1/models verdicts in the
+    # completion report (mirrors macOS). MISMATCH / not-listed is an
+    # operator warning — never silent, never fatal.
+    $servedNote = ''
+    if ($report.servedSummary) {
+        $sq = $report.servedSummary
+        $servedLine = "ok=$($sq.ok) mismatch=$($sq.mismatch) not-listed=$($sq.notListed)"
+        if (($sq.mismatch -eq 0) -and ($sq.notListed -eq 0)) {
+            $servedNote = "Served model windows (live /v1/models): $servedLine - all match the configured values.`n"
+        } else {
+            $servedNote = "WARNING served model windows (live /v1/models): $servedLine - the router is serving catalog defaults, not the configured windows. Details:`n"
+            if ($report.served) {
+                foreach ($prop in $report.served.PSObject.Properties) {
+                    $v = [string]$prop.Value
+                    if ($v.Contains('MISMATCH') -or $v.Contains('not-listed')) { $servedNote += "  $($prop.Name): $v`n" }
+                }
+            }
+        }
+    }
     @"
 
 999 SETUP: COMPLETE
@@ -1323,6 +1362,7 @@ Fallback:
 Haiku -> $rHaiku, then agnes/agnes-2.5-flash: configured
 $(if ($thinkingLines.Count) { $thinkingLines -join "`n" })
 $passwordNote
+$servedNote
 Ollama plan: $($creds['OLLAMA_PLAN'])
 Ollama Claude/9Router concurrency budget: $concurrency
 Reserved for OpenClaw: $reserved

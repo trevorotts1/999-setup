@@ -80,11 +80,11 @@ OLLAMA_API_KEY=replace_with_real_key
 DEEPSEEK_API_KEY=replace_with_real_key
 AGNES_API_KEY=replace_with_real_key
 OPENROUTER_API_KEY=replace_with_real_key
-OLLAMA_PLAN=pro
-AGNES_PLAN=starter
+OLLAMA_PLAN=100
+AGNES_PLAN=100
 ```
 
-Valid `OLLAMA_PLAN`: `free`, `pro`, `max`. Valid `AGNES_PLAN`: `starter`, `plus`, `pro`.
+Valid `OLLAMA_PLAN`: `20`, `100`. Valid `AGNES_PLAN`: `free`, `40`, `100`. (Canonical vocabulary: `.claude/skills/nine-router-setup/references/credential-contract.md`. Legacy words `free`/`pro`/`max` for Ollama and `starter`/`plus`/`pro` for Agnes are normalized by setup for older installs — do not write them in new files.)
 `OPENROUTER_API_KEY` is optional — leave the placeholder (or omit the line) and setup
 skips OpenRouter; add a real key and setup wires it.
 

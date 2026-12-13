@@ -1652,11 +1652,18 @@ main() {
     fail "configure-nine-router.mjs did not emit a config report (check 9Router health)"
   fi
 
-  # N10: if the configure helper set the dashboard password, the factory
-  # default no longer logs in — but the stored credential (above) is the
-  # source of truth for later runs (read back when DASHBOARD_PW is the
-  # factory default). Discard the in-memory copy now; never print it.
-  unset DASHBOARD_PW_SET
+  # N10 first-run ordering (QC round 3): when configure just SET the minted
+  # password, DASHBOARD_PW still holds the factory default — logging in with
+  # it after the set 401s and the fallback below was skipped precisely
+  # because the value WAS "123456" (proven on real 0.6.1: "TOKEN FAIL").
+  # Promote the minted value to the login password for THIS run's token
+  # fetch the moment configure reports the set. The value was stored
+  # mode-600 above; it is never printed. Discard the SET copy after.
+  _pw_outcome_now="$(printf '%s' "$CONFIG_REPORT" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const r=JSON.parse(s)||{};process.stdout.write(r.dashboardPasswordSet||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
+  case "$_pw_outcome_now" in
+    "set ("*) [ -n "${DASHBOARD_PW_SET:-}" ] && DASHBOARD_PW="$DASHBOARD_PW_SET" ;;
+  esac
+  unset _pw_outcome_now DASHBOARD_PW_SET
 
   # Store the local router token in Keychain. GET /api/keys returns the raw key
   # value (verified 0.5.45; re-verified 0.5.50), so list then create-if-absent
@@ -1669,10 +1676,21 @@ main() {
     import("./nine-router-api.mjs").then(async ({NineRouterClient}) => {
       const c = new NineRouterClient(process.env.NINEROUTER_BASE);
       let ok = (await c.login(process.env.NINEROUTER_DASHBOARD_PW).catch(() => null))?.success;
-      // Idempotent-rerun fallback: a password that did not rotate (or was already
-      // rotated on an earlier run) must not fail the token fetch on login.
+      // Fallbacks, both directions (QC round 3): stored password first. If
+      // it fails AND it is not the factory default, try the factory default
+      // (a box configure never rotated). If the login value IS the factory
+      // default, try the stored password file — covers a first run where
+      // configure set the minted password and this process still holds
+      // "123456" (the shell side normally promotes it above; belt and braces).
       if (!ok && process.env.NINEROUTER_DASHBOARD_PW !== "123456") {
         ok = (await c.login("123456").catch(() => null))?.success;
+      }
+      if (!ok && process.env.NINEROUTER_DASHBOARD_PW === "123456") {
+        try {
+          const fs = await import("node:fs");
+          const stored = fs.readFileSync(process.env.HOME + "/.9router/dashboard-password", "utf8").trim();
+          if (stored && stored !== "123456") ok = (await c.login(stored).catch(() => null))?.success;
+        } catch {}
       }
       if (!ok) throw new Error("dashboard login failed");
       const keys = await c.listKeys();
@@ -2266,6 +2284,24 @@ Dashboard: your existing dashboard password was kept untouched." ;;
 Dashboard password: $_pw_outcome (see ~/.9router/dashboard-password if one was stored)." ;;
   esac
   unset _pw_outcome
+  # N6 (QC round 3): surface the SERVED /v1/models verdicts in the completion
+  # report. A MISMATCH or not-listed entry is an operator warning printed
+  # here — never silent, never fatal (the router still serves; the catalog
+  # patch path is what repairs it, and the operator must see it drifted).
+  SERVED_NOTE=""
+  _served_summary="$(printf '%s' "$CONFIG_REPORT" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const r=JSON.parse(s)||{};const q=r.servedSummary;if(!q){process.stdout.write("");return}process.stdout.write("ok="+q.ok+" mismatch="+q.mismatch+" not-listed="+q.notListed)}catch{process.stdout.write("")}})' 2>/dev/null || true)"
+  if [ -n "$_served_summary" ]; then
+    case "$_served_summary" in
+      *"mismatch=0 not-listed=0"*)
+        SERVED_NOTE="Served model windows (live /v1/models): $_served_summary — all match the configured values." ;;
+      *)
+        SERVED_NOTE="WARNING served model windows (live /v1/models): $_served_summary — the router is serving catalog defaults, not the configured windows. Details:"
+        _served_bad="$(printf '%s' "$CONFIG_REPORT" | "$NODE_BIN" -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>{try{const r=JSON.parse(s)||{};for(const [k,v] of Object.entries(r.served||{})){if(typeof v==="string"&&(v.includes("MISMATCH")||v.includes("not-listed")))process.stdout.write("  "+k+": "+v+"\n")}}catch{}})' 2>/dev/null || true)"
+        [ -n "$_served_bad" ] && SERVED_NOTE="$SERVED_NOTE
+$_served_bad" ;;
+    esac
+  fi
+  unset _served_summary _served_bad
   cat <<REPORT
 
 999 SETUP: COMPLETE
@@ -2313,6 +2349,7 @@ Vision -> $R_VISION
 Fallback:
 Haiku -> $R_HAIKU$([ -n "${AGNES_API_KEY:-}" ] && echo ", then agnes/agnes-2.5-flash: configured" || echo " (no Agnes fallback: no AGNES_API_KEY)")
 $THINKING_LINES${PASSWORD_NOTE}
+$SERVED_NOTE
 Ollama plan: $OLLAMA_PLAN
 Ollama Claude/9Router concurrency budget: $CONCURRENCY
 Reserved for OpenClaw: $([ "$OLLAMA_PLAN" = "100" ] && echo 1 || echo 0)
@@ -2329,7 +2366,7 @@ Role agents (short tool lists, DEC8 R13; applies to NEW sessions only): $ROLE_AG
 Ultracode/effort override (applies to NEW shells and NEW sessions only): $ULTRACODE_FIX_STATUS
 $ULTRACODE_FIX_REPORT
 
-Dashboard: $DASHBOARD_URL - open this in your browser to manage providers and models. The password is the default \`123456\`; change it yourself in the dashboard when you are ready.
+Dashboard: $DASHBOARD_URL - open this in your browser to manage providers and models. See the dashboard password note above (a stored strong password is never printed; the factory default \`123456\` applies only when no password was set this run).
 
 Launch routed Claude Code with: claude-nine
 (claude-codex is the same session pinned to a Codex model — add a cx/ provider first.)
