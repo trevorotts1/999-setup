@@ -15,7 +15,7 @@ Usage:
 ```bash
 NINEROUTER_BASE=http://127.0.0.1:20128 \
 NINEROUTER_TOKEN=<local 9Router API key> \
-OLLAMA_PLAN=pro \
+OLLAMA_PLAN=100 \
 node ../.claude/skills/nine-router-setup/scripts/common/test-nine-router.mjs
 ```
 

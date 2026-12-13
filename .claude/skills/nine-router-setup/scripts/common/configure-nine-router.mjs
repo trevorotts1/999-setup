@@ -18,8 +18,8 @@
 //                              OPENROUTER_API_KEY; no direct DeepSeek provider is created.
 //   NINEROUTER_CLI_TOKEN       (optional) machine-local x-9r-cli-token; preferred over the
 //                              dashboard password when it works, password is the fallback
-//   OLLAMA_PLAN                free|pro|max
-//   AGNES_PLAN                 starter|plus|pro
+//   OLLAMA_PLAN                20|100 (N9 canonical; legacy free/pro/max normalized)
+//   AGNES_PLAN                 free|40|100 (N9 canonical; legacy starter/plus/pro normalized)
 //   DEEPSEEK_FLASH_VARIANT     (optional) ollama-0731 override
 //
 // Outputs a JSON report on stdout with NO secrets.
@@ -32,12 +32,18 @@
 // Members with no key are omitted from every combo (no Agnes key = no Agnes member).
 
 import { execFileSync } from "node:child_process";
-import { NineRouterClient } from "./nine-router-api.mjs";
+import { NineRouterClient, DEFAULT_INITIAL_PASSWORD } from "./nine-router-api.mjs";
 import { ensureKvModel, LEVELS } from "./ensure-reasoning.mjs";
+import { isKnownModel, unrecognizedModelWarning } from "./model-id.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
-const PLAN = process.env.OLLAMA_PLAN || "pro";
-const AGNES_PLAN = process.env.AGNES_PLAN || "starter";
+// N9: canonical plan vocabulary (credential-contract.md + capacity-resolver.sh):
+// OLLAMA_PLAN 20|100, AGNES_PLAN free|40|100. Legacy words normalize here too
+// so a direct helper invocation with an old API docs.md still agrees.
+const PLAN_RAW = process.env.OLLAMA_PLAN || "100";
+const PLAN = PLAN_RAW === "free" ? "20" : (PLAN_RAW === "pro" || PLAN_RAW === "max") ? "100" : PLAN_RAW;
+const AGNES_PLAN_RAW = process.env.AGNES_PLAN || "free";
+const AGNES_PLAN = AGNES_PLAN_RAW === "starter" ? "free" : AGNES_PLAN_RAW === "plus" ? "40" : AGNES_PLAN_RAW === "pro" ? "100" : AGNES_PLAN_RAW;
 const FLASH_VARIANT = process.env.DEEPSEEK_FLASH_VARIANT || "";
 const OVERRIDE_0731 = FLASH_VARIANT === "ollama-0731";
 const DS_ROUTE = process.env.NINE_DEEPSEEK_ROUTE || "direct";
@@ -49,10 +55,9 @@ const RESOLVED_ROUTES = {};
 
 function planToConcurrency(plan) {
   switch (plan) {
-    case "free": return 1;
-    case "max": return 8;
-    case "pro":
-    default: return 2;
+    case "20": case "free": return 2;
+    case "100": case "max": case "pro":
+    default: return 8;
   }
 }
 
@@ -82,9 +87,14 @@ function resolvePython() {
   }
 }
 
-// node:sqlite is only available on Node 22.5+; the import fails on older Node,
-// so it is optional here and only used when it exists.
-import sqlite from "node:sqlite";
+// node:sqlite is only available on Node 22.5+; a STATIC import of it fails
+// hard on older Node (ERR_UNKNOWN_BUILTIN_MODULE) before any fallback can
+// run — CI's Node 20 proved that (QC round-2 CI catch). Load it dynamically
+// at module scope instead: absent module -> hasNodeSqlite false, python
+// fallback below carries registration. The top-level await is safe here
+// (ESM entry, no importer waits on the namespace synchronously).
+let sqlite = null;
+try { sqlite = (await import("node:sqlite")).default; } catch { sqlite = null; }
 const hasNodeSqlite = !!sqlite;
 
 // Merge the reasoning guard into a stored kv row value (never a bare template):
@@ -204,6 +214,7 @@ async function main() {
   // Prefer the machine-local CLI token when one is supplied and accepted; fall back
   // to the dashboard password (default path, unchanged).
   let login = null;
+  let dashboardPw = null;
   let authPath = "dashboard-password";
   if (process.env.NINEROUTER_CLI_TOKEN) {
     client.useCliToken(process.env.NINEROUTER_CLI_TOKEN);
@@ -217,21 +228,47 @@ async function main() {
     }
   }
   if (!login) {
-    const pw = process.env.NINEROUTER_DASHBOARD_PW;
-    if (!pw) err("NINEROUTER_DASHBOARD_PW not set");
-    login = await client.login(pw).catch((e) =>
+    dashboardPw = process.env.NINEROUTER_DASHBOARD_PW;
+    if (!dashboardPw) err("NINEROUTER_DASHBOARD_PW not set");
+    login = await client.login(dashboardPw).catch((e) =>
       err(`dashboard login failed: ${e.message}. If you changed the dashboard password, re-run with NINEROUTER_DASHBOARD_PW=<your password>.`)
     );
     if (!login.success) err("dashboard login rejected");
   }
 
-  // No password rotation: the user owns the dashboard password and manages it
-  // themselves. mustChangePassword stays an ADVISORY flag only — the completion
-  // message tells the user the default stays and they change it themselves in
-  // the dashboard.
-
+  // N10: set a real dashboard password when the box still runs the factory
+  // default. PATCH /api/settings {newPassword, currentPassword} (verified in
+  // the 0.6.1 settings route: hashes newPassword when currentPassword checks
+  // out; with no stored password any currentPassword other than the factory
+  // default is refused, so the factory default is sent). The generated
+  // password arrives via env (NINEROUTER_SET_PASSWORD, set by setup-macos.sh
+  // from Keychain/0600-file storage) and is NEVER printed here — the report
+  // carries hasPassword only. A box whose owner already changed the password
+  // (login above used it, mustChangePassword false) is left untouched: this
+  // is first-run hardening, not rotation. Local-only bind (127.0.0.1) is
+  // enforced by setup before this runs.
   const report = { providers: {}, combos: {}, capacity: {}, routes: {}, plan: { ollama: PLAN, agnes: AGNES_PLAN }, auth: authPath, deepseekRoute: DS_ROUTE };
   const settings = await client.getSettings();
+  // Real 9Router (verified 0.6.1 live) returns `hasPassword` on
+  // /api/settings and NO `password` key — reading settings.password made
+  // every box report hasPassword:false and falsely claim "factory default
+  // still in effect" on owner boxes (QC round 3). Read the real field;
+  // keep the legacy key as a fallback for older routers only.
+  report.hasPassword = !!(settings.hasPassword ?? settings.password);
+  const wantedPw = process.env.NINEROUTER_SET_PASSWORD || "";
+  if (!report.hasPassword && wantedPw && authPath === "dashboard-password") {
+    try {
+      await client.patchSettings({ newPassword: wantedPw, currentPassword: dashboardPw || DEFAULT_INITIAL_PASSWORD });
+      report.hasPassword = true;
+      report.dashboardPasswordSet = "set (stored by setup, never printed)";
+    } catch (e) {
+      report.dashboardPasswordSet = `failed: ${e.message}`;
+    }
+  } else if (!report.hasPassword) {
+    report.dashboardPasswordSet = "skipped (no NINEROUTER_SET_PASSWORD supplied; factory default still in effect)";
+  } else {
+    report.dashboardPasswordSet = "kept (owner-set password untouched)";
+  }
 
   // 2. Create/reuse the local API key.
   let apiKey = null;
@@ -330,6 +367,31 @@ async function main() {
     // ollama-CUSTOM connection default model (kimi-k2.6, the vision lane).
     const ollamaConn = providers.find((p) => p.provider === "ollama");
     report.providers.ollama += `, defaultModel=${await ensureDefaultModel(ollamaConn, "kimi-k2.6")}`;
+  }
+
+  // Agnes: built-in provider connection FIRST (N2), then the custom node.
+  // 9Router 0.6.2 ships a built-in `agnes` provider; the `agnes/` prefix
+  // resolves to IT, not to the custom node below, and 404s with
+  // "No active credentials for provider: agnes" until a built-in connection
+  // holding the key exists. On older routers with no built-in agnes slug
+  // this create can fail — that is non-fatal (the custom node still serves
+  // agnes/* there), recorded honestly in the report.
+  if (agnesKey) {
+    try {
+      const builtIn = providers.find((p) => p.provider === "agnes");
+      if (builtIn) {
+        await client.updateProvider(builtIn.id, { provider: "agnes", apiKey: agnesKey, name: "Agnes AI (built-in)" });
+        report.providers.agnesBuiltin = "reused (key refreshed)";
+      } else {
+        await client.createProvider({ provider: "agnes", apiKey: agnesKey, name: "Agnes AI (built-in)" });
+        report.providers.agnesBuiltin = "created";
+        await refreshProviders();
+      }
+      const agnesBuiltinConn = providers.find((p) => p.provider === "agnes");
+      report.providers.agnesBuiltin += `, defaultModel=${await ensureDefaultModel(agnesBuiltinConn, "agnes-2.5-flash")}`;
+    } catch (e) {
+      report.providers.agnesBuiltin = `unavailable: ${e.message} (custom node below still serves agnes/* on routers without the built-in)`;
+    }
   }
 
   // Agnes: custom OpenAI-compatible node + paired connection.
@@ -587,7 +649,7 @@ async function main() {
   RESOLVED_ROUTES.sonnet = "sonnet-chain";  // Sonnet → sonnet-chain (primary: Agnes 2.5 Flash; fallback: DS Flash+max)
   RESOLVED_ROUTES.haiku = "haiku-chain";  // Haiku → haiku-chain (primary: DS Light = DeepSeek v4 Flash, thinking OFF; fallback: Agnes 2.5 Flash)
   RESOLVED_ROUTES.subagent = OVERRIDE_0731 ? overrideFlash : mDsHeavy;
-  if (ollamaKey) RESOLVED_ROUTES.vision = olKimi;  // keep
+  if (ollamaKey) RESOLVED_ROUTES.vision = olKimi;  // default; corrected to the real setting below (N11 session)
   if (mAgnes) RESOLVED_ROUTES.haikuFallback = agFlash;  // Haiku fallback lane (Agnes AI), carried through to routing state
   report.resolvedRoutes = RESOLVED_ROUTES;
 
@@ -657,7 +719,20 @@ async function main() {
   for (const [lane, route] of Object.entries(RESOLVED_ROUTES)) {
     if (typeof route !== "string") continue;
     if (route.includes("/")) continue; // raw provider model — covered above
-    if (comboNames.includes(route)) continue; // matches a combo created this run
+    // N10: a suffixed lane name (opus-chain[1m]) is the combo it names with
+    // the 1M marker — known here once suffixes are stripped. model-id.mjs
+    // strips the recognized suffixes on BOTH sides (one parser, no verbatim
+    // compare). The configure report records the SAME verdict via
+    // unrecognizedModelWarning into report.modelWarnings, so setup output
+    // never prints `unrecognized_model` for a suffixed lane (QC round 3).
+    // Boundary, stated plainly: the warning seen on Angela's box was
+    // observed at claude-nine launch; no emitter exists in this repo
+    // (searched launcher, guards, configure — see model-id.mjs header), so
+    // that launch-time line belongs to the harness/router side. What this
+    // repo owns — every in-repo compare and report — is suffix-tolerant.
+    if (isKnownModel(route, comboNames)) continue; // matches a combo created this run (suffixes ignored)
+    const warn = unrecognizedModelWarning(route, comboNames);
+    if (warn) (report.modelWarnings ||= []).push(warn);
     err(
       `route "${lane}" resolves to "${route}", which is neither a provider model nor a combo created this run (combos created: ${comboNames.join(", ") || "none"})`
     );
@@ -675,18 +750,38 @@ async function main() {
     },
   };
   // Merge into what the router already holds: strategies of kept combos stay as found.
-  const comboStrategies = { ...((await client.getSettings()).comboStrategies || {}) };
+  const settingsBeforePatch = await client.getSettings();
+  const comboStrategies = { ...(settingsBeforePatch.comboStrategies || {}) };
   for (const n of touchedCombos) comboStrategies[n] = wantStrategies[n];
+  // N7: merge into the router's existing capacityAdapter — a re-run must
+  // never reset the owner's vision/audio/pdf/video choices. Only lanes the
+  // router does not hold yet get the setup default; lanes it holds (even
+  // disabled ones the owner set) are kept byte-for-byte.
+  const existingCapacity = settingsBeforePatch.capacityAdapter || {};
+  const capacityFallback = {
+    vision: ollamaKey ? { enabled: true, roundRobin: false, models: [olKimi] } : { enabled: false, roundRobin: false, models: [] },
+    pdf: { enabled: false, roundRobin: false, models: [] },
+    audioInput: { enabled: false, roundRobin: false, models: [] },
+    videoInput: { enabled: false, roundRobin: false, models: [] },
+  };
+  const mergedCapacity = { ...existingCapacity };
+  for (const lane of Object.keys(capacityFallback)) {
+    if (mergedCapacity[lane] === undefined) mergedCapacity[lane] = capacityFallback[lane];
+  }
+  report.capacityPreserved = Object.keys(existingCapacity).filter((k) => mergedCapacity[k] === existingCapacity[k]);
+  // N11: the session file must follow the REAL vision setting. RESOLVED_ROUTES
+  // was seeded with the kimi default above; when the owner kept a different
+  // vision model list (preserved lane), the session route is the first model
+  // of that list — never the stale default.
+  const liveVision = mergedCapacity.vision && Array.isArray(mergedCapacity.vision.models) && mergedCapacity.vision.models.length
+    ? mergedCapacity.vision.models[0] : RESOLVED_ROUTES.vision;
+  if (typeof liveVision === "string" && liveVision) RESOLVED_ROUTES.vision = liveVision;
+  report.resolvedRoutes = { ...RESOLVED_ROUTES };
   const patch = {
     comboStrategy: "fallback",
     comboStickyRoundRobinLimit: 1,
     comboStrategies,
-    capacityAdapter: {
-      vision: ollamaKey ? { enabled: true, roundRobin: false, models: [olKimi] } : { enabled: false, roundRobin: false, models: [] },
-      pdf: { enabled: false, roundRobin: false, models: [] },
-      audioInput: { enabled: false, roundRobin: false, models: [] },
-      videoInput: { enabled: false, roundRobin: false, models: [] },
-    },
+    capacityAdapter: mergedCapacity,
     tunnelEnabled: false,
     tailscaleEnabled: false,
     tunnelDashboardAccess: false,
@@ -723,6 +818,91 @@ async function main() {
   ];
   if (agnesKey) probes.push(["agnes", `${agPrefix}/agnes-2.5-flash`]);
   else report.verified.agnes = "skipped - no AGNES_API_KEY (Agnes members omitted from every combo)";
+
+  // 9a. Served-listing verification (N6): the values clients see come from
+  //     /v1/models, NOT the kv store. A kv row can be perfect while the
+  //     served listing still carries catalog defaults (Nemotron 128k, Agnes
+  //     reasoning off, Ollama 1000000 instead of 1048576). Read the served
+  //     listing and record, per expected model, the window + reasoning it
+  //     actually serves. A mismatch is recorded (never hidden) — the chunk
+  //     catalog fix (fix-9router-catalog.mjs + ensure-reasoning.mjs) is the
+  //     path that makes served values right, applied by setup/launcher,
+  //     and this probe proves it landed. Shape-tolerant: field names vary
+  //     across router versions (contextWindow/context_window/max_model_len,
+  //     reasoning/capabilities.reasoning).
+  // Served shape (verified in the 0.6.1 bundle, /api/models route):
+  // { id, fullModel, routedModel, caps:{vision,search,reasoning,
+  // contextWindow,maxOutput}, thinking_levels? } — plus the OpenAI
+  // /v1/models shape { id, ... } on the gateway surface. Read caps first,
+  // then the flat fields, so either surface proves the same thing.
+  const servedWindow = (m) => {
+    if (!m || typeof m !== "object") return null;
+    for (const bag of [m.caps, m.capabilities, m]) {
+      if (!bag || typeof bag !== "object") continue;
+      for (const k of ["contextWindow", "context_window", "max_model_len", "contextLength"]) {
+        if (typeof bag[k] === "number") return bag[k];
+      }
+    }
+    return null;
+  };
+  const servedReasoning = (m) => {
+    if (!m || typeof m !== "object") return null;
+    for (const bag of [m.caps, m.capabilities, m]) {
+      if (bag && typeof bag === "object" && typeof bag.reasoning === "boolean") return bag.reasoning;
+    }
+    const compat = m.compat && typeof m.compat === "object" ? m.compat : {};
+    if (compat.supportedReasoningEfforts !== undefined) return true;
+    if (Array.isArray(m.thinking_levels) && m.thinking_levels.length) return true;
+    return null;
+  };
+  report.served = {};
+  try {
+    const served = await client.listServedModels();
+    const byId = new Map();
+    for (const m of served) {
+      const id = m && (m.id || m.name);
+      if (typeof id === "string") byId.set(id, m);
+    }
+    const expectWindow = {
+      "agnes/agnes-2.5-flash": 256000,
+      "agnes/agnes-2.5-pro": 256000,
+      "ollama/glm-5.2": 1000000,
+      "ollama/kimi-k2.6": 262144,
+      "ollama/gemma4:31b": 262144,
+      "ollama/deepseek-v4.1-flash": 1048576,
+      "ollama/glm-5.3-flash": 1048576,
+      "ollama/glm-5.3-flash:cloud": 1048576,
+      "ollama/mimo-v2.6-flash": 1048576,
+      "ollama/mimo-v2.6-flash:cloud": 1048576,
+      "openrouter/nvidia/nemotron-3.5-super-vl:free": 1000000,
+      "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 256000,
+    };
+    for (const [id, want] of Object.entries(expectWindow)) {
+      const provider = id.split("/")[0];
+      if ((provider === "agnes" && !agnesKey) || (provider === "ollama" && !ollamaKey) || (provider === "openrouter" && !openrouterKey)) continue;
+      const m = byId.get(id);
+      if (!m) { report.served[id] = "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"; continue; }
+      const got = servedWindow(m);
+      const rsn = servedReasoning(m);
+      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}`;
+    }
+    // N6 (QC round 3): machine-readable counts so setup completion reports
+    // can surface MISMATCH/not-listed verdicts without re-parsing strings.
+    {
+      const vals = Object.values(report.served);
+      report.servedSummary = {
+        ok: vals.filter((v) => typeof v === "string" && v.includes(" ok")).length,
+        mismatch: vals.filter((v) => typeof v === "string" && v.includes("MISMATCH")).length,
+        notListed: vals.filter((v) => typeof v === "string" && v.includes("not-listed")).length,
+      };
+    }
+    // N2 proof: agnes/* must resolve to a credentialed provider. The chat
+    // probe below already exercises it; record the built-in connection state.
+    if (agnesKey) report.served["agnes-builtin-connection"] = report.providers.agnesBuiltin || "unreported";
+  } catch (e) {
+    report.served.error = `served listing unreadable: ${e.message}`;
+    report.servedSummary = { ok: 0, mismatch: 0, notListed: 0, error: report.served.error };
+  }
   for (const [name, route] of probes) {
     try {
       const r = await client.chat(route, { maxTokens: 16, prompt: "ok" });
@@ -842,8 +1022,20 @@ async function main() {
   // compact JSON line. Line-based extractors on both platforms parse exactly this
   // line; pretty-printed/nested JSON must NOT be emitted here (nested braces
   // break sed-range and PowerShell line-filter parsing).
+  // N6 residual: a served MISMATCH must surface from THIS helper too, not only
+  // in a later completion-report note — stderr names it and the exit code is
+  // nonzero so callers that check rc fail loudly. Setup runs its catalog fix
+  // before configure; if served still drifts, that is a real failure.
+  const servedBad = report.servedSummary && (report.servedSummary.mismatch > 0 || report.servedSummary.notListed > 0 || report.servedSummary.error);
+  if (servedBad) {
+    console.error(`configure-nine-router: WARNING: served model windows mismatch (live /v1/models): ok=${report.servedSummary.ok} mismatch=${report.servedSummary.mismatch} not-listed=${report.servedSummary.notListed}${report.servedSummary.error ? ` error=${report.servedSummary.error}` : ""}`);
+    for (const [id, v] of Object.entries(report.served || {})) {
+      if (typeof v === "string" && (v.includes("MISMATCH") || v.includes("not-listed"))) console.error(`configure-nine-router:   ${id}: ${v}`);
+    }
+  }
   console.log("===999-CONFIG-REPORT===");
   console.log(JSON.stringify(report));
+  if (servedBad) process.exitCode = 4;
 }
 
 main().catch((e) => {

@@ -47,8 +47,13 @@
 #       Claude Code self-update command, never reinstalls Claude Code — the
 #       operator decides when to update, never this script.
 #   P2  read-only inspection of running Claude/tmux work. Observation only.
-#   P3  timestamped backup of EVERY targeted settings file, ONE PER ROOT; never
-#       overwrites a backup, and every backup path is printed in the report.
+#   P3  N8: NO backup by default (no backups without asking). With
+#       NINE_BACKUP_SETTINGS=1, a timestamped backup of EVERY targeted
+#       settings file, ONE PER ROOT; never overwrites a backup, and every
+#       backup path is printed in the report. Validation without a backup
+#       file compares against a snapshot held in memory only (see P9) and a
+#       failed validation cannot restore — it reports INVALID and leaves the
+#       file for inspection; opt in when you need the restore guarantee.
 #   P4  MERGE "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" into the existing
 #       "env" object of EVERY root — add/update ONLY that key — and MERGE
 #       top-level "workflowSizeGuideline": "unrestricted" into every root
@@ -80,7 +85,8 @@
 #       the same way P0 proves one — by RUNNING `tmux -V` — so a `brew install`
 #       that reports success while leaving nothing runnable is caught at this
 #       step and reported as ABSENT rather than believed.
-#   P7  timestamped backup of ~/.tmux.conf when it exists.
+#   P7  timestamped backup of ~/.tmux.conf when it exists — same N8 opt-in
+#       (NINE_BACKUP_SETTINGS=1); default makes no backup copy.
 #   P8  ensure the three Claude Code tmux lines exist, idempotently, never
 #       duplicated, never replacing an existing conflicting choice. Written
 #       even when tmux is absent, so a later `brew install tmux` needs no
@@ -182,7 +188,8 @@ ROOT_LABEL=()        # "CLAUDE ROOT" / "CLAUDE-NINE ROOT"
 ROOT_PATH=()         # absolute settings.json path
 ROOT_KIND=()         # claude | nine
 ROOT_BACKUP=()       # display string for the report
-ROOT_BACKUP_PATHS=() # the real backup file path, or "" when none was needed
+ROOT_BACKUP_PATHS=() # the real backup file path, or "" when none was needed/made
+ROOT_PRE_JSON=()     # in-memory pre-merge snapshot (validation only, never a file)
 ROOT_JSON=()
 ROOT_FLAG=()
 ROOT_MODE=()
@@ -366,6 +373,7 @@ add_root() {
   ROOT_KIND[$ROOT_COUNT]="$3"
   ROOT_BACKUP[$ROOT_COUNT]="N/A"
   ROOT_BACKUP_PATHS[$ROOT_COUNT]=""
+  ROOT_PRE_JSON[$ROOT_COUNT]=""
   ROOT_JSON[$ROOT_COUNT]="NOT VALIDATED"
   ROOT_FLAG[$ROOT_COUNT]="NOT CONFIRMED"
   ROOT_MODE[$ROOT_COUNT]="NOT CONFIRMED"
@@ -476,14 +484,17 @@ merge_settings() {
   '
 }
 
-# validate_settings <settings path> <backup path or ""> <write teammateMode 0|1>
+# validate_settings <settings path> <before path or ""> <write teammateMode 0|1>
+#   [before-json]
 # P9, per root. Valid JSON, the configured key(s) exactly right, and every leaf
-# value that existed in that root's backup still present and unchanged (model
-# aliases, routing, env vars, permissions, hooks, MCP, provider config — all of
-# it). Also proves no model key was introduced.
+# value that existed in that root's BEFORE snapshot still present and unchanged
+# (model aliases, routing, env vars, permissions, hooks, MCP, provider config —
+# all of it). The before snapshot is the backup file when NINE_BACKUP_SETTINGS=1,
+# else the in-memory pre-merge text captured at P3 (no file is written). Also
+# proves no model key was introduced.
 # exit 0 clean; exit 4 with a named reason on stderr.
 validate_settings() {
-  SETTINGS_PATH="$1" BACKUP_PATH="${2:-}" WRITE_MODE="${3:-1}" FLAG_KEY="$FLAG_KEY" \
+  SETTINGS_PATH="$1" BACKUP_PATH="${2:-}" WRITE_MODE="${3:-1}" BEFORE_JSON="${4:-}" FLAG_KEY="$FLAG_KEY" \
   FLAG_VALUE="$FLAG_VALUE" TEAMMATE_MODE="$TEAMMATE_MODE" WFSIZE_KEY="$WFSIZE_KEY" \
   WFSIZE_VALUE="$WFSIZE_VALUE" CAP_KEY="$CAP_KEY" CAP_VALUE="$CAP_VALUE" "$NODE" -e '
     const fs = require("fs");
@@ -516,6 +527,10 @@ validate_settings() {
     if (bak) {
       try { old = readJson(bak); }
       catch (e) { console.error("BACKUP_UNREADABLE: " + e.message); process.exit(4); }
+    } else if (process.env.BEFORE_JSON) {
+      // N8 default path: before snapshot held in memory only (no backup file).
+      try { old = JSON.parse(process.env.BEFORE_JSON); }
+      catch (e) { console.error("BACKUP_UNREADABLE: " + e.message); process.exit(4); }
     }
     // MODEL SOVEREIGNTY: prove this run did not introduce a model key. Without
     // a backup the file was created by this run, so the key must be absent.
@@ -524,7 +539,7 @@ validate_settings() {
     if (!oldHadModel && hasOwn(cur, "teammateDefaultModel")) {
       console.error("MODEL_KEY_WRITTEN"); process.exit(4);
     }
-    if (bak) {
+    if (bak || process.env.BEFORE_JSON) {
       const leaves = (o, prefix, out) => {
         if (o !== null && typeof o === "object") {
           if (Array.isArray(o)) {
@@ -783,16 +798,26 @@ main() {
   # Regardless of what was found: ASSUME ACTIVE WORK MUST BE PRESERVED.
 
   # ---- P3. BACK UP CLAUDE CODE SETTINGS — PER ROOT -------------------------
+  # N8: no file backup by default. Capture the pre-merge text in memory for
+  # P9 validation; write a backup file only with NINE_BACKUP_SETTINGS=1.
   local B
   i=0
   while [ "$i" -lt "$ROOT_COUNT" ]; do
     mkdir -p "$(dirname "${ROOT_PATH[$i]}")"
     if [ -f "${ROOT_PATH[$i]}" ]; then
-      B="$(make_backup "${ROOT_PATH[$i]}")"
-      ROOT_BACKUP_PATHS[$i]="$B"
-      ROOT_BACKUP[$i]="$B"
-      log "${ROOT_LABEL[$i]} settings backup: $B"
+      ROOT_PRE_JSON[$i]="$(cat "${ROOT_PATH[$i]}")"
+      if [ "${NINE_BACKUP_SETTINGS:-}" = "1" ]; then
+        B="$(make_backup "${ROOT_PATH[$i]}")"
+        ROOT_BACKUP_PATHS[$i]="$B"
+        ROOT_BACKUP[$i]="$B"
+        log "${ROOT_LABEL[$i]} settings backup: $B"
+      else
+        ROOT_BACKUP_PATHS[$i]=""
+        ROOT_BACKUP[$i]="none (N8 opt-in off; pre-merge held in memory for validation only)"
+        log "${ROOT_LABEL[$i]}: no settings backup (NINE_BACKUP_SETTINGS!=1)"
+      fi
     else
+      ROOT_PRE_JSON[$i]=""
       ROOT_BACKUP_PATHS[$i]=""
       ROOT_BACKUP[$i]="N/A (no settings.json existed at this root; a new one was created)"
       log "${ROOT_LABEL[$i]}: no settings.json at ${ROOT_PATH[$i]} — a new one will be created"
@@ -866,9 +891,12 @@ main() {
   fi
 
   # ---- P7. BACK UP TMUX CONFIGURATION --------------------------------------
-  if [ -f "$TMUX_CONF" ]; then
+  if [ -f "$TMUX_CONF" ] && [ "${NINE_BACKUP_SETTINGS:-}" = "1" ]; then
     R_TMUX_CONF_BACKUP="$(make_backup "$TMUX_CONF")"
     log "tmux config backup: $R_TMUX_CONF_BACKUP"
+  elif [ -f "$TMUX_CONF" ]; then
+    R_TMUX_CONF_BACKUP="none (N8 opt-in off)"
+    log "tmux config backup: none (NINE_BACKUP_SETTINGS!=1)"
   fi
 
   # ---- P8. CONFIGURE TMUX FOR CLAUDE CODE ----------------------------------
@@ -923,7 +951,7 @@ main() {
   while [ "$i" -lt "$ROOT_COUNT" ]; do
     VALID_RC=0
     set +e
-    VALID_OUT="$(validate_settings "${ROOT_PATH[$i]}" "${ROOT_BACKUP_PATHS[$i]}" "$WRITE_TEAMMATE_MODE" 2>&1)"
+    VALID_OUT="$(validate_settings "${ROOT_PATH[$i]}" "${ROOT_BACKUP_PATHS[$i]}" "$WRITE_TEAMMATE_MODE" "${ROOT_PRE_JSON[$i]:-}" 2>&1)"
     VALID_RC=$?
     set -e
     # Test-only seam: --selftest uses it to prove the restore path really restores.
@@ -1321,7 +1349,7 @@ REPORT
 # ---------------------------------------------------------------------------
 
 selftest() {
-  local box fake nobin rc fails=0 total=10
+  local box fake nobin rc fails=0 total=11
   box="$(mktemp -d "${TMPDIR:-/tmp}/enable-agent-teams-selftest.XXXXXX")"
   fake="$box/bin"
   nobin="$box/nobin"
@@ -1353,8 +1381,11 @@ FAKETMUX
   # so an inherited AGENT_TEAMS_* variable in the caller's environment can never
   # steer a selftest case at a real file.
   st_run() { # st_run <home> [extra args...] — single-root, fake tmux present
+    # N8: selftest runs opt in so backup/restore cases keep their files; the
+    # dedicated case 11 proves the default writes zero backup files.
     local h="$1"; shift
     HOME="$h" CLAUDE_BIN="$fake/claude" NODE_BIN="$NODE_T" PATH="$fake:$PATH" \
+      NINE_BACKUP_SETTINGS="${NINE_BACKUP_SETTINGS:-1}" \
       AGENT_TEAMS_SETTINGS="$h/.claude/settings.json" \
       AGENT_TEAMS_TMUX_CONF="$h/.tmux.conf" AGENT_TEAMS_NINE_SETTINGS="$h/.claude-nine/settings.json" \
       AGENT_TEAMS_BACKUP_STAMP="" AGENT_TEAMS_FORCE_VALIDATION_FAILURE="" \
@@ -1364,6 +1395,7 @@ FAKETMUX
   st_run_multi() { # st_run_multi <home> [extra args...] — DEFAULT multi-root
     local h="$1"; shift
     HOME="$h" CLAUDE_BIN="$fake/claude" NODE_BIN="$NODE_T" PATH="$fake:$PATH" \
+      NINE_BACKUP_SETTINGS="${NINE_BACKUP_SETTINGS:-1}" \
       AGENT_TEAMS_SETTINGS="" \
       AGENT_TEAMS_TMUX_CONF="$h/.tmux.conf" AGENT_TEAMS_NINE_SETTINGS="$h/.claude-nine/settings.json" \
       AGENT_TEAMS_BACKUP_STAMP="" AGENT_TEAMS_FORCE_VALIDATION_FAILURE="" \
@@ -1423,6 +1455,7 @@ JSON
   printf 'DECOY-DO-NOT-TOUCH\n' > "$decoy"
   rc=0
   HOME="$h3" CLAUDE_BIN="$fake/claude" NODE_BIN="$NODE_T" PATH="$fake:$PATH" \
+    NINE_BACKUP_SETTINGS=1 \
     AGENT_TEAMS_SETTINGS="$h3/.claude/settings.json" \
     AGENT_TEAMS_TMUX_CONF="$h3/.tmux.conf" AGENT_TEAMS_NINE_SETTINGS="$h3/.claude-nine/settings.json" \
     AGENT_TEAMS_BACKUP_STAMP="$stamp" \
@@ -1467,6 +1500,7 @@ JSON
   cp "$h5/.claude/settings.json" "$h5/original.json"
   rc=0
   HOME="$h5" CLAUDE_BIN="$fake/claude" NODE_BIN="$NODE_T" PATH="$fake:$PATH" \
+    NINE_BACKUP_SETTINGS=1 \
     AGENT_TEAMS_SETTINGS="$h5/.claude/settings.json" \
     AGENT_TEAMS_TMUX_CONF="$h5/.tmux.conf" AGENT_TEAMS_NINE_SETTINGS="$h5/.claude-nine/settings.json" \
     AGENT_TEAMS_FORCE_VALIDATION_FAILURE=1 \
@@ -1716,6 +1750,31 @@ BROKENTMUX
     fails=$((fails + 1))
   fi
   chflags nouchg "$h10/.claude/settings.json" 2>/dev/null || true
+
+  # 11. N8 DEFAULT — no opt-in env: ZERO backup files, settings still merged
+  #     and validated (in-memory snapshot). CONTROL: the same fixture with
+  #     NINE_BACKUP_SETTINGS=1 (st_run above) DOES write one backup.
+  local h11="$box/case11"
+  mkdir -p "$h11/.claude"
+  printf '{ "env": { "SENTINEL": "eleven" }, "model": "eleven-model" }\n' > "$h11/.claude/settings.json"
+  printf '# my tmux\nset -g mouse on\n' > "$h11/.tmux.conf"
+  rc=0
+  HOME="$h11" CLAUDE_BIN="$fake/claude" NODE_BIN="$NODE_T" PATH="$fake:$PATH" \
+    NINE_BACKUP_SETTINGS="" \
+    AGENT_TEAMS_SETTINGS="$h11/.claude/settings.json" \
+    AGENT_TEAMS_TMUX_CONF="$h11/.tmux.conf" AGENT_TEAMS_NINE_SETTINGS="$h11/.claude-nine/settings.json" \
+    AGENT_TEAMS_BACKUP_STAMP="" AGENT_TEAMS_FORCE_VALIDATION_FAILURE="" \
+    "$BASH_T" "$SELF" --no-install > "$h11/report.txt" 2> "$h11/log.txt" || rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$(ls "$h11"/.claude/settings.json.backup.* 2>/dev/null)" ] \
+     && [ -z "$(find "$h11" -name '*.backup.*' -print -quit 2>/dev/null)" ] \
+     && SETTINGS="$h11/.claude/settings.json" st_node '
+        const s = JSON.parse(require("fs").readFileSync(process.env.SETTINGS, "utf8"));
+        process.exit(s.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS === "1" && s.env.SENTINEL === "eleven" && s.workflowSizeGuideline === "unrestricted" ? 0 : 1);'; then
+    printf 'PASS  11. N8 default: zero backup files (settings + tmux.conf), merge still validated (exit 0)\n'
+  else
+    printf 'FAIL  11. N8 default zero-backup (exit %s) — see %s\n' "$rc" "$h11/log.txt"
+    fails=$((fails + 1))
+  fi
 
   printf '\nselftest: %s/%s passed\n' "$((total - fails))" "$total"
   if [ "$fails" -eq 0 ]; then

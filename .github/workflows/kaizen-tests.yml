@@ -55,6 +55,14 @@ jobs:
         env:
           REQUIRE_NETWORK: '1'
         run: bash .claude/skills/nine-router-setup/tests/test-9router-nineguards-fleetfix.sh
+      - name: NIN001 configure + reasoning guard (dashboard password set, served windows, :cloud ids)
+        run: bash .claude/skills/nine-router-setup/tests/test-nin001.sh
+      - name: ensure-reasoning + fix-9router-catalog + lvl-caps selftests (N4/N5/N11)
+        run: |
+          node .claude/skills/nine-router-setup/scripts/common/ensure-reasoning.mjs --selftest
+          node .claude/skills/nine-router-setup/scripts/common/fix-9router-catalog.mjs --selftest
+          node .claude/skills/nine-router-setup/scripts/common/fix-9router-lvl-caps.mjs --selftest
+          bash .claude/skills/nine-router-setup/tests/test-ergo-caps-guard.sh
 
   windows-tests:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false

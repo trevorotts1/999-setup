@@ -4,6 +4,7 @@
 Usage: apply.py [--check] [9router_root]. Idempotent: already-patched files are left alone."""
 import sys, os, shutil, time, subprocess
 args=[a for a in sys.argv[1:] if not a.startswith('--')]; CHECK='--check' in sys.argv
+BACKUP=os.environ.get('NINE_BACKUP_ORIG')=='1'  # N8 round 2: opt-in sibling copies
 ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9router')
 MARK='/*toolargs-recovery-v1*/'
 META='{id:b.chatId,created:b.created,model:b.model||j.rP}'
@@ -47,11 +48,12 @@ for i,(old,new) in enumerate(E,1):
     if n!=1: print(f'ANCHOR {i} matched {n} times (need 1) - bundle changed, not patching'); sys.exit(2)
 if CHECK: print('all 4 anchors unique; --check only, nothing written'); sys.exit(0)
 bak=F+'.bak-pre-toolargs-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
-shutil.copy2(F,bak)
+_orig=s
+if BACKUP: shutil.copy2(F,bak)
 for old,new in E: s=s.replace(old,new,1)
 open(F,'w').write(s)
 r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
 if r.returncode!=0:
-    shutil.copy2(bak,F); print('SYNTAX FAIL - restored original from',bak,'\n',r.stderr[:500]); sys.exit(3)
-__prune(F+'.bak-pre-toolargs-')
-print('patched',F,'\nbackup',bak)
+    open(F,'w').write(_orig); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+if BACKUP: __prune(F+'.bak-pre-toolargs-')
+print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))

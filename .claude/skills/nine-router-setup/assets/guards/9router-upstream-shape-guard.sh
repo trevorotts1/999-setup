@@ -30,7 +30,7 @@ _resolve_9router_root() {
   done
   d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
   [ -n "$d" ] && [ -f "$d/package.json" ] && { echo "$d"; return; }
-  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules"}; do
+  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules" "$HOME/.local/share/999/npm/lib/node_modules"}; do
     [ -f "$d/9router/package.json" ] && { echo "$d/9router"; return; }
   done
   echo "$HOME/.npm-global/lib/node_modules/9router"
@@ -66,12 +66,14 @@ for name, fs in found.items():
     for f, (o, n) in fs:
         if check: say(f"WOULD PATCH [{name}]: {os.path.basename(f)}"); continue
         bk = f"{f}.pre-upstream-shape-{stamp}"
-        if not os.path.exists(bk): shutil.copy2(f, bk)
-        t = open(f, encoding="utf-8", errors="surrogateescape").read().replace(o, n, 1)
+        BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
+        if BACKUP and not os.path.exists(bk): shutil.copy2(f, bk)
+        orig = open(f, encoding="utf-8", errors="surrogateescape").read()
+        t = orig.replace(o, n, 1)
         open(f, "w", encoding="utf-8", errors="surrogateescape").write(t)
         if subprocess.run([node, "--check", f], capture_output=True).returncode != 0:
-            shutil.copy2(bk, f); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored from {bk}"); sys.exit(4)
-        say(f"9router-upstream-shape: patched [{name}] {os.path.basename(f)} (backup: {bk})")
+            open(f, "w", encoding="utf-8", errors="surrogateescape").write(orig); print(f"FAIL: node --check rejected {os.path.basename(f)} — restored"); sys.exit(4)
+        say(f"9router-upstream-shape: patched [{name}] {os.path.basename(f)} ({'backup: ' + bk if BACKUP else 'no backup taken'})")
 if check: say("CHECK MODE — nothing was written.")
 PY
 exit $?

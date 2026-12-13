@@ -20,8 +20,8 @@ OLLAMA_API_KEY=replace_with_real_key
 DEEPSEEK_API_KEY=replace_with_real_key
 AGNES_API_KEY=replace_with_real_key
 OPENROUTER_API_KEY=replace_with_real_key
-OLLAMA_PLAN=pro
-AGNES_PLAN=starter
+OLLAMA_PLAN=100
+AGNES_PLAN=100
 ```
 
 | Field | Required | Allowed values |
@@ -30,11 +30,31 @@ AGNES_PLAN=starter
 | `DEEPSEEK_API_KEY` | yes | any non-empty, non-placeholder string |
 | `AGNES_API_KEY` | yes | any non-empty, non-placeholder string |
 | `OPENROUTER_API_KEY` | **optional** | real key, or placeholder/absent = skip OpenRouter |
-| `OLLAMA_PLAN` | yes | `free`, `pro`, `max` |
-| `AGNES_PLAN` | yes | `starter`, `plus`, `pro` |
+| `OLLAMA_PLAN` | yes | `20`, `100` |
+| `AGNES_PLAN` | yes | `free`, `40`, `100` |
+
+> **Single source of truth (N9):** these are the ONE plan vocabularies, shared with
+> spec-protocol's `tools/capacity-resolver.sh` (the capacity interview reads the same
+> values). `OLLAMA_PLAN` is the price tier in dollars (`20`/`100`); `AGNES_PLAN` is the
+> Agnes tier (`free`, or the annual price `40`/`100`). The old `free/pro/max` and
+> `starter/plus/pro` words are retired — setup normalizes them on read (see Mappings).
 
 `OLLAMA_PLAN` is the deterministic source of truth for concurrency. Do **not** attempt to
 discover the plan by saturating Ollama Cloud with concurrent requests.
+
+### Plan mappings (legacy words → canonical, normalized on read)
+
+| Legacy `OLLAMA_PLAN` | Canonical | Concurrency (`concurrency_for_plan`) |
+|---|---|---|
+| `free` | `20` | use 2 of 3 |
+| `pro` | `100` | use 8 of 10 |
+| `max` | `100` | use 8 of 10 |
+
+| Legacy `AGNES_PLAN` | Canonical |
+|---|---|
+| `starter` | `free` |
+| `plus` | `40` |
+| `pro` | `100` |
 
 ## Parser rules
 

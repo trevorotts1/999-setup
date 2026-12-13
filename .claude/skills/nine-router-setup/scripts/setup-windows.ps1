@@ -150,33 +150,54 @@ function Ensure-WingetPackage([string]$id, [string]$cmd) {
     return (Test-Runs $cmd @('--version'))
 }
 
+# N9: ONE plan vocabulary (credential-contract.md + capacity-resolver.sh):
+# OLLAMA_PLAN=20|100, AGNES_PLAN=free|40|100. Legacy words normalize on read.
+function Normalize-Plans($creds) {
+    if ($creds['OLLAMA_PLAN'] -eq 'free') { $creds['OLLAMA_PLAN'] = '20' }
+    elseif ($creds['OLLAMA_PLAN'] -in @('pro','max')) { $creds['OLLAMA_PLAN'] = '100' }
+    switch ($creds['AGNES_PLAN']) {
+        'starter' { $creds['AGNES_PLAN'] = 'free' }
+        'plus' { $creds['AGNES_PLAN'] = '40' }
+        'pro' { $creds['AGNES_PLAN'] = '100' }
+    }
+    return $creds
+}
+
 function Get-Concurrency([string]$plan) {
-    switch ($plan) { 'free' { 1 } 'max' { 8 } default { 2 } }
+    switch ($plan) { '20' { 2 } '100' { 8 } default { 8 } }
 }
 
 # Ensure-Pillow - Pillow for the bundled blackceo-signature-page skill, whose
 # PDF review (scripts/combine_review_pdf.py, tests/test_scripts.py) imports it.
-# Order form: `py -m pip install Pillow` (the PEP 668 --break-system-packages
-# problem is macOS/Homebrew, not Windows, so it is never used here either).
-# Falls back to `python -m pip install Pillow` only when the `py` launcher is
-# absent, and never returns a status it did not prove by a real import.
+# N10: target the shared pydeps folder (%USERPROFILE%\.claude\pydeps\py<X.Y>,
+# override $env:OC_PYDEPS_DIR) — the same contract ensure_jsonschema uses and
+# the folder the signature skill puts first on sys.path. A plain/`--user`
+# install into a managed interpreter is refused (PEP 668); `--target` is the
+# one form every interpreter accepts. Falls back to `python` only when the
+# `py` launcher is absent, and never returns a status it did not prove by a
+# real import with the pydeps folder on sys.path.
 # Never fatal: a runtime without Pillow is reported BY NAME in the dependency
 # summary so the installing agent sees it before running the PDF test.
 function Ensure-Pillow {
-    if (Test-Runs 'python' @('-c', 'import PIL')) { return 'OK   already importable' }
+    $pyv = (& python -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null) -split '\.'
+    if (-not $pyv -or $pyv.Count -lt 2) { $pyv = @('0','0') }
+    $deps = $env:OC_PYDEPS_DIR
+    if (-not $deps) { $deps = Join-Path $env:USERPROFILE ".claude\pydeps\py$($pyv[0]).$($pyv[1])" }
+    $probe = "import sys; sys.path.insert(0, '$deps'); import PIL; print(PIL.__version__)"
+    if (Test-Runs 'python' @('-B','-c', $probe)) { return "OK   already importable via pydeps ($deps)" }
     $pipExe = $null
     if (Test-Runs 'py' @('-m', 'pip', '--version')) { $pipExe = 'py' }
     elseif (Test-Runs 'python' @('-m', 'pip', '--version')) { $pipExe = 'python' }
     if (-not $pipExe) {
         return 'MISSING - neither py nor python has pip; PDF review of blackceo-signature-page will fail until Pillow is installed'
     }
-    & $pipExe -m pip install Pillow | Out-Host
+    & $pipExe -m pip install --target $deps Pillow | Out-Host
     Refresh-Path
     # The import is the verdict, not the exit code: pip can exit 0 and still
     # leave 'import PIL' failing (a shim, or a path this interpreter does not
     # see), so say exactly that instead of reporting a status not proven.
-    if (Test-Runs 'python' @('-c', 'import PIL')) { return "OK   $pipExe -m pip install Pillow" }
-    return "MISSING - still not importable after '$pipExe -m pip install Pillow'; PDF review of blackceo-signature-page will fail until Pillow is installed"
+    if (Test-Runs 'python' @('-B','-c', $probe)) { return "OK   $pipExe -m pip install --target $deps Pillow" }
+    return "MISSING - still not importable after '$pipExe -m pip install --target $deps Pillow'; PDF review of blackceo-signature-page will fail until Pillow is installed"
 }
 
 # Ensure-Jsonschema - the Black Friday Launcher's ONE third-party runtime
@@ -462,8 +483,9 @@ try {
             Write-Blocker "$k is set to placeholder text in $apiDocs"
         }
     }
-    Validate-Plan $creds['OLLAMA_PLAN'] 'free pro max' 'OLLAMA_PLAN'
-    Validate-Plan $creds['AGNES_PLAN'] 'starter plus pro' 'AGNES_PLAN'
+    $creds = Normalize-Plans $creds
+    Validate-Plan $creds['OLLAMA_PLAN'] '20 100' 'OLLAMA_PLAN'
+    Validate-Plan $creds['AGNES_PLAN'] 'free 40 100' 'AGNES_PLAN'
 
     # OPENROUTER_API_KEY is OPTIONAL: absent/placeholder = skip the lane, never a blocker.
     $openrouterKey = $creds['OPENROUTER_API_KEY']
@@ -586,9 +608,14 @@ try {
         $ErrorActionPreference = 'Continue'
         & $NodeBin (Join-Path $Common 'fix-9router-catalog.mjs') 2>&1 | Out-Host
         $catRc = $LASTEXITCODE
+        # N11 lvl-caps patch: same pre-start window, never fatal.
+        & $NodeBin (Join-Path $Common 'fix-9router-lvl-caps.mjs') 2>&1 | Out-Host
+        $lvlRc = $LASTEXITCODE
         $ErrorActionPreference = $prevEap
         if ($catRc -eq 0 -or $catRc -eq 10) { $DepSummary += '9router fix     OK   catalog limits correct' }
         else { $DepSummary += "9router fix     WARN catalog fix undetermined (exit $catRc) - see above" }
+        if ($lvlRc -eq 0 -or $lvlRc -eq 10) { $DepSummary += '9router fix     OK   lvl-caps patch applied' }
+        else { $DepSummary += "9router fix     WARN lvl-caps patch undetermined (exit $lvlRc) - see above" }
     }
     if (-not $nineBin) { $nineBin = (Get-Command 9router -ErrorAction SilentlyContinue).Source }
     if (-not $nineBin) { Write-Blocker '9router executable could not be resolved.' }
@@ -628,16 +655,37 @@ try {
         if (-not (Test-Path $nineCmd)) { $nineCmd = $nineBin }
         # --host 127.0.0.1 is a security requirement: default binds 0.0.0.0 and
         # exposes the dashboard + /v1 (holding provider keys) to the LAN.
-        $setupRouterProc = Start-Process -FilePath $nineCmd -ArgumentList @('--no-browser','--host','127.0.0.1') -WindowStyle Hidden -PassThru
+        $setupRouterProc = Start-Process -FilePath $nineCmd -ArgumentList @('--no-browser','--host','127.0.0.1','--skip-update') -WindowStyle Hidden -PassThru
         if (-not (Wait-Health)) { Write-Blocker "9Router did not become healthy on $Base" }
     }
 
-    # No dashboard password rotation: the user owns the 9Router dashboard password
-    # and manages it themselves. Honor NINEROUTER_DASHBOARD_PW if the user has
-    # already changed it from the default (parity with setup-macos.sh:294;
-    # without this, a student who changed the password hits an unrecoverable
-    # login blocker whose own error message tells them to set this variable).
-    $dashPw = if ($env:NINEROUTER_DASHBOARD_PW) { $env:NINEROUTER_DASHBOARD_PW } else { '123456' }
+    # N10 (QC round 2): ONE password variable, same rule as macOS. Env wins;
+    # else the stored DPAPI password (~/.9router/dashboard-password.bin via
+    # Protect-LocalState -Action get-dashboard-password) is the login
+    # password; else the factory default logs in and a freshly minted
+    # strong password is handed to configure ONCE via NINEROUTER_SET_PASSWORD
+    # and stored DPAPI-protected. An env-supplied password is the owner's —
+    # never rotated, never stored by setup. Keeping a separate SET variable
+    # while login stayed at 123456 was the re-run lockout (macOS blocker 2);
+    # Windows must not reintroduce it. Values are never printed.
+    $dashPw = $env:NINEROUTER_DASHBOARD_PW
+    $dashPwSet = ''
+    if (-not $dashPw) {
+        try {
+            $storedPw = & (Join-Path $Win 'Protect-LocalState.ps1') -Action get-dashboard-password 2>$null
+            if ($storedPw -and ($storedPw | Select-Object -Last 1).Trim() -ne '123456') { $dashPw = ($storedPw | Select-Object -Last 1).Trim() }
+        } catch { }
+    }
+    if (-not $dashPw) {
+        $dashPw = '123456'
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $pwBytes = New-Object byte[] 24
+        $rng.GetBytes($pwBytes); $rng.Dispose()
+        $dashPwSet = [Convert]::ToBase64String($pwBytes)
+        try {
+            & (Join-Path $Win 'Protect-LocalState.ps1') -Action set-dashboard-password -Token $dashPwSet | Out-Null
+        } catch { }
+    }
 
     # 7. Live model resolution
     # Provider keys must be exported BEFORE resolve-models.mjs runs: it reads
@@ -673,6 +721,7 @@ try {
     # 8. Configure 9Router
     $env:NINEROUTER_BASE = $Base
     $env:NINEROUTER_DASHBOARD_PW = $dashPw
+    $env:NINEROUTER_SET_PASSWORD = $dashPwSet
     # DEEPSEEK_FLASH_VARIANT passes through as set by the user (default empty).
     $env:RESOLVED_MODELS = $resolvedJson
 
@@ -692,22 +741,43 @@ try {
     }
     $report = $cfgArr[$sentinelIdx + 1] | ConvertFrom-Json
 
-    # No dashboard password rotation: the configure helper never changes the
-    # password, so $dashPw stays whatever was passed in (default 123456).
-    # The report's mustChangePassword flag is advisory messaging only.
+    # N10 first-run ordering (QC round 3, mirrors macOS): when configure
+    # just SET the minted password, $dashPw still holds the factory default
+    # ('123456') — the token fetch below would 401 and its fallback was
+    # skipped precisely because the value WAS '123456'. Promote the minted
+    # value to the login password for THIS run the moment the report says
+    # "set". The value lives DPAPI-protected on disk; never printed.
+    # Discard the in-process SET copy after promotion.
+    if ([string]$report.dashboardPasswordSet -like 'set (*' -and $dashPwSet) { $dashPw = $dashPwSet }
+    $dashPwSet = ''
+    Remove-Item Env:NINEROUTER_SET_PASSWORD -ErrorAction SilentlyContinue
 
     # Obtain the local router token (create/reuse) and DPAPI-protect it.
     $env:NINEROUTER_DASHBOARD_PW = $dashPw
+    # Stored-password fallback candidate for the token script (see below).
+    # Read back the DPAPI value; never printed. Empty when none stored.
+    $env:NINEROUTER_STORED_PW = ''
+    try {
+        $storedPwNow = & (Join-Path $Win 'Protect-LocalState.ps1') -Action get-dashboard-password 2>$null
+        if ($storedPwNow) { $env:NINEROUTER_STORED_PW = ($storedPwNow | Select-Object -Last 1).Trim() }
+    } catch { }
     $commonFwd = $Common -replace '\\','/'
     $tokenScript = @'
 import { pathToFileURL } from 'node:url';
 const { NineRouterClient } = await import(pathToFileURL(process.env.COMMON_DIR + '/nine-router-api.mjs').href);
 const c = new NineRouterClient(process.env.NINEROUTER_BASE);
 let ok = (await c.login(process.env.NINEROUTER_DASHBOARD_PW).catch(() => null))?.success;
-// Idempotent-rerun fallback: a password that did not rotate (or was already
-// rotated on an earlier run) must not fail the token fetch on login.
+// Fallbacks both directions (QC round 3): stored password first; if it
+// fails and is not the factory default, try '123456' (a box configure
+// never rotated). If the login value IS '123456', try the stored DPAPI
+// password handed in via env — covers a first run where configure set
+// the minted password and this process still holds the factory default
+// (the ps1 side normally promotes it above; belt and braces).
 if (!ok && process.env.NINEROUTER_DASHBOARD_PW !== '123456') {
   ok = (await c.login('123456').catch(() => null))?.success;
+}
+if (!ok && process.env.NINEROUTER_DASHBOARD_PW === '123456' && process.env.NINEROUTER_STORED_PW && process.env.NINEROUTER_STORED_PW !== '123456') {
+  ok = (await c.login(process.env.NINEROUTER_STORED_PW).catch(() => null))?.success;
 }
 if (!ok) throw new Error('dashboard login failed');
 const keys = await c.listKeys();
@@ -797,6 +867,7 @@ else {
     Copy-Item -Force (Join-Path $Common 'fix-9router-catalog.mjs') (Join-Path $StateDir 'lib\fix-9router-catalog.mjs')
     Copy-Item -Force (Join-Path $Common 'fix-9router-toolnames.mjs') (Join-Path $StateDir 'lib\fix-9router-toolnames.mjs')
     Copy-Item -Force (Join-Path $Common 'ensure-reasoning.mjs') (Join-Path $StateDir 'lib\ensure-reasoning.mjs')
+    Copy-Item -Force (Join-Path $Common 'fix-9router-lvl-caps.mjs') (Join-Path $StateDir 'lib\fix-9router-lvl-caps.mjs')
     Refresh-Path
 
     # 10.5 Enable Agent Teams (merge-only, backed up; never disturbs running work).
@@ -1180,7 +1251,7 @@ console.log('set');
     # 12. Completion report. Provider lines derive from the live post-config probes
     #     (report.verified) - never hardcoded "OK". The dashboard link is surfaced
     #     so the client can favorite it.
-    $reserved = if ($creds['OLLAMA_PLAN'] -eq 'pro') { 1 } else { 0 }
+    $reserved = if ($creds['OLLAMA_PLAN'] -eq '100') { 1 } else { 0 }
     $vFable = if ($report.verified.fable) { $report.verified.fable } else { 'unknown' }
     $vAgnes = if ($report.verified.agnes) { $report.verified.agnes } else { 'unknown' }
     $vOpus = if ($report.verified.opus) { $report.verified.opus } else { 'unknown' }
@@ -1212,8 +1283,39 @@ console.log('set');
     }
 
     $passwordNote = ''
-    if ($report.mustChangePassword -eq $true) {
-        $passwordNote = "Dashboard: the password is the default ``123456``; change it yourself in the dashboard when you are ready.`n"
+    # N10: report the configure outcome honestly — never claim the factory
+    # default after a set. Values are never printed.
+    $pwOutcome = if ($report.dashboardPasswordSet) { [string]$report.dashboardPasswordSet } else { 'unreported' }
+    if ($pwOutcome -like 'set (*') {
+        $passwordNote = "Dashboard: a strong password was set for you and stored DPAPI-protected at ~/.9router/dashboard-password.bin (current-user only). It is never printed here.`n"
+    } elseif ($pwOutcome -like 'skipped (*') {
+        $passwordNote = "Dashboard: no password was set this run ($pwOutcome).`n"
+    } elseif ($pwOutcome -like 'kept (*') {
+        $passwordNote = "Dashboard: your existing dashboard password was kept untouched.`n"
+    } elseif ($report.mustChangePassword -eq $true) {
+        $passwordNote = "Dashboard: the router still uses its initial password ($pwOutcome).`n"
+    } else {
+        $passwordNote = "Dashboard password: $pwOutcome.`n"
+    }
+
+    # N6 (QC round 3): surface the SERVED /v1/models verdicts in the
+    # completion report (mirrors macOS). MISMATCH / not-listed is an
+    # operator warning — never silent, never fatal.
+    $servedNote = ''
+    if ($report.servedSummary) {
+        $sq = $report.servedSummary
+        $servedLine = "ok=$($sq.ok) mismatch=$($sq.mismatch) not-listed=$($sq.notListed)"
+        if (($sq.mismatch -eq 0) -and ($sq.notListed -eq 0)) {
+            $servedNote = "Served model windows (live /v1/models): $servedLine - all match the configured values.`n"
+        } else {
+            $servedNote = "WARNING served model windows (live /v1/models): $servedLine - the router is serving catalog defaults, not the configured windows. Details:`n"
+            if ($report.served) {
+                foreach ($prop in $report.served.PSObject.Properties) {
+                    $v = [string]$prop.Value
+                    if ($v.Contains('MISMATCH') -or $v.Contains('not-listed')) { $servedNote += "  $($prop.Name): $v`n" }
+                }
+            }
+        }
     }
     @"
 
@@ -1260,6 +1362,7 @@ Fallback:
 Haiku -> $rHaiku, then agnes/agnes-2.5-flash: configured
 $(if ($thinkingLines.Count) { $thinkingLines -join "`n" })
 $passwordNote
+$servedNote
 Ollama plan: $($creds['OLLAMA_PLAN'])
 Ollama Claude/9Router concurrency budget: $concurrency
 Reserved for OpenClaw: $reserved
@@ -1274,7 +1377,7 @@ $agentTeamsReport
 Ultracode/effort override (applies to NEW shells and NEW sessions only): $ultracodeStatus
 $ultracodeReport
 
-Dashboard: $dashUrl - open this in your browser to manage providers and models. The password is the default ``123456``; change it yourself in the dashboard when you are ready.
+Dashboard: $dashUrl - open this in your browser to manage providers and models. See the dashboard password note above (a stored strong password is never printed).
 
 Launch routed Claude Code with: claude-nine
 

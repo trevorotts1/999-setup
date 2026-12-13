@@ -7,8 +7,10 @@
 #       Claude Code self-update command, never reinstalls Claude Code - the
 #       operator decides when to update, never this script.
 #   P2  read-only inspection of running Claude work. Observation only.
-#   P3  timestamped backup of %USERPROFILE%\.claude\settings.json; an existing
-#       backup is NEVER overwritten.
+#   P3  N8: NO backup by default. With NINE_BACKUP_SETTINGS=1, a timestamped
+#       backup of %USERPROFILE%\.claude\settings.json; an existing backup is
+#       NEVER overwritten. Without it, validation compares against the
+#       pre-merge object held in memory and a failed validation cannot restore.
 #   P4  MERGE "workflowSizeGuideline": "unrestricted" at top level (operator
 #       width policy, 2026-08-13) and "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" into the existing
 #       "env" object - add or update ONLY those keys.
@@ -388,7 +390,7 @@ function Invoke-SelfTest {
     $stamp = '20260101-000000'
     $decoy = "$s3.backup.$stamp"
     Set-Content -LiteralPath $decoy -Encoding Ascii -Value 'DECOY-DO-NOT-TOUCH'
-    $rc = Invoke-Case $s3 @{ AGENT_TEAMS_BACKUP_STAMP = $stamp }
+    $rc = Invoke-Case $s3 @{ AGENT_TEAMS_BACKUP_STAMP = $stamp; NINE_BACKUP_SETTINGS = '1' }
     $decoyKept = ((Get-Content -LiteralPath $decoy -Raw).Trim() -eq 'DECOY-DO-NOT-TOUCH')
     if ($rc -eq 0 -and $decoyKept -and (Test-Path -LiteralPath "$decoy-1")) {
         Write-Output 'PASS  3. an existing backup is never overwritten (the next free name is used)'
@@ -414,11 +416,22 @@ function Invoke-SelfTest {
     $s5 = Join-Path $c5 'settings.json'
     Set-Content -LiteralPath $s5 -Encoding Ascii -Value '{ "env": { "SENTINEL": "five" }, "model": "sonnet" }'
     $original = Get-Content -LiteralPath $s5 -Raw
-    $rc = Invoke-Case $s5 @{ AGENT_TEAMS_FORCE_VALIDATION_FAILURE = '1' }
+    $rc = Invoke-Case $s5 @{ AGENT_TEAMS_FORCE_VALIDATION_FAILURE = '1'; NINE_BACKUP_SETTINGS = '1' }
     $after = Get-Content -LiteralPath $s5 -Raw
     if ($rc -eq 2 -and $original -eq $after) {
         Write-Output 'PASS  5. a failed validation restores the backup and reports INVALID (exit 2)'
     } else { Write-Output "FAIL  5. validation failure -> restore (exit $rc)"; $fails++ }
+
+    # 6. N8 DEFAULT - no opt-in env: ZERO backup files, merge still validated.
+    $c6 = Join-Path $box 'case6'; New-Item -ItemType Directory -Force -Path $c6 | Out-Null
+    $s6 = Join-Path $c6 'settings.json'
+    Set-Content -LiteralPath $s6 -Encoding Ascii -Value '{ "env": { "SENTINEL": "six" } }'
+    $rc = Invoke-Case $s6 @{ NINE_BACKUP_SETTINGS = '' }
+    $baks6 = @(Get-ChildItem -Path $c6 -Filter '*.backup.*' -ErrorAction SilentlyContinue)
+    $o6 = Get-Content -LiteralPath $s6 -Raw | ConvertFrom-Json
+    if ($rc -eq 0 -and $baks6.Count -eq 0 -and $o6.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS -eq '1') {
+        Write-Output 'PASS  6. N8 default: zero backup files, merge still validated (exit 0)'
+    } else { Write-Output "FAIL  6. N8 default zero-backup (exit $rc, backups $($baks6.Count))"; $fails++ }
 
     if ($fails -eq 0) {
         Remove-Item -LiteralPath $box -Recurse -Force -ErrorAction SilentlyContinue
@@ -505,10 +518,16 @@ try {
         New-Item -ItemType Directory -Force -Path $settingsDir | Out-Null
     }
     $existed = Test-Path -LiteralPath $SettingsPath
-    if ($existed) {
+    # N8: in-memory pre-merge snapshot for validation (never written to disk).
+    $preMergeJson = ''
+    if ($existed) { $preMergeJson = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 }
+    if ($existed -and $env:NINE_BACKUP_SETTINGS -eq '1') {
         $backup = New-TimestampedBackup $SettingsPath
         $RBackup = $backup
         Write-Log "settings backup: $backup"
+    } elseif ($existed) {
+        $RBackup = 'none (N8 opt-in off; pre-merge held in memory for validation only)'
+        Write-Log 'no settings backup (NINE_BACKUP_SETTINGS!=1)'
     } else {
         $RBackup = 'N/A (no settings.json existed; a new one was created)'
         Write-Log "no settings.json at $SettingsPath - a new one will be created"
@@ -565,8 +584,8 @@ try {
         if ($cur.env.$FlagKey -ne $FlagValue) { $valid = $false; $reason = 'FLAG_NOT_CONFIRMED' }
         if ($valid -and $cur.$WfsizeKey -ne $WfsizeValue) { $valid = $false; $reason = 'WFSIZE_NOT_CONFIRMED' }
         if ($valid -and $CapValue -and $cur.env.$CapKey -ne $CapValue) { $valid = $false; $reason = 'CAP_NOT_CONFIRMED' }
-        if ($valid -and $backup) {
-            $old = Read-SettingsObject $backup
+        if ($valid -and ($backup -or $preMergeJson)) {
+            $old = if ($backup) { Read-SettingsObject $backup } else { $preMergeJson | ConvertFrom-Json }
             $oldLeaves = New-Object System.Collections.ArrayList
             $newLeaves = New-Object System.Collections.ArrayList
             Get-JsonLeaves -node $old -prefix '' -acc $oldLeaves

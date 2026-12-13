@@ -424,7 +424,13 @@ def staffing_module():
         import importlib.util
         spec = importlib.util.spec_from_file_location("staffing", staffing_path())
         mod = importlib.util.module_from_spec(spec)
-        sys.modules.setdefault("staffing", mod)
+        # N10: assign, never setdefault. On an installed box a `staffing`
+        # module may already sit in sys.modules (an earlier import in the
+        # same process, or a stale copy elsewhere on sys.path); setdefault
+        # then left the gate reading the OLD module while returning this
+        # one — armed-session pinning (selftest 8g/8h) silently broke and
+        # the installed copy's --selftest exited 1 during hook install.
+        sys.modules["staffing"] = mod
         spec.loader.exec_module(mod)
         if hasattr(mod, "GATE_PATH"):
             mod.GATE_PATH = __import__("pathlib").Path(os.path.abspath(__file__))  # staffing parses scripts with THIS file

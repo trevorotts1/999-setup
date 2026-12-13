@@ -108,6 +108,8 @@ import glob, os, re, sys, time
 
 chunks = sys.argv[1]
 quiet  = os.environ.get("CODEXTERM_QUIET") == "1"
+# N8 round 2: sibling backup copies are opt-in (NINE_BACKUP_ORIG=1).
+BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"
 def say(*a):
     if not quiet: print(*a, file=sys.stderr)
 
@@ -168,7 +170,7 @@ for path in sorted(glob.glob(os.path.join(chunks, "*.js"))):
 
     bak = f"{path}.pre-codexterm-{time.strftime('%Y%m%d-%H%M%S')}"
     try:
-        if not os.path.exists(bak):
+        if BACKUP and not os.path.exists(bak):
             with open(bak, "w", encoding="utf8") as f:
                 f.write(src)
         with open(path, "w", encoding="utf8") as f:
@@ -178,7 +180,7 @@ for path in sorted(glob.glob(os.path.join(chunks, "*.js"))):
         continue
 
     say(f"9router-codexterm: patched {hits} Claude-target terminal site(s) in {os.path.basename(path)}")
-    say(f"   backup: {bak}")
+    say(f"   {'backup: ' + bak if BACKUP else 'no backup taken'}")
     patched_files += 1
 
 if failed:

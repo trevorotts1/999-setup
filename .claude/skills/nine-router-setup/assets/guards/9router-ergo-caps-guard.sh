@@ -39,7 +39,7 @@ _resolve_9router_root() {
   done
   d="$(ps -axo command= 2>/dev/null | grep -o '/[^ ]*/node_modules/9router/' | head -1)"; d="${d%/}"
   [ -n "$d" ] && [ -f "$d/package.json" ] && { echo "$d"; return; }
-  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules"}; do
+  for d in ${NINE_KNOWN_PREFIXES:-/opt/homebrew/lib/node_modules /usr/local/lib/node_modules "$HOME/.npm-global/lib/node_modules" "$HOME/.local/share/999/npm/lib/node_modules"}; do
     [ -f "$d/9router/package.json" ] && { echo "$d/9router"; return; }
   done
   echo "$HOME/.npm-global/lib/node_modules/9router"
@@ -110,7 +110,8 @@ for f in targets:
     nt, n = patch(t)
     if n == 0:
         print(f"FAIL: anchor vanished between read and patch in {os.path.basename(f)}", file=sys.stderr); sys.exit(3)
-    if not os.path.exists(f + ".pre-ergocaps-" + stamp):
+    BACKUP = os.environ.get("NINE_BACKUP_ORIG") == "1"  # N8 round 2: opt-in sibling copies
+    if BACKUP and not os.path.exists(f + ".pre-ergocaps-" + stamp):
         shutil.copyfile(f, f + ".pre-ergocaps-" + stamp)   # one pristine copy beside the file
     tmp = f + ".tmp-" + stamp
     open(tmp, "w", encoding="utf-8", errors="surrogateescape").write(nt)
@@ -118,7 +119,7 @@ for f in targets:
     # node --check: a bundle that does not parse must never read as success
     rc = subprocess.run([node, "--check", f], capture_output=True).returncode
     if rc != 0:
-        shutil.copyfile(f + ".pre-ergocaps-" + stamp, f)  # restore
+        open(f, "w", encoding="utf-8", errors="surrogateescape").write(t)  # restore from memory
         print(f"FAIL: node --check failed after patch on {os.path.basename(f)}; restored", file=sys.stderr); sys.exit(4)
     wrote.append(f)
 

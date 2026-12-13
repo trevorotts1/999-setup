@@ -57,8 +57,8 @@ main() {
     echo "  DEEPSEEK_API_KEY=replace_with_real_key" >&2
     echo "  AGNES_API_KEY=replace_with_real_key" >&2
     echo "  OPENROUTER_API_KEY=replace_with_real_key   (optional)" >&2
-    echo "  OLLAMA_PLAN=pro" >&2
-    echo "  AGNES_PLAN=starter" >&2
+    echo "  OLLAMA_PLAN=100" >&2
+    echo "  AGNES_PLAN=free" >&2
     exit 1
   fi
   # TCC check: try reading a byte; if denied, emit the precise blocker.

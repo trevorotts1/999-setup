@@ -15,6 +15,11 @@ Add-Type -AssemblyName System.Security
 
 $StateFile = Join-Path $StateDir 'router-session.json'
 $TokenFile = Join-Path $StateDir 'router-token.bin'
+# N10: dashboard password, DPAPI-protected beside the token (current-user
+# only). Read by setup-windows.ps1 on re-runs so login uses the stored
+# password, never the factory default after a set.
+$DashPwDir = Join-Path $env:USERPROFILE '.9router'
+$DashPwFile = Join-Path $DashPwDir 'dashboard-password.bin'
 
 function Protect-Token([string]$value) {
     # DPAPI current-user encryption.
@@ -36,6 +41,25 @@ function Unprotect-Token {
     return [System.Text.Encoding]::UTF8.GetString($dec)
 }
 
+function Protect-DashPw([string]$value) {
+    New-Item -ItemType Directory -Force -Path $DashPwDir | Out-Null
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($value)
+    $enc = [System.Security.Cryptography.ProtectedData]::Protect(
+        $bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    [System.IO.File]::WriteAllBytes($DashPwFile, $enc)
+    [Array]::Clear($enc, 0, $enc.Length)
+    [Array]::Clear($bytes, 0, $bytes.Length)
+    $value = $null
+}
+
+function Unprotect-DashPw {
+    if (-not (Test-Path $DashPwFile)) { return '' }
+    $enc = [System.IO.File]::ReadAllBytes($DashPwFile)
+    $dec = [System.Security.Cryptography.ProtectedData]::Unprotect(
+        $enc, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+    return [System.Text.Encoding]::UTF8.GetString($dec)
+}
+
 try {
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 
@@ -49,6 +73,15 @@ try {
             $t = Unprotect-Token
             if (-not $t) { throw 'No protected token found.' }
             Write-Output $t
+        }
+        'set-dashboard-password' {
+            if (-not $Token) { throw 'set-dashboard-password requires -Token.' }
+            Protect-DashPw $Token
+            Write-Host "Dashboard password stored (DPAPI, current-user only): $DashPwFile"
+        }
+        'get-dashboard-password' {
+            $pw = Unprotect-DashPw
+            if ($pw) { Write-Output $pw }
         }
         'show' {
             Write-Host "State dir: $StateDir"

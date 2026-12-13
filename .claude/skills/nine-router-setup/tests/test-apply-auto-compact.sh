@@ -46,7 +46,7 @@ else
   fail "fresh path: rc=$RC1 out='$OUT1'"
 fi
 
-# --- 2. existing JSON with extra keys -> merged, extras preserved, backup ---
+# --- 2. existing JSON with extra keys -> merged, extras preserved, NO backup by default (N8) ---
 F2="$(mktemp -d)"
 mkdir -p "$F2/.claude"
 printf '{"permissions":{"allow":[]},"model":"x"}' > "$F2/.claude/settings.json"
@@ -58,17 +58,21 @@ if [ "$RC2" -eq 0 ] \
    && [ "$(json_keys "$F2/.claude/settings.json" autoCompactWindow)" = "500000" ] \
    && [ "$(json_keys "$F2/.claude/settings.json" permissions)" = '{"allow":[]}' ] \
    && [ "$(json_keys "$F2/.claude/settings.json" model)" = '"x"' ] \
-   && [ "$BAKS2" = "1" ]; then
-  pass "existing JSON: merged, extra keys preserved verbatim, backup exists"
+   && [ "$BAKS2" = "0" ]; then
+  pass "existing JSON: merged, extra keys preserved verbatim, no backup by default (N8)"
 else
-  fail "existing JSON: rc=$RC2 baks=$BAKS2"
+  fail "existing JSON (N8): rc=$RC2 baks=$BAKS2 (want 0)"
 fi
-# Backup content must equal the ORIGINAL (pre-merge) file exactly.
-BAK2="$(find "$F2/.claude" -name 'settings.json.bak-pre-autocompact-*' | head -1)"
-if [ "$(cat "$BAK2")" = '{"permissions":{"allow":[]},"model":"x"}' ]; then
-  pass "existing JSON: backup is a byte-exact copy of the original"
+# Opt-in: NINE_BACKUP_SETTINGS=1 keeps the byte-exact pre-merge copy.
+F2B="$(mktemp -d)"
+mkdir -p "$F2B/.claude"
+printf '{"permissions":{"allow":[]},"model":"x"}' > "$F2B/.claude/settings.json"
+HOME="$F2B" NINE_BACKUP_SETTINGS=1 node "$HELPER" --settings "$F2B/.claude/settings.json" >/dev/null 2>&1
+BAK2="$(find "$F2B/.claude" -name 'settings.json.bak-pre-autocompact-*' | head -1)"
+if [ -n "$BAK2" ] && [ "$(cat "$BAK2")" = '{"permissions":{"allow":[]},"model":"x"}' ]; then
+  pass "existing JSON: opt-in backup is a byte-exact copy of the original"
 else
-  fail "existing JSON: backup content mismatch"
+  fail "existing JSON: opt-in backup content mismatch"
 fi
 
 # --- 3. already set -> exit 0, mtime unchanged, NO backup ------------------

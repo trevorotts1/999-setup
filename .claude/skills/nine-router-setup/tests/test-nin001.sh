@@ -9,6 +9,7 @@ fails=0; ok() { echo "PASS  $1"; }; bad() { echo "FAIL  $1"; fails=$((fails+1));
 
 # Pull the real validation code out of setup-macos.sh (no copy to drift).
 VP="$(sed -n '/^validate_plan() {/,/^}/p' "$S")"
+NP="$(sed -n '/^normalize_plans() {/,/^}/p' "$S")"
 BLK="$(sed -n '/# Every provider key is optional on its own/,/DeepSeek route: \$NINE_DEEPSEEK_ROUTE;/p' "$S")"
 [ -n "$VP" ] && [ -n "$BLK" ] || { echo "FAIL  could not extract validation block"; exit 1; }
 check() { # name expect(ok|fail) route -- env assignments...
@@ -18,18 +19,19 @@ check() { # name expect(ok|fail) route -- env assignments...
     set -euo pipefail
     log() { :; }; fail() { echo "BLOCKER: $*"; exit 1; }
     API_DOCS=x; NINE_DEEPSEEK_ROUTE="$1"
-    eval "$2"; eval "$3"
-    echo "ROUTE=$NINE_DEEPSEEK_ROUTE DS=[${DEEPSEEK_API_KEY:-}] AG=[${AGNES_API_KEY:-}]"
-  ' _ "$route" "$VP" "$BLK" 2>&1)"; rc=$?
+    eval "$2"; eval "$4"; eval "$3"; normalize_plans
+    echo "ROUTE=$NINE_DEEPSEEK_ROUTE DS=[${DEEPSEEK_API_KEY:-}] AG=[${AGNES_API_KEY:-}] OLLAMA_PLAN=[${OLLAMA_PLAN:-}] AGNES_PLAN=[${AGNES_PLAN:-}]"
+  ' _ "$route" "$VP" "$BLK" "$NP" 2>&1)"; rc=$?
   if [ "$expect" = ok ] && [ $rc -eq 0 ]; then ok "$name -> $out"; elif [ "$expect" = fail ] && [ $rc -ne 0 ]; then ok "$name -> $out"; else bad "$name (rc=$rc) $out"; fi
 }
 check "OpenRouter only, no DeepSeek/Agnes/Ollama keys passes (auto openrouter route)" ok "" -- OPENROUTER_API_KEY=k
 check "explicit openrouter route drops a present DeepSeek key" ok openrouter -- OPENROUTER_API_KEY=k DEEPSEEK_API_KEY=d
-check "Ollama + DeepSeek, no Agnes passes (direct)" ok "" -- OLLAMA_API_KEY=o DEEPSEEK_API_KEY=d OLLAMA_PLAN=pro
+check "Ollama + DeepSeek, no Agnes passes (direct)" ok "" -- OLLAMA_API_KEY=o DEEPSEEK_API_KEY=d OLLAMA_PLAN=100
 check "placeholder DeepSeek/Agnes treated as absent" ok "" -- OPENROUTER_API_KEY=k DEEPSEEK_API_KEY=replace_with_real_key AGNES_API_KEY=replace_with_real_key
-check "Ollama only (no DeepSeek source) is a precise blocker" fail "" -- OLLAMA_API_KEY=o OLLAMA_PLAN=pro
+check "Ollama only (no DeepSeek source) is a precise blocker" fail "" -- OLLAMA_API_KEY=o OLLAMA_PLAN=100
 check "no Ollama and no OpenRouter is a blocker" fail direct -- DEEPSEEK_API_KEY=d
-check "openrouter route without OPENROUTER_API_KEY is a blocker" fail openrouter -- OLLAMA_API_KEY=o OLLAMA_PLAN=pro
+check "openrouter route without OPENROUTER_API_KEY is a blocker" fail openrouter -- OLLAMA_API_KEY=o OLLAMA_PLAN=100
+check "legacy plan word pro normalizes to 100 (N9)" ok "" -- OLLAMA_API_KEY=o DEEPSEEK_API_KEY=d OLLAMA_PLAN=pro AGNES_PLAN=starter
 check "key present with bad plan still fails" fail "" -- OLLAMA_API_KEY=o DEEPSEEK_API_KEY=d OLLAMA_PLAN=huge
 
 out="$(bash "$S" --deepseek-route bogus 2>&1)"; rc=$?
