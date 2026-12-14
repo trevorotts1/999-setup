@@ -20,6 +20,11 @@
 //      over the synced-catalog limits.
 //   3. Levels table: all-level rows for *agnes* and *nemotron*, max for
 //      *mimo*v2.6* (only where no row already covers the pattern).
+//      Round 2 (QC D1): the shipped non-opencode *mimo*v2.6* row lacks max
+//      and has no ollama *glm-5.2* row (zai format table serves ['thinking']);
+//      rewrite those rows in place to the supported sets. Shipped rows are
+//      never duplicated — an ollama mimo row is only inserted when the
+//      rewrite target is absent, so first-match order stays deterministic.
 //   4. Combo listing: combos inherit thinking_levels from their first
 //      member that has any.
 //
@@ -68,18 +73,40 @@ const LVL_ANCHOR = 'o=[{pattern:';
 const LVL_ROWS = '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},'
   + '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},' + MARK;
 
+const LVL_MIMO_OLD = '{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]}';
+const LVL_MIMO_NEW = '{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}';
+const LVL_GLM52_OLD = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}';
+const LVL_GLM52_NEW = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}';
+
+function patchLevelsRows(src) {
+  let out = src;
+  let changed = false;
+  const hasOllamaMimo = out.includes('{provider:"ollama",pattern:"*mimo*v2.6*"');
+  const hasOllamaGlm52 = out.includes('{provider:"ollama",pattern:"*glm-5.2*"');
+  if (!hasOllamaMimo && count(out, LVL_MIMO_OLD) === 1) {
+    out = out.replace(LVL_MIMO_OLD, LVL_MIMO_NEW);
+    changed = true;
+  }
+  if (!hasOllamaGlm52 && count(out, LVL_GLM52_OLD) === 1) {
+    out = out.replace(LVL_GLM52_OLD, LVL_GLM52_NEW);
+    changed = true;
+  }
+  return changed ? out + MARK : out;
+}
+
 function patchLevels(src) {
-  const hasAg = src.includes('*agnes*');
-  const hasNe = src.includes('*nemotron*');
-  if (hasAg && hasNe) return src;
+  const rowPatched = patchLevelsRows(src);
+  const hasAg = rowPatched.includes('*agnes*');
+  const hasNe = rowPatched.includes('*nemotron*');
+  if (hasAg && hasNe) return rowPatched;
   let rows = '';
   if (!hasAg) rows += '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},';
   if (!hasNe) rows += '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},';
   rows += MARK;
-  const i = src.indexOf(LVL_ANCHOR);
-  if (i === -1) return src;
+  const i = rowPatched.indexOf(LVL_ANCHOR);
+  if (i === -1) return rowPatched;
   const at = i + 'o=['.length;
-  return src.slice(0, at) + rows + src.slice(at);
+  return rowPatched.slice(0, at) + rows + rowPatched.slice(at);
 }
 
 // --- Edit 4: combos inherit thinking_levels ----------------------------------
@@ -204,6 +231,16 @@ function selftest() {
   const part = patchFile('let o=[{pattern:"*agnes*",levels:["none"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}];');
   t((part.out.match(/\*mimo\*v2\.6\*/g) || []).length === 1, 'existing mimo row kept exactly once');
   t((part.out.match(/\*agnes\*/g) || []).length === 1 && (part.out.match(/\*nemotron\*/g) || []).length === 1, 'partial file gains only the missing nemotron row');
+  // N11 round 2 (QC D1): shipped 0.6.1 rows — non-opencode mimo lacks max,
+  // glm-5.2 has no ollama row. Rewrite in place, never duplicate, idempotent.
+  const shipped = 'let o=[{provider:"opencode",pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  const fixed = patchFile(shipped);
+  t(fixed.out.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'shipped mimo row rewritten with max (N11 r2)');
+  t((fixed.out.match(/pattern:"\*mimo\*v2\.6\*"/g) || []).length === 2, 'opencode mimo row untouched, no duplicate (N11 r2)');
+  t(fixed.out.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), 'ollama glm-5.2 row added (N11 r2)');
+  t((fixed.out.match(/pattern:"\*glm-5\.2\*"/g) || []).length === 1, 'glm-5.2 row exactly once (N11 r2)');
+  const fixed2 = patchFile(fixed.out);
+  t(fixed2.out === fixed.out && fixed2.hits === 0, 'levels row rewrite idempotent (N11 r2)');
   // N11 robust-shape: a pkg whose chunks carry NO anchor at all must be
   // undetermined (exit 2, loud), never a silent "already patched".
   const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-bare-'));

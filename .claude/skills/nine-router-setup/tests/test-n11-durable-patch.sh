@@ -84,17 +84,21 @@ cat > "$TMP/fake.mjs" <<'EOF'
 import http from "node:http";
 const mode = process.argv[2];
 const five = ["low", "medium", "high", "xhigh", "max"];
+// N11 r2 (QC D1): author the REAL shipped shape — 'none' prepended by the
+// resolver on five-level models; glm-5.2 serves its real high/xhigh set.
+// A none-free fixture masked the false-FAIL on correctly patched boxes.
+const withNone = ["none", "low", "medium", "high", "xhigh", "max"];
 const rows = [
-  { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 256000 }, thinking_levels: five },
-  { id: "agnes/agnes-2.5-pro", caps: { reasoning: true, contextWindow: 256000 }, thinking_levels: five },
-  { id: "ollama/glm-5.2", caps: { reasoning: true, contextWindow: 1000000 }, thinking_levels: five },
-  { id: "ollama/kimi-k2.6", caps: { reasoning: true, contextWindow: 262144 }, thinking_levels: five },
+  { id: "agnes/agnes-2.5-flash", caps: { reasoning: true, contextWindow: 256000 }, thinking_levels: withNone },
+  { id: "agnes/agnes-2.5-pro", caps: { reasoning: true, contextWindow: 256000 }, thinking_levels: withNone },
+  { id: "ollama/glm-5.2", caps: { reasoning: true, contextWindow: 1000000 }, thinking_levels: ["high", "xhigh"] },
+  { id: "ollama/kimi-k2.6", caps: { reasoning: true, contextWindow: 262144 }, thinking_levels: withNone },
   { id: "ollama/gemma4:31b", caps: { reasoning: false, contextWindow: 262144 } },
-  { id: "ollama/deepseek-v4.1-flash", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: five },
+  { id: "ollama/deepseek-v4.1-flash", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: withNone },
   { id: "ollama/glm-5.3-flash", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: mode === "bad" ? five : ["low", "high", "max"] },
   { id: "ollama/glm-5.3-flash:cloud", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: ["low", "high", "max"] },
-  { id: "ollama/mimo-v2.6-flash", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: five },
-  { id: "ollama/mimo-v2.6-flash:cloud", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: five },
+  { id: "ollama/mimo-v2.6-flash", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: withNone },
+  { id: "ollama/mimo-v2.6-flash:cloud", caps: { reasoning: true, contextWindow: 1048576 }, thinking_levels: withNone },
 ];
 const srv = http.createServer((req, res) => {
   let b = ""; req.on("data", (c) => (b += c));
@@ -124,8 +128,8 @@ else
   bad "served bad case: rc=$bad_rc out=$bad_out"
 fi
 good_out="$(run_served good)"; good_rc="$(printf '%s' "$good_out" | head -n 1)"
-if [ "$good_rc" = "0" ] && printf '%s' "$good_out" | grep -q "PASS.*Served levels ollama/glm-5.3-flash"; then
-  ok "served check PASSes on patched fixture (glm low/high/max)"
+if [ "$good_rc" = "0" ] && printf '%s' "$good_out" | grep -q "PASS.*Served levels ollama/glm-5.3-flash" && printf '%s' "$good_out" | grep -q "PASS.*Served levels agnes/agnes-2.5-flash.*served=\[none,low,medium,high,xhigh,max\]"; then
+  ok "served check PASSes on patched fixture incl. real [none,...] shape (N11 r2)"
 else
   bad "served good case: rc=$good_rc out=$good_out"
 fi

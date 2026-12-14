@@ -48,9 +48,20 @@ export const WRONG_DEFAULT_WINDOW = 128000;
 // "<providerPrefix>/<bareModelId>" (prefix from the kv key / served id);
 // a provider-agnostic row for a bare id applies only when the provider is
 // unknown. Anything not listed keeps LEVELS (the standing five-level rule).
+// Round 2 (QC D1): the shipped 0.6.1 levels resolver (chunk 7843 module
+// 72239) serves mimo-v2.6 without max (non-opencode row) and glm-5.2 via
+// the zai format table ['thinking'] (no ollama row, thinkingCanDisable
+// false strips none) — both measured live on the operator install. Table
+// the real supported sets so `want` matches a correctly patched box;
+// the chunk patch below rewrites the shipped rows to these same sets.
 export const LEVELS_BY_MODEL = Object.freeze({
   'ollama/glm-5.3-flash': ['low', 'high', 'max'],
   'glm-5.3-flash': ['low', 'high', 'max'],
+  'ollama/glm-5.2': ['high', 'xhigh'],
+  'glm-5.2': ['high', 'xhigh'],
+  'ollama/mimo-v2.6-flash': ['low', 'medium', 'high', 'xhigh', 'max'],
+  'mimo-v2.6-flash': ['low', 'medium', 'high', 'xhigh', 'max'],
+  'mimo-v2.6': ['low', 'medium', 'high', 'xhigh', 'max'],
 });
 
 // Supported levels for one model id, optionally provider-qualified.
@@ -69,6 +80,24 @@ export function levelsFor(modelId, provider) {
     cur = cur.slice(0, cur.lastIndexOf(':'));
   }
   return [...LEVELS];
+}
+
+// Served-shape normalization (N11 round 2, QC D1): 9Router's resolver
+// prepends 'none' whenever thinkingCanDisable is not false (default true),
+// and synthesizes 'minimal' for openai-format models. Neither is a
+// reasoning EFFORT a client selects at the levels this repo checks, so the
+// served check compares only the effort levels. Unknown extras serving
+// ('ultra', 'thinking') stay in the set — a wrong-shape surface must still
+// mismatch loudly, never normalize away.
+export function servedEfforts(lv) {
+  if (!Array.isArray(lv)) return null;
+  return lv.filter((l) => l !== 'none' && l !== 'minimal');
+}
+
+export function levelsMatch(served, want) {
+  const eff = servedEfforts(served);
+  if (eff === null) return false;
+  return eff.length === want.length && want.every((l) => eff.includes(l));
 }
 
 // Real context windows by bare model id, from provider documentation as this
@@ -420,6 +449,22 @@ function selftest() {
   assert(/supportedReasoningEfforts:\['low','high','max'\]/.test(catGlm.out) && !catGlm.out.includes('xhigh'), 'catalog entry for glm gets three levels (N11)');
   const catGlmOver = ensureCatalogEntry('"glm-5.3-flash":{reasoning:!0,compat:{supportedReasoningEfforts:[\'low\',\'medium\',\'high\',\'xhigh\',\'max\']},contextWindow:128e3}', 'glm-5.3-flash');
   assert(/supportedReasoningEfforts:\['low','high','max'\]/.test(catGlmOver.out), 'catalog five levels corrected to three (N11)');
+  // N11 round 2 (QC D1): shipped resolver serves mimo without max and
+  // glm-5.2 via the zai table — table the real sets, never force five.
+  assert(JSON.stringify(levelsFor('ollama/mimo-v2.6-flash')) === JSON.stringify(['low', 'medium', 'high', 'xhigh', 'max']), 'mimo-v2.6-flash gains max via table (N11 r2)');
+  assert(JSON.stringify(levelsFor('ollama/mimo-v2.6-flash:cloud')) === JSON.stringify(['low', 'medium', 'high', 'xhigh', 'max']), 'mimo :cloud form keeps max (N11 r2)');
+  assert(JSON.stringify(levelsFor('ollama/glm-5.2')) === JSON.stringify(['high', 'xhigh']), 'glm-5.2 = high/xhigh, never five forced (N11 r2)');
+  const mimoKv = ensureKvModel('ollama|mimo-v2.6-flash|llm', { id: 'mimo-v2.6-flash' });
+  assert(mimoKv.out.compat.supportedReasoningEfforts.includes('max'), 'mimo kv row carries max (N11 r2)');
+  const glm52Kv = ensureKvModel('ollama|glm-5.2|llm', { id: 'glm-5.2' });
+  assert(JSON.stringify(glm52Kv.out.compat.supportedReasoningEfforts) === JSON.stringify(['high', 'xhigh']), 'glm-5.2 kv row trimmed to high/xhigh (N11 r2)');
+  // Served normalization: 'none'/'minimal' never mismatch; wrong efforts do.
+  assert(levelsMatch(['none', 'low', 'medium', 'high', 'xhigh', 'max'], [...LEVELS]) === true, 'served none+five matches five (N11 r2)');
+  assert(levelsMatch(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'], [...LEVELS]) === false, 'served missing max still mismatches (N11 r2)');
+  assert(levelsMatch(['low', 'high', 'max'], ['low', 'high', 'max']) === true, 'glm served three matches (N11 r2)');
+  assert(levelsMatch(['low', 'medium', 'high', 'xhigh'], ['low', 'medium', 'high', 'xhigh', 'max']) === false, 'mimo shipped no-max mismatches until chunk patch adds max (N11 r2)');
+  assert(levelsMatch(['thinking'], ['high', 'xhigh']) === false, 'zai thinking-only surface mismatches (N11 r2)');
+  assert(levelsMatch(null, [...LEVELS]) === false, 'unreported levels never claim a match (N11 r2)');
   console.log('SELFTEST OK');
   process.exit(0);
 }
@@ -429,4 +474,4 @@ if (isMain) {
   if (process.argv.includes('--selftest')) selftest();
   main().catch((e) => { console.error(`ensure-reasoning failed: ${e.message}`); process.exit(1); });
 }
-export default { LEVELS, LEVELS_BY_MODEL, levelsFor, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };
+export default { LEVELS, LEVELS_BY_MODEL, levelsFor, servedEfforts, levelsMatch, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };

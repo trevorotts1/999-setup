@@ -17,7 +17,7 @@
 //                            route to probe; empty/absent = skip the lane (exit 0)
 
 import { NineRouterClient } from "./nine-router-api.mjs";
-import { levelsFor } from "./ensure-reasoning.mjs";
+import { levelsFor, levelsMatch } from "./ensure-reasoning.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
 const PLAN = process.env.OLLAMA_PLAN || "100";
@@ -201,14 +201,17 @@ async function main() {
         if (!m) { check(`Served window ${id}`, false, "not-listed in /v1/models"); continue; }
         const got = servedWindow(m);
         check(`Served window ${id}`, got === want, got === null ? `unreported (want ${want})` : `window=${got} (want ${want})`);
-        // N11: served levels, when reported, must equal the provider-
-        // supported set exactly (GLM via Ollama: xhigh served = FAIL naming
-        // model + served-vs-expected). Unreported surface = PASS with the
-        // absence named (live surfaces carry reasoning without levels).
+        // N11 round 2 (QC D1): served levels, when reported, must equal the
+        // provider-supported efforts after served-shape normalization
+        // ('none'/'minimal' are router-synthesized, not selectable efforts;
+        // levelsMatch in ensure-reasoning.mjs owns that vocabulary). GLM via
+        // Ollama serving xhigh still FAILs naming served-vs-expected.
+        // Unreported surface = PASS with the absence named (live surfaces
+        // carry reasoning without levels).
         const lv = servedLevels(m);
         const wantLv = levelsFor(id);
         if (servedReasoning(m) === true) {
-          const lvOk = lv === null || (lv.length === wantLv.length && wantLv.every((l) => lv.includes(l)));
+          const lvOk = lv === null || levelsMatch(lv, wantLv);
           check(`Served levels ${id}`, lvOk, `served=[${lv === null ? "unreported" : lv.join(",")}] want=[${wantLv.join(",")}]`);
         }
       }
