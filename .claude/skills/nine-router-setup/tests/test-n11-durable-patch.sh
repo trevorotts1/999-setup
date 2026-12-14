@@ -3,6 +3,8 @@
 # real router). Proves:
 #   1. lvl-caps chunk patch: apply -> marker + edits; second apply = zero
 #      diff (idempotent); anchorless pkg = undetermined (2), loud.
+#      N11 r3 (QC D4): drifted mimo/glm-5.2 row or missing insert anchor
+#      refuses (2) writing nothing; stamped-but-incomplete refuses (2).
 #   2. ensure-reasoning per-provider levels: Ollama GLM 5.3 Flash kv row
 #      serves exactly low/high/max (xhigh/medium removed), idempotent.
 #   3. Served check (test-nine-router.mjs against a fake router): levels
@@ -32,7 +34,7 @@ cat > "$CH/24.js" <<'EOF'
 function y(a,b,c,d){let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||null)?.getDeclaredCaps(d,c);if(j)for(let a of Object.keys(j))"boolean"==typeof e[a]&&(e[a]=!0);return e}
 EOF
 cat > "$CH/7843.js" <<'EOF'
-let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*glm-5.3*",levels:["low","high","max"]}];
+let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]},{pattern:"*glm-5.3*",levels:["low","high","max"]}];
 EOF
 cat > "$CH/7220.js" <<'EOF'
 let a=(0,z.aggregateComboCapabilities)(b.models,q,E);a&&(c.capabilities=a);
@@ -54,6 +56,30 @@ BARE="$TMP/bare"; mkdir -p "$BARE/app/.next-cli-build/server/chunks"
 printf 'let x=1;\n' > "$BARE/app/.next-cli-build/server/chunks/9999.js"
 node "$LVL" --check --pkg "$BARE" --quiet >/dev/null 2>&1; rc4=$?
 [ "$rc4" -eq 2 ] && ok "anchorless pkg undetermined (2), no silent pass" || bad "anchorless pkg rc=$rc4 want 2"
+
+# --- 1b. N11 r3 (QC D4): shape drift refuses loudly, writes nothing ---
+lvl_row() { grep -o '{provider:"ollama",pattern:"\*glm-5.2\*"' "$1" 2>/dev/null | wc -l | tr -d ' '; }
+drift_case() {
+  # $1 = name, $2 = chunk body; wants apply=2, --check=2, byte-identical file.
+  name="$1"; body="$2"
+  D="$TMP/$name"; mkdir -p "$D/app/.next-cli-build/server/chunks"
+  printf '%s\n' "$body" > "$D/app/.next-cli-build/server/chunks/7843.js"
+  printf 'for(let b of x){let a={};for(let[c,d]of Object.entries(b.caps||{}))!0===d&&(a[c]=!0);}\n' > "$D/app/.next-cli-build/server/chunks/3100.js"
+  before="$(shasum "$D/app/.next-cli-build/server/chunks/7843.js" "$D/app/.next-cli-build/server/chunks/3100.js" | shasum | cut -d' ' -f1)"
+  node "$LVL" --pkg "$D" --quiet >/dev/null 2>&1; drc=$?
+  node "$LVL" --check --pkg "$D" --quiet >/dev/null 2>&1; dcc=$?
+  after="$(shasum "$D/app/.next-cli-build/server/chunks/7843.js" "$D/app/.next-cli-build/server/chunks/3100.js" | shasum | cut -d' ' -f1)"
+  if [ "$drc" -eq 2 ] && [ "$dcc" -eq 2 ] && [ "$before" = "$after" ]; then
+    ok "D4 $name: apply=2 check=2 pkg untouched"
+  else
+    bad "D4 $name: apply_rc=$drc check_rc=$dcc changed=$([ "$before" = "$after" ] && echo no || echo yes)"
+  fi
+}
+drift_case drift-mimo 'let o=[{pattern:"*deepseek-flash*",levels:["none","low"]},{pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];'
+drift_case drift-glm52 'let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high"]}];'
+drift_case drift-anchor 'let p=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];'
+drift_case half-stamped 'let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]}/*lvl-caps-v1*/,{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];'
+[ "$(lvl_row "$CH/7843.js")" = "1" ] && ok "main fixture: ollama glm-5.2 row landed exactly once (N11 r3)" || bad "main fixture ollama glm-5.2 row count=$(lvl_row "$CH/7843.js")"
 
 # --- 2. per-provider levels in kv (GLM Ollama = low/high/max exactly) ---
 H2="$TMP/home"; mkdir -p "$H2/.9router/db"

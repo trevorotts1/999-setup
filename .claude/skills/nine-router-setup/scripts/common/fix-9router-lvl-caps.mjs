@@ -28,6 +28,13 @@
 //   4. Combo listing: combos inherit thinking_levels from their first
 //      member that has any.
 //
+// Shape-mismatch refusal (QC D4, N11 round 3): the levels rewrites anchor
+// on exact shipped row strings. When a levels-bearing chunk's mimo/glm-5.2
+// row shape drifts, or the `o=[{pattern:` insert anchor is gone, or a
+// stamped chunk is missing its ollama rows, the whole package refuses:
+// exit 2 (undetermined), nothing written, no MARK stamp. A marker alone
+// never counts as patched for a levels-bearing chunk.
+//
 // Backups: none by default (N8 round 2). NINE_BACKUP_ORIG=1 keeps one
 // `<file>.lvl-caps-orig` sibling. Rollback on node --check failure
 // restores from memory.
@@ -77,17 +84,57 @@ const LVL_MIMO_OLD = '{pattern:"*mimo*v2.6*",levels:["none","low","medium","high
 const LVL_MIMO_NEW = '{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}';
 const LVL_GLM52_OLD = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}';
 const LVL_GLM52_NEW = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}';
+const OLLAMA_MIMO = '{provider:"ollama",pattern:"*mimo*v2.6*"';
+const OLLAMA_GLM52 = '{provider:"ollama",pattern:"*glm-5.2*"';
+
+// A chunk is levels-bearing when it carries the levels-table insert anchor
+// or a shipped *mimo*v2.6*/glm-5.2 LEVELS row (…levels:[…]). The caps
+// chunks also name those patterns with caps:{…} rows - those owe nothing.
+// Only levels-bearing chunks owe the ollama rows; every other chunk
+// (declared-caps, resolver, combo, caps tables) is unaffected.
+function isLevelsBearing(src) {
+  return src.includes(LVL_ANCHOR)
+    || src.includes('pattern:"*mimo*v2.6*",levels:[')
+    || src.includes('pattern:"glm-5.2",levels:[');
+}
+
+// D4 refusal reasons for a levels-bearing chunk, [] when sound. Sound =
+// both ollama rows present (a stamped chunk left half-done by the old
+// code lands here), or both exact shipped rows present exactly once
+// (ready to rewrite). Anything else is shape drift: refuse loudly.
+function levelsRefusal(src) {
+  if (!isLevelsBearing(src)) return [];
+  const reasons = [];
+  const stamped = src.includes(MARK);
+  const hasMimo = src.includes(OLLAMA_MIMO);
+  const hasGlm = src.includes(OLLAMA_GLM52);
+  // Stamped levels chunk: only the finished ollama rows count as sound.
+  // Unstamped: exact shipped rows (rewrite-ready) or ollama rows already.
+  if (stamped && !hasMimo) reasons.push('stamped but no ollama *mimo*v2.6* row');
+  if (stamped && !hasGlm) reasons.push('stamped but no ollama *glm-5.2* row');
+  if (!hasMimo && count(src, LVL_MIMO_OLD) !== 1) {
+    reasons.push(`no ollama *mimo*v2.6* row and shipped row not found exactly once (${count(src, LVL_MIMO_OLD)}x) - levels shape drift`);
+  }
+  if (!hasGlm && count(src, LVL_GLM52_OLD) !== 1) {
+    reasons.push(`no ollama *glm-5.2* row and shipped codebuddy-cn glm-5.2 row not found exactly once (${count(src, LVL_GLM52_OLD)}x) - levels shape drift`);
+  }
+  if (!hasMimo || !hasGlm) {
+    const wantsInsert = !src.includes('*agnes*') || !src.includes('*nemotron*');
+    if (wantsInsert && count(src, LVL_ANCHOR) !== 1) {
+      reasons.push(`levels insert anchor '${LVL_ANCHOR}' not found exactly once (${count(src, LVL_ANCHOR)}x)`);
+    }
+  }
+  return reasons;
+}
 
 function patchLevelsRows(src) {
   let out = src;
   let changed = false;
-  const hasOllamaMimo = out.includes('{provider:"ollama",pattern:"*mimo*v2.6*"');
-  const hasOllamaGlm52 = out.includes('{provider:"ollama",pattern:"*glm-5.2*"');
-  if (!hasOllamaMimo && count(out, LVL_MIMO_OLD) === 1) {
+  if (!out.includes(OLLAMA_MIMO) && count(out, LVL_MIMO_OLD) === 1) {
     out = out.replace(LVL_MIMO_OLD, LVL_MIMO_NEW);
     changed = true;
   }
-  if (!hasOllamaGlm52 && count(out, LVL_GLM52_OLD) === 1) {
+  if (!out.includes(OLLAMA_GLM52) && count(out, LVL_GLM52_OLD) === 1) {
     out = out.replace(LVL_GLM52_OLD, LVL_GLM52_NEW);
     changed = true;
   }
@@ -109,6 +156,12 @@ function patchLevels(src) {
   return rowPatched.slice(0, at) + rows + rowPatched.slice(at);
 }
 
+function patchLevelsChecked(src) {
+  const reasons = levelsRefusal(src);
+  if (reasons.length) return { error: reasons.join('; ') };
+  return { out: patchLevels(src) };
+}
+
 // --- Edit 4: combos inherit thinking_levels ----------------------------------
 // In the combo branch of buildModelsList, after capabilities are set, copy
 // the first member's thinking_levels onto the combo entry.
@@ -122,6 +175,10 @@ function patchFile(src) {
   if (count(out, E1_OLD) === 1) { out = out.replace(E1_OLD, E1_NEW); hits++; }
   const m2 = out.match(E2_RE);
   if (m2 && count(out, m2[0]) === 1) { out = out.replace(E2_RE, E2_NEW); hits++; }
+  // D4: a levels-bearing chunk whose rows drifted refuses as a whole -
+  // no partial write with a MARK stamp over unpatched levels.
+  const refusal = levelsRefusal(out);
+  if (refusal.length) return { error: refusal.join('; ') };
   const before3 = out;
   out = patchLevels(out);
   if (out !== before3) hits++;
@@ -135,14 +192,30 @@ function processPkg(pkg, apply) {
   const dir = path.join(pkg, CHUNKS_REL);
   const patched = [];
   let found = 0;
-  for (const name of fs.readdirSync(dir)) {
-    if (!name.endsWith('.js')) continue;
+  const names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')).sort();
+  // Pre-scan (D4): refuse the whole package before writing anything.
+  // A levels-bearing chunk with drifted rows, or a stamped chunk missing
+  // its ollama rows, makes the package undetermined - never false-fixed.
+  const plan = [];
+  for (const name of names) {
     const file = path.join(dir, name);
     const src = fs.readFileSync(file, 'utf8');
-    if (src.includes(MARK)) { found++; continue; }
+    if (src.includes(MARK)) {
+      const refusal = levelsRefusal(src);
+      if (refusal.length) return { error: `${file}: stamped but incomplete (${refusal.join('; ')})` };
+      plan.push({ pending: false });
+      continue;
+    }
+    const chk = patchLevelsChecked(src);
+    if (chk.error) return { error: `${file}: ${chk.error} (nothing written)` };
     const r = patchFile(src);
-    if (!r.hits) continue;
+    if (r.error) return { error: `${file}: ${r.error} (nothing written)` };
+    plan.push({ file, pending: true, r });
+  }
+  for (const step of plan) {
+    if (!step.pending || !step.r.hits) { if (!step.pending) found++; continue; }
     found++;
+    const { file, r } = step;
     if (!apply) { patched.push(file); continue; }
     if (process.env.NINE_BACKUP_ORIG === '1' && !fs.existsSync(file + '.lvl-caps-orig')) {
       fs.copyFileSync(file, file + '.lvl-caps-orig');
@@ -205,7 +278,7 @@ function selftest() {
   const f4 = path.join(dir, '7220.js');
   fs.writeFileSync(f1, `for(let b of x){let a={};${E1_OLD}}`);
   fs.writeFileSync(f2, 'function y(a,b,c,d){let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||null)?.getDeclaredCaps(d,c);if(j)for(let a of Object.keys(j))"boolean"==typeof e[a]&&(e[a]=!0);return e}let s=[{pattern:"*nemotron*",caps:{}}];');
-  fs.writeFileSync(f3, 'let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]}];');
+  fs.writeFileSync(f3, 'let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
   fs.writeFileSync(f4, `let a=(0,z.aggregateComboCapabilities)(b.models,q,E);a&&(c.capabilities=a);${''}`);
   let fails = 0;
   const t = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) fails++; };
@@ -217,6 +290,8 @@ function selftest() {
   t(fs.readFileSync(f2, 'utf8').includes('e.contextWindow=j.contextWindow'), 'resolver edit: declared window wins');
   const lvl = fs.readFileSync(f3, 'utf8');
   t(lvl.includes('*agnes*') && lvl.includes('*nemotron*'), 'levels rows for agnes + nemotron inserted');
+  t(lvl.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'shipped mimo row rewritten on disk (N11 r3)');
+  t(lvl.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), 'ollama glm-5.2 row added on disk (N11 r3)');
   t(fs.readFileSync(f4, 'utf8').includes('c.thinking_levels='), 'combo inherits thinking_levels');
   for (const f of [f1, f2, f3, f4]) {
     try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); t(true, `${path.basename(f)} parses`); }
@@ -228,12 +303,12 @@ function selftest() {
   t(run(['--check', ...q]) === 0, '--check after fix exits 0');
   // N11: existing mimo/glm rows are never duplicated or shadowed; a partial
   // file (agnes present, nemotron missing) gains only the nemotron row.
-  const part = patchFile('let o=[{pattern:"*agnes*",levels:["none"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}];');
+  const part = patchFile('let o=[{pattern:"*agnes*",levels:["none"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}];');
   t((part.out.match(/\*mimo\*v2\.6\*/g) || []).length === 1, 'existing mimo row kept exactly once');
   t((part.out.match(/\*agnes\*/g) || []).length === 1 && (part.out.match(/\*nemotron\*/g) || []).length === 1, 'partial file gains only the missing nemotron row');
   // N11 round 2 (QC D1): shipped 0.6.1 rows — non-opencode mimo lacks max,
   // glm-5.2 has no ollama row. Rewrite in place, never duplicate, idempotent.
-  const shipped = 'let o=[{provider:"opencode",pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  const shipped = 'let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"opencode",pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
   const fixed = patchFile(shipped);
   t(fixed.out.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'shipped mimo row rewritten with max (N11 r2)');
   t((fixed.out.match(/pattern:"\*mimo\*v2\.6\*"/g) || []).length === 2, 'opencode mimo row untouched, no duplicate (N11 r2)');
@@ -249,6 +324,55 @@ function selftest() {
   fs.writeFileSync(path.join(bareDir, '9999.js'), 'let x=1;');
   t(run(['--check', '--pkg', bare, '--quiet']) === 2, 'anchorless pkg is undetermined (2), not silent pass');
   fs.rmSync(bare, { recursive: true, force: true });
+  // N11 r3 (QC D4): chunk-shape drift on a levels-bearing chunk refuses
+  // loudly (exit 2), writes nothing, stamps nothing - no false fixed.
+  // (a) generic mimo row shape drifted (the QC repro).
+  const drift = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-drift-'));
+  const driftDir = path.join(drift, CHUNKS_REL);
+  fs.mkdirSync(driftDir, { recursive: true });
+  const driftFile = path.join(driftDir, '7843.js');
+  const driftSrc = 'let o=[{pattern:"*deepseek-flash*",levels:["none","low"]},{pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  fs.writeFileSync(driftFile, driftSrc);
+  const e1File = path.join(driftDir, '3100.js');
+  const e1Src = `for(let b of x){let a={};${E1_OLD}}`;
+  fs.writeFileSync(e1File, e1Src);
+  t(run(['--pkg', drift, '--quiet']) === 2, 'drifted mimo row: apply refuses (2), no false fixed');
+  t(fs.readFileSync(driftFile, 'utf8') === driftSrc && !driftSrc.includes(MARK), 'drifted chunk untouched, no stamp');
+  t(fs.readFileSync(e1File, 'utf8') === e1Src, 'clean sibling chunk untouched (pkg refused whole)');
+  t(run(['--check', '--pkg', drift, '--quiet']) === 2, 'drifted pkg: --check refuses (2), never false present');
+  // (b) codebuddy-cn glm-5.2 row shape drifted.
+  const driftG = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-driftg-'));
+  const driftGDir = path.join(driftG, CHUNKS_REL);
+  fs.mkdirSync(driftGDir, { recursive: true });
+  const driftGFile = path.join(driftGDir, '7843.js');
+  const driftGSrc = 'let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high"]}];';
+  fs.writeFileSync(driftGFile, driftGSrc);
+  t(run(['--pkg', driftG, '--quiet']) === 2, 'drifted glm-5.2 row: apply refuses (2)');
+  t(fs.readFileSync(driftGFile, 'utf8') === driftGSrc, 'drifted glm chunk untouched, no stamp');
+  fs.rmSync(driftG, { recursive: true, force: true });
+  // (c) levels table present but the o=[{pattern: insert anchor is gone.
+  const driftA = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-drifta-'));
+  const driftADir = path.join(driftA, CHUNKS_REL);
+  fs.mkdirSync(driftADir, { recursive: true });
+  const driftAFile = path.join(driftADir, '7843.js');
+  const driftASrc = 'let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];'.replace('o=[', 'p=[');
+  fs.writeFileSync(driftAFile, driftASrc);
+  t(run(['--pkg', driftA, '--quiet']) === 2, 'missing insert anchor: apply refuses (2)');
+  t(fs.readFileSync(driftAFile, 'utf8') === driftASrc, 'anchorless levels chunk untouched, no stamp');
+  fs.rmSync(driftA, { recursive: true, force: true });
+  // (d) half-fixed by the old code: MARK present, ollama rows missing.
+  // The stamp must not pass as patched - refuse (2), never 0.
+  const half = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-half-'));
+  const halfDir = path.join(half, CHUNKS_REL);
+  fs.mkdirSync(halfDir, { recursive: true });
+  const halfFile = path.join(halfDir, '7843.js');
+  const halfSrc = 'let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]}' + MARK + ',{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  fs.writeFileSync(halfFile, halfSrc);
+  t(run(['--check', '--pkg', half, '--quiet']) === 2, 'stamped-but-incomplete: --check refuses (2), never false present');
+  t(run(['--pkg', half, '--quiet']) === 2, 'stamped-but-incomplete: apply refuses (2), never false fixed');
+  t(fs.readFileSync(halfFile, 'utf8') === halfSrc, 'stamped-but-incomplete chunk untouched');
+  fs.rmSync(half, { recursive: true, force: true });
+  fs.rmSync(drift, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');
   return fails ? 1 : 0;
