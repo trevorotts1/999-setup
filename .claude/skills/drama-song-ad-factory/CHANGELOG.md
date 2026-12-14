@@ -4,6 +4,10 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
+## v2.9.235 - 2026-12-14 - version bump for onboarding 44163bfa2 content (Skill 75 core sync, runbook per-shot video key)
+
+- Version files aligned to onboarding main for the pins sync; content changes are the synced core, stage runbook and install notes from onboarding.
+
 ## v2.9.228 - 2026-12-07 - the storyboard GO is the go for the video
 
 - One reader of "yes": every Skill 75 gate (storyboard GO, character

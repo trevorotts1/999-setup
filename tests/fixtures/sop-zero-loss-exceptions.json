@@ -1,0 +1,9 @@
+{
+  "exceptions": [
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "eca5424f2730ef4029685c59d54b88a50c8426ed990ad062d90d1e421065c4df",
+      "reason": "version stamp bumped v2.1.13 -> v2.1.15 by pins-follow presentation resync to onboarding 44163bfa2; line replaced, not lost SOP content"
+    }
+  ]
+}
