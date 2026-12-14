@@ -200,13 +200,28 @@ function isLevelsBearing(src) {
     || src.includes('pattern:"glm-5.2",levels:[');
 }
 
-// Value checks for one finished row. `want` = exact expected levels text.
+// Value check for one finished row. `want` = exact expected levels text.
 // Returns null when exact, else a refusal naming row + expected vs actual.
 function valueReason(src, prefix, label, want) {
   const actual = rowLevels(src, prefix);
   if (actual === null) return `${label} row missing (want levels ${want})`;
   if (actual !== want) return `${label} levels drift: expected ${want}, actual ${actual}`;
   return null;
+}
+
+// QC N11-D2: agnes/nemotron rows are GENERIC patterns (*agnes*/*nemotron*),
+// so they serve every provider. A provider-qualified row with the same
+// pattern placed before the generic row wins first-match for ITS provider
+// and serves its wrong values while a literal-prefix check on the generic
+// row still passed. Check EVERY parsed row whose pattern serves the family
+// (product glob semantics), citing each drifted row by offset with expected
+// vs actual - never the first indexOf of the generic prefix.
+function familyRowsReason(src, model, label, want) {
+  const hitting = parseRows(src).filter((r) => globMatch(r.pattern, model));
+  if (!hitting.length) return [`${label} row missing (no levels row serves ${model}; want levels ${want})`];
+  return hitting
+    .filter((r) => r.levels !== want)
+    .map((r) => `${label} row levels drift: expected ${want}, actual ${r.levels} (row at offset ${r.at}: provider=${r.provider || '(none)'} pattern=${JSON.stringify(r.pattern)})`);
 }
 
 // D4 + D4-RESIDUAL refusal reasons for a levels-bearing chunk, [] when sound.
@@ -233,9 +248,9 @@ function levelsRefusal(src) {
     const v2 = effectiveReason(src, 'ollama', 'glm-5.2', 'ollama *glm-5.2*', HIGH_XHIGH);
     if (v2) reasons.push(v2);
     if (!src.includes('*agnes*')) reasons.push('stamped but no *agnes* row');
-    else { const v3 = valueReason(src, '{pattern:"*agnes*"', '*agnes*', ALL_LEVELS); if (v3) reasons.push(v3); }
+    else reasons.push(...familyRowsReason(src, 'agnes-2.5-flash', '*agnes*', ALL_LEVELS));
     if (!src.includes('*nemotron*')) reasons.push('stamped but no *nemotron* row');
-    else { const v4 = valueReason(src, '{pattern:"*nemotron*"', '*nemotron*', ALL_LEVELS); if (v4) reasons.push(v4); }
+    else reasons.push(...familyRowsReason(src, 'nemotron-3.5-super-vl', '*nemotron*', ALL_LEVELS));
   }
   if (!hasMimo && count(src, LVL_MIMO_OLD) !== 1) {
     reasons.push(`no ollama *mimo*v2.6* row and shipped row not found exactly once (${count(src, LVL_MIMO_OLD)}x) - levels shape drift`);
@@ -271,10 +286,10 @@ function levelsPostRefusal(src) {
     const v = effectiveReason(src, provider, model, label, want);
     if (v) reasons.push(v);
   }
-  for (const [prefix, label] of [['{pattern:"*agnes*"', '*agnes*'], ['{pattern:"*nemotron*"', '*nemotron*']]) {
-    const v = valueReason(src, prefix, label, ALL_LEVELS);
-    if (v) reasons.push(v);
-  }
+  // QC N11-D2: agnes/nemotron check EVERY serving row, not the generic
+  // prefix - a provider-qualified shadow with wrong values must refuse.
+  reasons.push(...familyRowsReason(src, 'agnes-2.5-flash', '*agnes*', ALL_LEVELS));
+  reasons.push(...familyRowsReason(src, 'nemotron-3.5-super-vl', '*nemotron*', ALL_LEVELS));
   return reasons;
 }
 
@@ -317,6 +332,21 @@ function patchLevels(src) {
   const corrNe = corrAg.replace(NEMO_RE, NEMO_NEW);
   if (corrNe !== rowPatched) {
     rowPatched = corrNe.includes(MARK) ? corrNe : corrNe + MARK;
+  }
+  // QC N11-D2: provider-qualified agnes/nemotron rows with wrong values are
+  // the shadow case - the generic row behind them would carry the pass
+  // while the qualified row keeps serving its wrong set. Rewrite EVERY
+  // levels row whose pattern serves the family (generic AND qualified) in
+  // place, mirroring the mimo/glm-5.2 correction choice; the post-check
+  // now verifies each of them, so a refused drift can never be stamped.
+  for (const [rowRe, row] of [
+    [/\{(?:provider:"[^"]*",)?pattern:"\*agnes\*",levels:\[[^\]]*\]\}/g, AGNES_NEW],
+    [/\{(?:provider:"[^"]*",)?pattern:"\*nemotron\*",levels:\[[^\]]*\]\}/g, NEMO_NEW],
+  ]) {
+    if (rowRe.test(rowPatched)) {
+      rowPatched = rowPatched.replace(rowRe, row);
+    }
+    rowRe.lastIndex = 0;
   }
   const hasAg = rowPatched.includes('*agnes*');
   const hasNe = rowPatched.includes('*nemotron*');
@@ -643,6 +673,35 @@ function selftest() {
     t(run(['--check', '--pkg', shadowGlm.d, '--quiet']) === 0, 'shadow glm: --check 0 after correction');
   }
   fs.rmSync(shadowGlm.d, { recursive: true, force: true });
+  // (m) QC N11-D2: a provider-QUALIFIED *agnes*/*nemotron* row with wrong
+  // values placed before the generic row wins first-match and served its
+  // wrong set while the old literal generic-prefix check passed. Stamped:
+  // refuse (2), untouched. The generic-drift control stays refused (2).
+  const agShadow = mkLevelsPkg('let o=[{provider:"agnes",pattern:"*agnes*",levels:["low"]},{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  const agShadowBefore = fs.readFileSync(agShadow.f, 'utf8');
+  t(run(['--check', '--pkg', agShadow.d, '--quiet']) === 2, 'agnes shadow (stamped, qualified row before generic): --check refuses (2)');
+  t(run(['--pkg', agShadow.d, '--quiet']) === 2, 'agnes shadow: apply refuses (2), never false fixed');
+  t(fs.readFileSync(agShadow.f, 'utf8') === agShadowBefore, 'agnes shadow: chunk untouched');
+  fs.rmSync(agShadow.d, { recursive: true, force: true });
+  const nemShadow = mkLevelsPkg('let o=[{provider:"openrouter",pattern:"*nemotron*",levels:["low"]},{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  t(run(['--check', '--pkg', nemShadow.d, '--quiet']) === 2, 'nemotron shadow (stamped, openrouter row): --check refuses (2)');
+  t(run(['--pkg', nemShadow.d, '--quiet']) === 2, 'nemotron shadow: apply refuses (2)');
+  fs.rmSync(nemShadow.d, { recursive: true, force: true });
+  // (n) same shadows CORRECT values: a stamped chunk carrying them is sound.
+  const agOk = mkLevelsPkg('let o=[{provider:"agnes",pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  t(run(['--check', '--pkg', agOk.d, '--quiet']) === 0, 'correct agnes shadow rows: --check 0 (values verified per row)');
+  fs.rmSync(agOk.d, { recursive: true, force: true });
+  // (o) UNSTAMPED qualified shadow: corrected in place to the full set, then
+  // stamped only after the post-check verifies every serving row.
+  const agFix = mkLevelsPkg('let o=[{provider:"agnes",pattern:"*agnes*",levels:["low"]},{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
+  t(run(['--pkg', agFix.d, '--quiet']) === 10, 'unstamped agnes shadow: apply corrects and stamps (10)');
+  {
+    const s = fs.readFileSync(agFix.f, 'utf8');
+    const rows = parseRows(s).filter((r) => r.pattern === '*agnes*');
+    t(rows.length === 2 && rows.every((r) => r.levels === '["none","low","medium","high","xhigh","max"]'), 'unstamped agnes shadow: BOTH rows corrected to all-levels');
+    t(run(['--check', '--pkg', agFix.d, '--quiet']) === 0, 'unstamped agnes shadow: --check 0 after correction');
+  }
+  fs.rmSync(agFix.d, { recursive: true, force: true });
   fs.rmSync(drift, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');
