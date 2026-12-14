@@ -89,6 +89,10 @@ TOOLS_DIR = os.path.join(_SKILL_ROOT, "tools")
 if TOOLS_DIR not in sys.path:
     sys.path.insert(0, TOOLS_DIR)
 
+# Frozen behavioural baseline (merge 6cace0995), deliberately distinct from the
+# shipped version pair (SKILL.md metadata.version == skill-version.txt, e.g.
+# v27.1.116). Do not roll this forward on a version bump; it names the accepted
+# behaviour the self-check was written against. Z34 ticket D4.
 CANONICAL_VERSION = "v27.1.74"
 CANONICAL_MERGE = "6cace0995"          # openclaw-onboarding, PR #2482
 CANONICAL_SUITES = "06-ghl-install-pages/tests/test_s06_drive_click_and_instrument.py"
