@@ -106,7 +106,7 @@
     ],
     "drama-song-ad-factory": [
       {
-        "version": "v2.9.228",
+        "version": "v2.9.235",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/drama-song-ad-factory",
@@ -151,7 +151,7 @@
     ],
     "black-friday-launcher": [
       {
-        "version": "0.2.42",
+        "version": "0.2.44",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/black-friday-launcher",
@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.116",
+        "version": "v27.1.119",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
@@ -178,7 +178,7 @@
     ],
     "signature-funnel": [
       {
-        "version": "2.1.68",
+        "version": "2.1.70",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-funnel",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.13",
+        "version": "v2.1.15",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",
