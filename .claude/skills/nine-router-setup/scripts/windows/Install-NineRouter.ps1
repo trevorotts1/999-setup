@@ -71,6 +71,20 @@ try {
     Write-Host "9router: $($bin.Source) (version $nineVer)"
     New-Item -ItemType Directory -Force -Path $StateDir999 | Out-Null
     Set-Content -Path $ModeFile -Value $installMode
+    # N11: a fresh install/update restores pristine chunks — re-apply the
+    # marker-tagged lvl-caps patch now (idempotent; undetermined is logged
+    # loudly but never fails the install: setup/launcher re-apply).
+    $lvlHelper = Join-Path $PSScriptRoot '..\common\fix-9router-lvl-caps.mjs'
+    if (Test-Path -LiteralPath $lvlHelper) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        & node $lvlHelper --quiet 2>&1 | Out-Host
+        $lvlRc = $LASTEXITCODE
+        $ErrorActionPreference = $prevEap
+        if ($lvlRc -eq 0) { Write-Host 'lvl-caps patch already present.' }
+        elseif ($lvlRc -eq 10) { Write-Host 'lvl-caps patch applied (restart 9Router to load it).' }
+        else { Write-Host "WARNING: lvl-caps patch undetermined (exit $lvlRc) - setup/launcher will re-apply." }
+    }
     Write-Output $bin.Source
     exit 0
 } catch {
