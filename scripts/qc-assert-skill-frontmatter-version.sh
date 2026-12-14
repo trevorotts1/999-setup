@@ -46,11 +46,12 @@
 #   bash scripts/qc-assert-skill-frontmatter-version.sh --root DIR # scan DIR
 #   bash scripts/qc-assert-skill-frontmatter-version.sh --self-test # embedded test
 #
-# Wired into:
+# Wired into (onboarding only — NOT in 999-setup):
 #   - scripts/ci/fast-guards.d/skill-frontmatter-version-guard.sh (fast-guards;
 #     folded from .github/workflows/skill-frontmatter-version-guard.yml)
-#   - .github/workflows/version-consistency.yml (required check; the only one
-#     of the two that also runs on batch pull requests, where merges meet)
+#   - .github/workflows/version-consistency.yml (required check there; the only
+#     one of the two that also runs on batch pull requests, where merges meet)
+# In 999 this script exists but nothing invokes it; Z34 ticket D3.
 #
 # v1.1.0 (FRF-002 duplicate top-level key scan; v1.0.0 P1-4 / July-3-Fixes)
 
