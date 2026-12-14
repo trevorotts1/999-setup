@@ -13,15 +13,58 @@
 // marker-tagged patch, re-applied by setup and by the launcher.
 //
 // Edits (each only when its content anchor matches exactly once in a
-// file; a file without the anchor is skipped, never guessed):
+// file; a file without the anchor is skipped, never guessed). Levels
+// edits are verified after applying (N11 D4): the chunk carrying the
+// levels table must hold every expected row, else the run is
+// undetermined (exit 2, nothing written that run) — never a false fixed.
 //   1. Declared caps source: store reasoning + contextWindow from the kv
 //      row (numbers/booleans), not only `true` caps entries.
 //   2. Caps resolver (every copy): declared contextWindow/reasoning win
 //      over the synced-catalog limits.
 //   3. Levels table: all-level rows for *agnes* and *nemotron*, max for
 //      *mimo*v2.6* (only where no row already covers the pattern).
+//      Round 2 (QC D1): the shipped non-opencode *mimo*v2.6* row lacks max
+//      and has no ollama *glm-5.2* row (zai format table serves ['thinking']);
+//      rewrite those rows in place to the supported sets. Shipped rows are
+//      never duplicated — an ollama mimo row is only inserted when the
+//      rewrite target is absent, so first-match order stays deterministic.
 //   4. Combo listing: combos inherit thinking_levels from their first
 //      member that has any.
+//
+// Shape-mismatch refusal (QC D4, N11 round 3): the levels rewrites anchor
+// on exact shipped row strings. When a levels-bearing chunk's mimo/glm-5.2
+// row shape drifts, or the `o=[{pattern:` insert anchor is gone, or a
+// stamped chunk is missing its ollama rows, the whole package refuses:
+// exit 2 (undetermined), nothing written, no MARK stamp. A marker alone
+// never counts as patched for a levels-bearing chunk.
+//
+// Value verification (QC D4-RESIDUAL, N11 round 4): row identity is not
+// enough - the levels VALUES are compared to the expected sets (ollama
+// *mimo*v2.6* all levels incl. max, ollama *glm-5.2* high/xhigh, *agnes*/
+// *nemotron* all levels). Choice for upstream-ships-wrong-values: an
+// UNSTAMPED ollama/agnes/nemotron row with wrong values is corrected in
+// place to the expected set, then re-verified before any stamp; a STAMPED
+// chunk whose values drifted (edited after patching) refuses exit 2 with
+// nothing written. Drifted values are never stamped.
+//
+// Effective-row verification (QC D4R-2, N11 round 5): the product resolver
+// is FIRST-MATCH over table order (`o.find(a=>(!a.provider||a.provider===c)
+// &&match(a.pattern,b))`, 7843.js module 72239), so the row that serves a
+// (provider, model) pair is the first row whose provider is absent or equal
+// and whose glob matches - NOT the first indexOf of the ollama prefix. A
+// provider-less generic row sitting before the ollama row shadows it.
+// Verification therefore resolves the EFFECTIVE row per (provider, model)
+// over table order and compares ITS values; citing rows by first
+// indexOf(prefix) stamped chunks whose effective row had drifted.
+// Correction choice (unstamped only): EVERY levels row matching the target
+// pattern - generic and provider-qualified alike - is rewritten in place
+// to the expected set, so whichever row wins first-match holds the right
+// values for every provider it can serve. Rows for other providers are
+// untouched (provider-qualified rows of other providers keep their sets;
+// the provider-less row takes the ollama-proven set because it is the row
+// that serves ollama for that pattern). A STAMPED chunk whose effective
+// row drifted refuses exit 2 naming the shadow row offset - never a stamp
+// over drift.
 //
 // Backups: none by default (N8 round 2). NINE_BACKUP_ORIG=1 keeps one
 // `<file>.lvl-caps-orig` sibling. Rollback on node --check failure
@@ -60,17 +103,243 @@ const E2_NEW = 'let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||
 
 // --- Edit 3: levels rows -----------------------------------------------------
 // Insert missing rows at the front of the levels array `o=[{pattern:`.
-// Existing covering rows (mimo v2.6, glm-5.3) are left alone.
+// Measured rows (Angela box + operator install): *agnes*/*nemotron* had NO
+// row (served no levels); *mimo*v2.6* DOES have a row (levels incl. max) and
+// *glm-5.3* has one (low/high/max) — those are left alone, never duplicated,
+// so the front-insert order cannot shadow them.
 const LVL_ANCHOR = 'o=[{pattern:';
 const LVL_ROWS = '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},'
   + '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},' + MARK;
 
+const LVL_MIMO_OLD = '{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]}';
+const LVL_MIMO_NEW = '{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}';
+const LVL_GLM52_OLD = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}';
+const LVL_GLM52_NEW = '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}';
+const OLLAMA_MIMO = '{provider:"ollama",pattern:"*mimo*v2.6*"';
+const OLLAMA_GLM52 = '{provider:"ollama",pattern:"*glm-5.2*"';
+
+// D4-RESIDUAL: expected levels VALUES per row (full content, not prefix).
+const ALL_LEVELS = '["none","low","medium","high","xhigh","max"]';
+const HIGH_XHIGH = '["high","xhigh"]';
+const LVL_MIMO_NEW_NOMARK = '{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}';
+const LVL_GLM52_OLL = '{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}';
+const AGNES_NEW = '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]}';
+const NEMO_NEW = '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]}';
+
+// Extract levels array text for a row starting with `prefix`
+// (prefix ends just before `,levels:`). Returns null when absent, or the
+// raw levels payload (e.g. `["low"]`) for comparison to expected sets.
+function rowLevels(src, prefix) {
+  const i = src.indexOf(prefix);
+  if (i === -1) return null;
+  const m = src.slice(i + prefix.length).match(/^,levels:(\[[^\]]*\])/);
+  return m ? m[1] : '(no levels array)';
+}
+
+// --- Effective-row resolution (D4R-2) --------------------------------------
+// Parse the levels table `o=[...]` in order into rows {provider, pattern,
+// levels, at} (at = offset of the row's `{` in src). Rows whose levels are
+// not a plain string array (identifier spreads like `levels:n`, `caps:{…}`
+// rows) are skipped - they owe nothing here, exactly as before.
+// ponytail: regex over single-line minified rows as shipped; upgrade to a
+// real parser if upstream emits multi-line/escaped/variable rows.
+const ROW_RE = /\{(?:provider:"([^"]*)",)?pattern:"([^"]*)",levels:(\[[^\]]*\])\}/g;
+function parseRows(src) {
+  const rows = [];
+  for (const m of src.matchAll(ROW_RE)) rows.push({ provider: m[1] || null, pattern: m[2], levels: m[3], at: m.index });
+  return rows;
+}
+// Product glob (gH in 412.js / k in 539.js): split on `*`, escape literal
+// parts, join `.*`, anchored, case-insensitive.
+function globMatch(pattern, model) {
+  const re = new RegExp('^' + pattern.split('*').map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i');
+  return re.test(model);
+}
+// First-match over table order, mirroring
+// `o.find(a=>(!a.provider||a.provider===c)&&match(a.pattern,b))`.
+function effectiveRow(src, provider, model) {
+  for (const r of parseRows(src)) {
+    if ((!r.provider || r.provider === provider) && globMatch(r.pattern, model)) return r;
+  }
+  return null;
+}
+// Value check on the EFFECTIVE row for (provider, model): null when its
+// values equal `want`, else a refusal naming the effective row by table
+// offset (D4R-2: rows are cited by offset, not first indexOf(prefix)).
+function effectiveReason(src, provider, model, label, want) {
+  const r = effectiveRow(src, provider, model);
+  if (!r) return `${label} effective row missing for ${provider}/${model} (want levels ${want})`;
+  if (r.levels !== want) return `${label} EFFECTIVE row levels drift: expected ${want}, actual ${r.levels} (row at offset ${r.at}: provider=${r.provider || '(none)'} pattern=${JSON.stringify(r.pattern)})`;
+  return null;
+}
+
+// agnes/nemotron rows with any levels values (for in-place correction).
+const AGNES_RE = /\{pattern:"\*agnes\*",levels:\[[^\]]*\]\}/g;
+const NEMO_RE = /\{pattern:"\*nemotron\*",levels:\[[^\]]*\]\}/g;
+// D4R-2 correction: EVERY levels row for the target pattern is rewritten
+// in place to the expected set - provider-less generic rows (the shadow
+// risk) and rows qualified for the TARGET provider ('ollama'). Qualified
+// rows of OTHER providers (opencode, codebuddy-cn, ...) keep their own
+// values untouched: they never serve ollama, and rewriting them would
+// clobber another provider's set. So whichever row wins first-match for
+// ollama holds the expected values.
+const MIMO_ANY_RE = /\{(?:provider:"(ollama)",)?pattern:"\*mimo\*v2\.6\*",levels:\[[^\]]*\]\}/g;
+const GLM52_ANY_RE = /\{(?:provider:"(ollama)",)?pattern:"\*glm-5\.2\*",levels:\[[^\]]*\]\}/g;
+function rewriteAny(src, re, genericRow, qualifiedRow) {
+  return src.replace(re, (m, provider) => (provider ? qualifiedRow : genericRow));
+}
+
+// A chunk is levels-bearing when it carries the levels-table insert anchor
+// or a shipped *mimo*v2.6*/glm-5.2 LEVELS row (…levels:[…]). The caps
+// chunks also name those patterns with caps:{…} rows - those owe nothing.
+// Only levels-bearing chunks owe the ollama rows; every other chunk
+// (declared-caps, resolver, combo, caps tables) is unaffected.
+function isLevelsBearing(src) {
+  return src.includes(LVL_ANCHOR)
+    || src.includes('pattern:"*mimo*v2.6*",levels:[')
+    || src.includes('pattern:"glm-5.2",levels:[');
+}
+
+// Value checks for one finished row. `want` = exact expected levels text.
+// Returns null when exact, else a refusal naming row + expected vs actual.
+function valueReason(src, prefix, label, want) {
+  const actual = rowLevels(src, prefix);
+  if (actual === null) return `${label} row missing (want levels ${want})`;
+  if (actual !== want) return `${label} levels drift: expected ${want}, actual ${actual}`;
+  return null;
+}
+
+// D4 + D4-RESIDUAL refusal reasons for a levels-bearing chunk, [] when sound.
+// PRE-check (unstamped): shipped-row shapes anchor the rewrite; existing
+// ollama/agnes/nemotron rows with wrong VALUES are correctable in place
+// (patchLevels rewrites them), so they are not pre-refusals - except a
+// malformed/no-levels-array row, which cannot be safely identified.
+// POST/stamped check: exact VALUES required - prefix presence never counts.
+// Stamped chunks additionally owe agnes/nemotron presence.
+function levelsRefusal(src) {
+  if (!isLevelsBearing(src)) return [];
+  const reasons = [];
+  const stamped = src.includes(MARK);
+  const hasMimo = src.includes(OLLAMA_MIMO);
+  const hasGlm = src.includes(OLLAMA_GLM52);
+  if (stamped && !hasMimo) reasons.push('stamped but no ollama *mimo*v2.6* row');
+  if (stamped && !hasGlm) reasons.push('stamped but no ollama *glm-5.2* row');
+  if (stamped) {
+    // D4R-2: on a STAMPED chunk the EFFECTIVE row must hold the expected
+    // values - a generic row inserted before the ollama row shadows it and
+    // the marker must not pass while the served set drifted.
+    const v1 = effectiveReason(src, 'ollama', 'mimo-v2.6-flash', 'ollama *mimo*v2.6*', ALL_LEVELS);
+    if (v1) reasons.push(v1);
+    const v2 = effectiveReason(src, 'ollama', 'glm-5.2', 'ollama *glm-5.2*', HIGH_XHIGH);
+    if (v2) reasons.push(v2);
+    if (!src.includes('*agnes*')) reasons.push('stamped but no *agnes* row');
+    else { const v3 = valueReason(src, '{pattern:"*agnes*"', '*agnes*', ALL_LEVELS); if (v3) reasons.push(v3); }
+    if (!src.includes('*nemotron*')) reasons.push('stamped but no *nemotron* row');
+    else { const v4 = valueReason(src, '{pattern:"*nemotron*"', '*nemotron*', ALL_LEVELS); if (v4) reasons.push(v4); }
+  }
+  if (!hasMimo && count(src, LVL_MIMO_OLD) !== 1) {
+    reasons.push(`no ollama *mimo*v2.6* row and shipped row not found exactly once (${count(src, LVL_MIMO_OLD)}x) - levels shape drift`);
+  }
+  if (!hasGlm && count(src, LVL_GLM52_OLD) !== 1) {
+    reasons.push(`no ollama *glm-5.2* row and shipped codebuddy-cn glm-5.2 row not found exactly once (${count(src, LVL_GLM52_OLD)}x) - levels shape drift`);
+  }
+  // An ollama row present but without a parseable levels array cannot be
+  // value-verified or safely rewritten - refuse rather than guess.
+  if (hasMimo && rowLevels(src, OLLAMA_MIMO) === '(no levels array)') reasons.push('ollama *mimo*v2.6* row has no levels array (value unverifiable)');
+  if (hasGlm && rowLevels(src, OLLAMA_GLM52) === '(no levels array)') reasons.push('ollama *glm-5.2* row has no levels array (value unverifiable)');
+  if (!hasMimo || !hasGlm) {
+    const wantsInsert = !src.includes('*agnes*') || !src.includes('*nemotron*');
+    if (wantsInsert && count(src, LVL_ANCHOR) !== 1) {
+      reasons.push(`levels insert anchor '${LVL_ANCHOR}' not found exactly once (${count(src, LVL_ANCHOR)}x)`);
+    }
+  }
+  return reasons;
+}
+
+// Post-patch verification: after edits, every owed row must match expected
+// VALUES exactly. Any mismatch refuses (caller writes nothing).
+function levelsPostRefusal(src) {
+  if (!isLevelsBearing(src)) return [];
+  const reasons = [];
+  // D4R-2: verify the EFFECTIVE row per (provider, model) with product
+  // first-match semantics - a correct ollama row behind a wrong generic
+  // row must refuse, never stamp.
+  for (const [provider, model, label, want] of [
+    ['ollama', 'mimo-v2.6-flash', 'ollama *mimo*v2.6*', ALL_LEVELS],
+    ['ollama', 'glm-5.2', 'ollama *glm-5.2*', HIGH_XHIGH],
+  ]) {
+    const v = effectiveReason(src, provider, model, label, want);
+    if (v) reasons.push(v);
+  }
+  for (const [prefix, label] of [['{pattern:"*agnes*"', '*agnes*'], ['{pattern:"*nemotron*"', '*nemotron*']]) {
+    const v = valueReason(src, prefix, label, ALL_LEVELS);
+    if (v) reasons.push(v);
+  }
+  return reasons;
+}
+
+function patchLevelsRows(src) {
+  let out = src;
+  let changed = false;
+  if (!out.includes(OLLAMA_MIMO) && count(out, LVL_MIMO_OLD) === 1) {
+    out = out.replace(LVL_MIMO_OLD, LVL_MIMO_NEW.replace(MARK, ''));
+    if (out !== src) changed = true;
+  }
+  // D4R-2: ALWAYS rewrite every *mimo*v2.6* levels row in place (generic
+  // and qualified), not only when the ollama row is missing. A generic row
+  // before the ollama row wins first-match for ollama, so leaving it makes
+  // the effective served set wrong even with a correct ollama row behind it.
+  // The generic row takes the all-levels set (the ollama-proven set); the
+  // ollama row takes the same. Other providers' qualified rows untouched.
+  {
+    const fixed = rewriteAny(out, MIMO_ANY_RE, '{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}', LVL_MIMO_NEW_NOMARK);
+    if (fixed !== out) { out = fixed; changed = true; }
+  }
+  if (!out.includes(OLLAMA_GLM52) && count(out, LVL_GLM52_OLD) === 1) {
+    out = out.replace(LVL_GLM52_OLD, LVL_GLM52_NEW);
+    changed = true;
+  }
+  // D4R-2: same for glm-5.2 - every *glm-5.2* row corrected in place, so a
+  // generic shadow row cannot serve ['high'] to ollama past a correct row.
+  {
+    const fixed = rewriteAny(out, GLM52_ANY_RE, '{pattern:"*glm-5.2*",levels:["high","xhigh"]}', LVL_GLM52_OLL);
+    if (fixed !== out) { out = fixed; changed = true; }
+  }
+  return changed ? out + MARK : out;
+}
+
 function patchLevels(src) {
-  if (src.includes('*agnes*')) return src;
-  const i = src.indexOf(LVL_ANCHOR);
-  if (i === -1) return src;
+  let rowPatched = patchLevelsRows(src);
+  // Correct wrong-valued agnes/nemotron rows in place (unstamped path:
+  // patchFile already refused stamped drift; correction only pre-stamp).
+  // ponytail: covers shipped-value correction; verify via post-check.
+  const corrAg = rowPatched.replace(AGNES_RE, AGNES_NEW);
+  const corrNe = corrAg.replace(NEMO_RE, NEMO_NEW);
+  if (corrNe !== rowPatched) {
+    rowPatched = corrNe.includes(MARK) ? corrNe : corrNe + MARK;
+  }
+  const hasAg = rowPatched.includes('*agnes*');
+  const hasNe = rowPatched.includes('*nemotron*');
+  if (hasAg && hasNe) return rowPatched;
+  let rows = '';
+  if (!hasAg) rows += AGNES_NEW + ',';
+  if (!hasNe) rows += NEMO_NEW + ',';
+  rows += MARK;
+  const i = rowPatched.indexOf(LVL_ANCHOR);
+  if (i === -1) return rowPatched;
   const at = i + 'o=['.length;
-  return src.slice(0, at) + LVL_ROWS + src.slice(at);
+  return rowPatched.slice(0, at) + rows + rowPatched.slice(at);
+}
+
+function patchLevelsChecked(src) {
+  const reasons = levelsRefusal(src);
+  if (reasons.length) return { error: reasons.join('; ') };
+  const out = patchLevels(src);
+  // Verify VALUES after edits before any write/stamp (D4-RESIDUAL):
+  // correction must have landed exactly; never stamp drifted values.
+  const post = levelsPostRefusal(out);
+  if (post.length) return { error: `post-patch value verification failed (${post.join('; ')}) - nothing written` };
+  return { out };
 }
 
 // --- Edit 4: combos inherit thinking_levels ----------------------------------
@@ -86,8 +355,16 @@ function patchFile(src) {
   if (count(out, E1_OLD) === 1) { out = out.replace(E1_OLD, E1_NEW); hits++; }
   const m2 = out.match(E2_RE);
   if (m2 && count(out, m2[0]) === 1) { out = out.replace(E2_RE, E2_NEW); hits++; }
+  // D4: a levels-bearing chunk whose rows drifted refuses as a whole -
+  // no partial write with a MARK stamp over unpatched levels.
+  const refusal = levelsRefusal(out);
+  if (refusal.length) return { error: refusal.join('; ') };
   const before3 = out;
   out = patchLevels(out);
+  if (isLevelsBearing(before3)) {
+    const post = levelsPostRefusal(out);
+    if (post.length) return { error: `post-patch value verification failed (${post.join('; ')})` };
+  }
   if (out !== before3) hits++;
   if (count(out, E4_OLD) === 1) { out = out.replace(E4_OLD, E4_NEW); hits++; }
   return { out, hits };
@@ -99,14 +376,30 @@ function processPkg(pkg, apply) {
   const dir = path.join(pkg, CHUNKS_REL);
   const patched = [];
   let found = 0;
-  for (const name of fs.readdirSync(dir)) {
-    if (!name.endsWith('.js')) continue;
+  const names = fs.readdirSync(dir).filter((n) => n.endsWith('.js')).sort();
+  // Pre-scan (D4): refuse the whole package before writing anything.
+  // A levels-bearing chunk with drifted rows, or a stamped chunk missing
+  // its ollama rows, makes the package undetermined - never false-fixed.
+  const plan = [];
+  for (const name of names) {
     const file = path.join(dir, name);
     const src = fs.readFileSync(file, 'utf8');
-    if (src.includes(MARK)) { found++; continue; }
+    if (src.includes(MARK)) {
+      const refusal = levelsRefusal(src);
+      if (refusal.length) return { error: `${file}: stamped but incomplete (${refusal.join('; ')})` };
+      plan.push({ pending: false });
+      continue;
+    }
+    const chk = patchLevelsChecked(src);
+    if (chk.error) return { error: `${file}: ${chk.error} (nothing written)` };
     const r = patchFile(src);
-    if (!r.hits) continue;
+    if (r.error) return { error: `${file}: ${r.error} (nothing written)` };
+    plan.push({ file, pending: true, r });
+  }
+  for (const step of plan) {
+    if (!step.pending || !step.r.hits) { if (!step.pending) found++; continue; }
     found++;
+    const { file, r } = step;
     if (!apply) { patched.push(file); continue; }
     if (process.env.NINE_BACKUP_ORIG === '1' && !fs.existsSync(file + '.lvl-caps-orig')) {
       fs.copyFileSync(file, file + '.lvl-caps-orig');
@@ -169,7 +462,7 @@ function selftest() {
   const f4 = path.join(dir, '7220.js');
   fs.writeFileSync(f1, `for(let b of x){let a={};${E1_OLD}}`);
   fs.writeFileSync(f2, 'function y(a,b,c,d){let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||null)?.getDeclaredCaps(d,c);if(j)for(let a of Object.keys(j))"boolean"==typeof e[a]&&(e[a]=!0);return e}let s=[{pattern:"*nemotron*",caps:{}}];');
-  fs.writeFileSync(f3, 'let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]}];');
+  fs.writeFileSync(f3, 'let o=[{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
   fs.writeFileSync(f4, `let a=(0,z.aggregateComboCapabilities)(b.models,q,E);a&&(c.capabilities=a);${''}`);
   let fails = 0;
   const t = (ok, name) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) fails++; };
@@ -181,6 +474,8 @@ function selftest() {
   t(fs.readFileSync(f2, 'utf8').includes('e.contextWindow=j.contextWindow'), 'resolver edit: declared window wins');
   const lvl = fs.readFileSync(f3, 'utf8');
   t(lvl.includes('*agnes*') && lvl.includes('*nemotron*'), 'levels rows for agnes + nemotron inserted');
+  t(lvl.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'shipped mimo row rewritten on disk (N11 r3)');
+  t(lvl.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), 'ollama glm-5.2 row added on disk (N11 r3)');
   t(fs.readFileSync(f4, 'utf8').includes('c.thinking_levels='), 'combo inherits thinking_levels');
   for (const f of [f1, f2, f3, f4]) {
     try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); t(true, `${path.basename(f)} parses`); }
@@ -190,6 +485,165 @@ function selftest() {
   const b1 = fs.readFileSync(f1, 'utf8');
   t(run(q) === 0 && fs.readFileSync(f1, 'utf8') === b1, 'second apply is a no-op (exit 0)');
   t(run(['--check', ...q]) === 0, '--check after fix exits 0');
+  // N11: existing mimo/glm rows are never duplicated or shadowed; a partial
+  // file (agnes present, nemotron missing) gains only the nemotron row.
+  const part = patchFile('let o=[{pattern:"*agnes*",levels:["none"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}];');
+  t((part.out.match(/\*mimo\*v2\.6\*/g) || []).length === 1, 'existing mimo row kept exactly once');
+  t((part.out.match(/\*agnes\*/g) || []).length === 1 && (part.out.match(/\*nemotron\*/g) || []).length === 1, 'partial file gains only the missing nemotron row');
+  // N11 round 2 (QC D1): shipped 0.6.1 rows — non-opencode mimo lacks max,
+  // glm-5.2 has no ollama row. Rewrite in place, never duplicate, idempotent.
+  const shipped = 'let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"opencode",pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  const fixed = patchFile(shipped);
+  t(fixed.out.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'shipped mimo row rewritten with max (N11 r2)');
+  t((fixed.out.match(/pattern:"\*mimo\*v2\.6\*"/g) || []).length === 2, 'opencode mimo row untouched, no duplicate (N11 r2)');
+  t(fixed.out.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), 'ollama glm-5.2 row added (N11 r2)');
+  t((fixed.out.match(/pattern:"\*glm-5\.2\*"/g) || []).length === 1, 'glm-5.2 row exactly once (N11 r2)');
+  const fixed2 = patchFile(fixed.out);
+  t(fixed2.out === fixed.out && fixed2.hits === 0, 'levels row rewrite idempotent (N11 r2)');
+  // N11 robust-shape: a pkg whose chunks carry NO anchor at all must be
+  // undetermined (exit 2, loud), never a silent "already patched".
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-bare-'));
+  const bareDir = path.join(bare, CHUNKS_REL);
+  fs.mkdirSync(bareDir, { recursive: true });
+  fs.writeFileSync(path.join(bareDir, '9999.js'), 'let x=1;');
+  t(run(['--check', '--pkg', bare, '--quiet']) === 2, 'anchorless pkg is undetermined (2), not silent pass');
+  fs.rmSync(bare, { recursive: true, force: true });
+  // N11 r3 (QC D4): chunk-shape drift on a levels-bearing chunk refuses
+  // loudly (exit 2), writes nothing, stamps nothing - no false fixed.
+  // (a) generic mimo row shape drifted (the QC repro).
+  const drift = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-drift-'));
+  const driftDir = path.join(drift, CHUNKS_REL);
+  fs.mkdirSync(driftDir, { recursive: true });
+  const driftFile = path.join(driftDir, '7843.js');
+  const driftSrc = 'let o=[{pattern:"*deepseek-flash*",levels:["none","low"]},{pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  fs.writeFileSync(driftFile, driftSrc);
+  const e1File = path.join(driftDir, '3100.js');
+  const e1Src = `for(let b of x){let a={};${E1_OLD}}`;
+  fs.writeFileSync(e1File, e1Src);
+  t(run(['--pkg', drift, '--quiet']) === 2, 'drifted mimo row: apply refuses (2), no false fixed');
+  t(fs.readFileSync(driftFile, 'utf8') === driftSrc && !driftSrc.includes(MARK), 'drifted chunk untouched, no stamp');
+  t(fs.readFileSync(e1File, 'utf8') === e1Src, 'clean sibling chunk untouched (pkg refused whole)');
+  t(run(['--check', '--pkg', drift, '--quiet']) === 2, 'drifted pkg: --check refuses (2), never false present');
+  // (b) codebuddy-cn glm-5.2 row shape drifted.
+  const driftG = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-driftg-'));
+  const driftGDir = path.join(driftG, CHUNKS_REL);
+  fs.mkdirSync(driftGDir, { recursive: true });
+  const driftGFile = path.join(driftGDir, '7843.js');
+  const driftGSrc = 'let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high"]}];';
+  fs.writeFileSync(driftGFile, driftGSrc);
+  t(run(['--pkg', driftG, '--quiet']) === 2, 'drifted glm-5.2 row: apply refuses (2)');
+  t(fs.readFileSync(driftGFile, 'utf8') === driftGSrc, 'drifted glm chunk untouched, no stamp');
+  fs.rmSync(driftG, { recursive: true, force: true });
+  // (c) levels table present but the o=[{pattern: insert anchor is gone.
+  const driftA = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-drifta-'));
+  const driftADir = path.join(driftA, CHUNKS_REL);
+  fs.mkdirSync(driftADir, { recursive: true });
+  const driftAFile = path.join(driftADir, '7843.js');
+  const driftASrc = 'let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];'.replace('o=[', 'p=[');
+  fs.writeFileSync(driftAFile, driftASrc);
+  t(run(['--pkg', driftA, '--quiet']) === 2, 'missing insert anchor: apply refuses (2)');
+  t(fs.readFileSync(driftAFile, 'utf8') === driftASrc, 'anchorless levels chunk untouched, no stamp');
+  fs.rmSync(driftA, { recursive: true, force: true });
+  // (d) half-fixed by the old code: MARK present, ollama rows missing.
+  // The stamp must not pass as patched - refuse (2), never 0.
+  const half = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-half-'));
+  const halfDir = path.join(half, CHUNKS_REL);
+  fs.mkdirSync(halfDir, { recursive: true });
+  const halfFile = path.join(halfDir, '7843.js');
+  const halfSrc = 'let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]}' + MARK + ',{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];';
+  fs.writeFileSync(halfFile, halfSrc);
+  t(run(['--check', '--pkg', half, '--quiet']) === 2, 'stamped-but-incomplete: --check refuses (2), never false present');
+  t(run(['--pkg', half, '--quiet']) === 2, 'stamped-but-incomplete: apply refuses (2), never false fixed');
+  t(fs.readFileSync(halfFile, 'utf8') === halfSrc, 'stamped-but-incomplete chunk untouched');
+  fs.rmSync(half, { recursive: true, force: true });
+  // N11 r4 (QC D4-RESIDUAL): row CONTENT verified, not prefix identity.
+  // (e) stamped chunk edited after patching: ollama mimo levels narrowed
+  // (no max) - marker + prefix present, values drifted. Refuse (2).
+  const mkLevelsPkg = (src) => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-val-'));
+    const dd = path.join(d, CHUNKS_REL);
+    fs.mkdirSync(dd, { recursive: true });
+    const f = path.join(dd, '7843.js');
+    fs.writeFileSync(f, src);
+    return { d, f };
+  };
+  const stampedMimoDrift = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  t(run(['--check', '--pkg', stampedMimoDrift.d, '--quiet']) === 2, 'stamped mimo value drift (no max): --check refuses (2)');
+  t(run(['--pkg', stampedMimoDrift.d, '--quiet']) === 2, 'stamped mimo value drift: apply refuses (2), never false fixed');
+  t(fs.readFileSync(stampedMimoDrift.f, 'utf8').includes('pattern:"*mimo*v2.6*",levels:["none","low","medium","high"]}'), 'stamped mimo drift chunk untouched');
+  fs.rmSync(stampedMimoDrift.d, { recursive: true, force: true });
+  // (f) stamped chunk, ollama glm-5.2 levels narrowed (no xhigh).
+  const stampedGlmDrift = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high"]}' + MARK + '];');
+  t(run(['--check', '--pkg', stampedGlmDrift.d, '--quiet']) === 2, 'stamped glm-5.2 value drift (no xhigh): --check refuses (2)');
+  t(run(['--pkg', stampedGlmDrift.d, '--quiet']) === 2, 'stamped glm-5.2 value drift: apply refuses (2)');
+  t(fs.readFileSync(stampedGlmDrift.f, 'utf8').includes('pattern:"*glm-5.2*",levels:["high"]}'), 'stamped glm drift chunk untouched');
+  fs.rmSync(stampedGlmDrift.d, { recursive: true, force: true });
+  // (g) upstream ships its own ollama rows with WRONG values (unstamped):
+  // corrected in place to expected sets, verified, only then stamped -
+  // never stamped with drifted values (QC PROBE B shape verbatim).
+  const upstream = mkLevelsPkg('let o=[{pattern:"*deepseek-flash*",levels:["none","low"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["low","medium","high"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high"]}];');
+  t(run(['--check', '--pkg', upstream.d, '--quiet']) === 3, 'upstream wrong values: --check needs patch (3)');
+  t(run(['--pkg', upstream.d, '--quiet']) === 10, 'upstream wrong values: apply patches (10)');
+  const upLvl = fs.readFileSync(upstream.f, 'utf8');
+  t(upLvl.includes('{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}'), 'upstream mimo values corrected to all-levels incl max');
+  t(upLvl.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), 'upstream glm-5.2 values corrected to high/xhigh');
+  t(upLvl.includes(MARK), 'corrected upstream chunk stamped only after correction');
+  t(run(['--check', '--pkg', upstream.d, '--quiet']) === 0, 'corrected pkg: --check 0 (values verified)');
+  t(run(['--pkg', upstream.d, '--quiet']) === 0, 'corrected pkg: second apply no-op (0)');
+  fs.rmSync(upstream.d, { recursive: true, force: true });
+  // N11 r5 (QC D4R-2): the EFFECTIVE row is verified with product
+  // first-match semantics. A provider-less generic row placed BEFORE the
+  // ollama row shadows it - patch must correct the shadowing row too,
+  // and a stamped chunk must refuse while the shadow serves wrong values.
+  // (h) P9 shape: shipped generic mimo row kept, wrong ollama row after it.
+  const shadowP9 = mkLevelsPkg('let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["low","medium","high"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
+  t(run(['--pkg', shadowP9.d, '--quiet']) === 10, 'shadow P9 (wrong generic before wrong ollama): apply patches (10)');
+  {
+    const s = fs.readFileSync(shadowP9.f, 'utf8');
+    const eff = effectiveRow(s, 'ollama', 'mimo-v2.6-flash');
+    t(!!eff && eff.levels === '["none","low","medium","high","xhigh","max"]', 'shadow P9: EFFECTIVE mimo row corrected to all-levels incl max');
+    t(run(['--check', '--pkg', shadowP9.d, '--quiet']) === 0, 'shadow P9: --check 0 after correction (effective verified)');
+    t(run(['--pkg', shadowP9.d, '--quiet']) === 0, 'shadow P9: second apply no-op (0)');
+  }
+  fs.rmSync(shadowP9.d, { recursive: true, force: true });
+  // (i) P13 shape: generic row wrong, ollama row ALREADY correct behind it.
+  // The ollama row must not carry the pass - the generic shadow is corrected.
+  const shadowP13 = mkLevelsPkg('let o=[{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
+  t(run(['--pkg', shadowP13.d, '--quiet']) === 10, 'shadow P13 (wrong generic before correct ollama): apply patches (10)');
+  {
+    const s = fs.readFileSync(shadowP13.f, 'utf8');
+    const eff = effectiveRow(s, 'ollama', 'mimo-v2.6-flash');
+    t(!!eff && eff.levels === '["none","low","medium","high","xhigh","max"]', 'shadow P13: EFFECTIVE mimo row corrected (generic rewritten)');
+    t(run(['--check', '--pkg', shadowP13.d, '--quiet']) === 0, 'shadow P13: --check 0 after correction');
+  }
+  fs.rmSync(shadowP13.d, { recursive: true, force: true });
+  // (j) P11 shape: stamped, then a generic shadow row inserted BEFORE the
+  // patched ollama row. --check/apply must refuse (2), never stamp-clean.
+  const shadowP11 = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["low","medium","high"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  const p11Before = fs.readFileSync(shadowP11.f, 'utf8');
+  t(run(['--check', '--pkg', shadowP11.d, '--quiet']) === 2, 'shadow P11 (stamped + generic inserted): --check refuses (2)');
+  t(run(['--pkg', shadowP11.d, '--quiet']) === 2, 'shadow P11: apply refuses (2), never false fixed');
+  t(fs.readFileSync(shadowP11.f, 'utf8') === p11Before, 'shadow P11: chunk untouched');
+  fs.rmSync(shadowP11.d, { recursive: true, force: true });
+  // (k) P12 shape: glm-5.2 generic shadow before a correct ollama row,
+  // stamped chunk. Effective glm serves ['high'] - must refuse (2).
+  const shadowP12 = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*glm-5.2*",levels:["high"]},{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}' + MARK + '];');
+  const p12Before = fs.readFileSync(shadowP12.f, 'utf8');
+  t(run(['--check', '--pkg', shadowP12.d, '--quiet']) === 2, 'shadow P12 (stamped glm generic shadow): --check refuses (2)');
+  t(run(['--pkg', shadowP12.d, '--quiet']) === 2, 'shadow P12: apply refuses (2)');
+  t(fs.readFileSync(shadowP12.f, 'utf8') === p12Before, 'shadow P12: chunk untouched');
+  fs.rmSync(shadowP12.d, { recursive: true, force: true });
+  // (l) UNSTAMPED glm generic shadow: corrected in place, effective verified.
+  const shadowGlm = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{pattern:"*glm-5.2*",levels:["high"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
+  t(run(['--pkg', shadowGlm.d, '--quiet']) === 10, 'shadow glm unstamped (generic before codebuddy): apply patches (10)');
+  {
+    const s = fs.readFileSync(shadowGlm.f, 'utf8');
+    const eff = effectiveRow(s, 'ollama', 'glm-5.2');
+    t(!!eff && eff.levels === '["high","xhigh"]', 'shadow glm: EFFECTIVE glm-5.2 corrected to high/xhigh');
+    t(run(['--check', '--pkg', shadowGlm.d, '--quiet']) === 0, 'shadow glm: --check 0 after correction');
+  }
+  fs.rmSync(shadowGlm.d, { recursive: true, force: true });
+  fs.rmSync(drift, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');
   return fails ? 1 : 0;

@@ -278,5 +278,77 @@ await t("default direct route with all keys still builds the original Agnes + De
   assert.deepEqual(c["fusion-chain"], ["ds-max/deepseek-v4-flash(max)", "ollama/glm-5.2"]);
 });
 
+await t("N11: served GLM levels xhigh served = MISMATCH exit 4 naming served-vs-expected", async () => {
+  const five = ["low", "medium", "high", "xhigh", "max"];
+  const served = CLEAN_SERVED.map((m) => (m.id === "ollama/glm-5.3-flash" || m.id === "ollama/glm-5.3-flash:cloud")
+    ? { ...m, thinking_levels: five }
+    : { ...m, thinking_levels: m.caps.reasoning ? five : undefined });
+  const { server, base } = await fakeRouter({ served });
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 4, "glm served five levels must exit 4, got " + r.code + " err=" + r.err.slice(-400));
+  assert.ok(String(r.report.served["ollama/glm-5.3-flash"]).includes("levels=[low,medium,high,xhigh,max] (want [low,high,max]) MISMATCH"), "glm served-vs-expected missing: " + r.report.served["ollama/glm-5.3-flash"]);
+  assert.ok(r.err.includes("ollama/glm-5.3-flash") && r.err.includes("MISMATCH"), "stderr must name glm mismatch");
+});
+
+await t("N11: served GLM levels low/high/max exactly = clean (exit 0)", async () => {
+  const five = ["low", "medium", "high", "xhigh", "max"];
+  const three = ["low", "high", "max"];
+  const served = CLEAN_SERVED.map((m) => {
+    if (m.id.startsWith("ollama/glm-5.3-flash")) return { ...m, thinking_levels: three };
+    // N11 r2: glm-5.2's real supported set is high/xhigh (no five forced).
+    if (m.id === "ollama/glm-5.2") return { ...m, thinking_levels: ["high", "xhigh"] };
+    return m.caps.reasoning ? { ...m, thinking_levels: five } : m;
+  });
+  const { server, base } = await fakeRouter({ served });
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.equal(r.report.servedSummary.mismatch, 0, "clean levels must have zero mismatches: " + JSON.stringify(r.report.served));
+});
+
+await t("N11 r2: real served shape [none,...] on a patched box = clean (exit 0), no false MISMATCH", async () => {
+  // QC D1 probe shape: router prepends 'none' (thinkingCanDisable default)
+  // and the five-level models serve [none,low,medium,high,xhigh,max].
+  // glm-5.2 serves its real supported set, mimo includes max (chunk patch).
+  const withNone = ["none", "low", "medium", "high", "xhigh", "max"];
+  const three = ["low", "high", "max"];
+  const served = CLEAN_SERVED.map((m) => {
+    if (m.id.startsWith("ollama/glm-5.3-flash")) return { ...m, thinking_levels: three };
+    if (m.id === "ollama/glm-5.2") return { ...m, thinking_levels: ["high", "xhigh"] };
+    if (m.id.includes("mimo-v2.6")) return { ...m, thinking_levels: withNone };
+    return m.caps.reasoning ? { ...m, thinking_levels: withNone } : m;
+  });
+  const { server, base } = await fakeRouter({ served });
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, "none-prefixed served must be clean, got " + r.code + " err=" + r.err.slice(-400) + " served=" + JSON.stringify(r.report.served));
+  assert.equal(r.report.servedSummary.mismatch, 0, "none-prefixed served must have zero mismatches: " + JSON.stringify(r.report.served));
+  // D3: reasoningLevelsByModel covers every expected id, not one model.
+  const byModel = r.report.reasoningLevelsByModel || {};
+  assert.ok(Object.keys(byModel).length >= 12, "reasoningLevelsByModel must cover every expected id: " + Object.keys(byModel).join(","));
+  assert.deepEqual(byModel["ollama/glm-5.3-flash"], ["low", "high", "max"], "glm-5.3-flash levels in report");
+  assert.deepEqual(byModel["ollama/mimo-v2.6-flash"], ["low", "medium", "high", "xhigh", "max"], "mimo levels in report");
+  assert.deepEqual(byModel["ollama/glm-5.2"], ["high", "xhigh"], "glm-5.2 levels in report");
+  assert.deepEqual(byModel["agnes/agnes-2.5-flash"], ["low", "medium", "high", "xhigh", "max"], "agnes levels in report");
+});
+
+await t("N11: vision session route follows a CHANGED live vision setting", async () => {
+  const { server, st, base } = await fakeRouter({ served: CLEAN_SERVED, strategies: {} });
+  st.settings.capacityAdapter = { vision: { enabled: true, roundRobin: false, models: ["openrouter/nvidia/nemotron-3.5-super-vl:free", "ollama/mimo-v2.6-flash"] } };
+  const r = await run(base, {
+    NINEROUTER_DASHBOARD_PW: "pw", DEEPSEEK_API_KEY: "d", OLLAMA_API_KEY: "o", AGNES_API_KEY: "a", OLLAMA_PLAN: "100", AGNES_PLAN: "100",
+  });
+  server.close();
+  assert.equal(r.code, 0, r.err.slice(-400));
+  assert.equal(r.report.resolvedRoutes.vision, "openrouter/nvidia/nemotron-3.5-super-vl:free", "vision route must be first live vision model, got " + r.report.resolvedRoutes.vision);
+});
+
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

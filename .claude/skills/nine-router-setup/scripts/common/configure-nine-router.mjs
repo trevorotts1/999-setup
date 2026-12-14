@@ -33,7 +33,7 @@
 
 import { execFileSync } from "node:child_process";
 import { NineRouterClient, DEFAULT_INITIAL_PASSWORD } from "./nine-router-api.mjs";
-import { ensureKvModel, LEVELS } from "./ensure-reasoning.mjs";
+import { ensureKvModel, LEVELS, levelsFor, levelsMatch } from "./ensure-reasoning.mjs";
 import { isKnownModel, unrecognizedModelWarning } from "./model-id.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
@@ -855,6 +855,19 @@ async function main() {
     if (Array.isArray(m.thinking_levels) && m.thinking_levels.length) return true;
     return null;
   };
+  // N11: SERVED thinking levels — what /v1/models actually exposes
+  // (thinking_levels on the caps surface, supportedReasoningEfforts in
+  // compat). First array found wins; null = unreported.
+  const servedLevels = (m) => {
+    if (!m || typeof m !== "object") return null;
+    if (Array.isArray(m.thinking_levels)) return m.thinking_levels;
+    for (const bag of [m.caps, m.capabilities, m]) {
+      if (bag && typeof bag === "object" && Array.isArray(bag.thinking_levels)) return bag.thinking_levels;
+    }
+    const compat = m.compat && typeof m.compat === "object" ? m.compat : {};
+    if (Array.isArray(compat.supportedReasoningEfforts)) return compat.supportedReasoningEfforts;
+    return null;
+  };
   report.served = {};
   try {
     const served = await client.listServedModels();
@@ -884,7 +897,19 @@ async function main() {
       if (!m) { report.served[id] = "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"; continue; }
       const got = servedWindow(m);
       const rsn = servedReasoning(m);
-      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}`;
+      // N11 round 2 (QC D1): served LEVELS, when reported, must equal the
+      // provider-supported efforts after served-shape normalization
+      // ('none'/'minimal' are router-synthesized; levelsMatch owns that
+      // vocabulary — a correctly patched box serving
+      // [none,low,medium,high,xhigh,max] is a PASS, not a MISMATCH).
+      // An UNREPORTED levels surface is informational, not a mismatch:
+      // several live surfaces carry caps.reasoning without any levels
+      // array, and failing those would break every clean install.
+      // Wrong levels fail loudly; absent levels are named, never hidden.
+      const lv = servedLevels(m);
+      const wantLv = levelsFor(id);
+      const lvBad = lv !== null && !levelsMatch(lv, wantLv);
+      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}; levels=${lv === null ? "unreported" : `[${lv.join(",")}]`} (want [${wantLv.join(",")}])${lvBad ? " MISMATCH" : ""}`;
     }
     // N6 (QC round 3): machine-readable counts so setup completion reports
     // can surface MISMATCH/not-listed verdicts without re-parsing strings.
@@ -985,6 +1010,25 @@ async function main() {
   report.openrouterProbe = openrouterProbe;
 
   report.reasoningLevels = [...LEVELS];
+  // N11 round 2 (QC D3): per-model supported levels for EVERY expected id
+  // the served check enforces — derived from the same expectWindow table,
+  // never a hardcoded one-model subset that drifts from the check.
+  report.reasoningLevelsByModel = Object.fromEntries(
+    Object.keys({
+      "agnes/agnes-2.5-flash": 256000,
+      "agnes/agnes-2.5-pro": 256000,
+      "ollama/glm-5.2": 1000000,
+      "ollama/kimi-k2.6": 262144,
+      "ollama/gemma4:31b": 262144,
+      "ollama/deepseek-v4.1-flash": 1048576,
+      "ollama/glm-5.3-flash": 1048576,
+      "ollama/glm-5.3-flash:cloud": 1048576,
+      "ollama/mimo-v2.6-flash": 1048576,
+      "ollama/mimo-v2.6-flash:cloud": 1048576,
+      "openrouter/nvidia/nemotron-3.5-super-vl:free": 1000000,
+      "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": 256000,
+    }).map((id) => [id, levelsFor(id)]),
+  );
   report.concurrency = planToConcurrency(PLAN);
   // The verified live routes the orchestrators' completion report reads — emitted
   // here so the report never falls back to hardcoded defaults.

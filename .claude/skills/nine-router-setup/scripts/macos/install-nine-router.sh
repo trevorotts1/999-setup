@@ -92,6 +92,20 @@ main() {
   fi
   log "9router version: $ver"
   printf '%s' "$INSTALL_MODE" > "$NPM_PREFIX/last-install-mode"
+  # N11: a fresh install/update restores pristine chunks — re-apply the
+  # marker-tagged lvl-caps patch now (idempotent; exit 2 undetermined is
+  # logged loudly but never fails the install: setup/launcher re-apply).
+  local LVL_HELPER LVL_RC
+  LVL_HELPER="$(dirname "$0")/../common/fix-9router-lvl-caps.mjs"
+  if [ -f "$LVL_HELPER" ]; then
+    LVL_RC=0
+    NINE_ROUTER_NPM_PREFIX="$NPM_PREFIX" node "$LVL_HELPER" --quiet >&2 || LVL_RC=$?
+    case "$LVL_RC" in
+      0) log "lvl-caps patch already present" ;;
+      10) log "lvl-caps patch applied (restart 9Router to load it)" ;;
+      *) log "WARNING: lvl-caps patch undetermined (exit $LVL_RC) - setup/launcher will re-apply" ;;
+    esac
+  fi
   printf '%s' "$BIN"
 }
 
