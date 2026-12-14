@@ -74,7 +74,12 @@ export function levelsFor(modelId, provider) {
   // try the exact id, then suffix-stripped candidates (same walk as windows).
   let cur = bare;
   for (;;) {
-    const hit = (prov && LEVELS_BY_MODEL[`${prov}/${cur}`]) || LEVELS_BY_MODEL[cur];
+    // QC N11-D1: when a provider IS known, only its provider-qualified row
+    // applies; the bare row is the unknown-provider fallback (table comment).
+    // Falling through to the bare row for a known provider rewrote foreign
+    // rows (nvidia/openrouter z-ai/glm-5.3-flash) from five levels down to
+    // [low,high,max], where every unlisted model must keep LEVELS.
+    const hit = prov ? LEVELS_BY_MODEL[`${prov}/${cur}`] : LEVELS_BY_MODEL[cur];
     if (hit) return [...hit];
     if (!cur.includes(':')) break;
     cur = cur.slice(0, cur.lastIndexOf(':'));
@@ -453,7 +458,18 @@ function selftest() {
   // glm-5.2 via the zai table — table the real sets, never force five.
   assert(JSON.stringify(levelsFor('ollama/mimo-v2.6-flash')) === JSON.stringify(['low', 'medium', 'high', 'xhigh', 'max']), 'mimo-v2.6-flash gains max via table (N11 r2)');
   assert(JSON.stringify(levelsFor('ollama/mimo-v2.6-flash:cloud')) === JSON.stringify(['low', 'medium', 'high', 'xhigh', 'max']), 'mimo :cloud form keeps max (N11 r2)');
-  assert(JSON.stringify(levelsFor('ollama/glm-5.2')) === JSON.stringify(['high', 'xhigh']), 'glm-5.2 = high/xhigh, never five forced (N11 r2)');
+  assert(JSON.stringify(levelsFor('glm-5.2')) === JSON.stringify(['high', 'xhigh']), 'bare glm-5.2 keeps its row (N11 r2)');
+  // N11-D1 (QC): a KNOWN provider with no provider-qualified row keeps the
+  // standing five levels - the bare row is the UNKNOWN-provider fallback.
+  // The operator kv carries nvidia|z-ai/glm-5.3-flash and
+  // openrouter|z-ai/glm-5.3-flash verbatim today; this PR narrowed them to
+  // [low,high,max]. Bare fallback for an UNKNOWN provider still works.
+  assert(JSON.stringify(levelsFor('z-ai/glm-5.3-flash', 'nvidia')) === JSON.stringify([...LEVELS]), 'known provider without a row keeps five levels (N11-D1)');
+  assert(JSON.stringify(levelsFor('z-ai/glm-5.3-flash', 'openrouter')) === JSON.stringify([...LEVELS]), 'openrouter foreign glm row keeps five levels (N11-D1)');
+  const nvKv = ensureKvModel('nvidia|z-ai/glm-5.3-flash|llm', { id: 'z-ai/glm-5.3-flash', compat: { supportedReasoningEfforts: [...LEVELS] } });
+  assert(JSON.stringify(nvKv.out.compat.supportedReasoningEfforts) === JSON.stringify([...LEVELS]) && !nvKv.fixes.some((f) => f.includes('supportedReasoningEfforts')), 'nvidia kv round-trip does not touch levels (N11-D1)');
+  const orKv = ensureKvModel('openrouter|z-ai/glm-5.3-flash|llm', { id: 'z-ai/glm-5.3-flash', compat: { supportedReasoningEfforts: [...LEVELS] } });
+  assert(JSON.stringify(orKv.out.compat.supportedReasoningEfforts) === JSON.stringify([...LEVELS]) && !orKv.fixes.some((f) => f.includes('supportedReasoningEfforts')), 'openrouter kv round-trip does not touch levels (N11-D1)');
   const mimoKv = ensureKvModel('ollama|mimo-v2.6-flash|llm', { id: 'mimo-v2.6-flash' });
   assert(mimoKv.out.compat.supportedReasoningEfforts.includes('max'), 'mimo kv row carries max (N11 r2)');
   const glm52Kv = ensureKvModel('ollama|glm-5.2|llm', { id: 'glm-5.2' });
