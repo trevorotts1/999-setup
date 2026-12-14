@@ -42,6 +42,35 @@ import { fileURLToPath } from 'node:url';
 export const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 export const WRONG_DEFAULT_WINDOW = 128000;
 
+// N11: per-provider supported levels. Ollama Cloud's plugin hardcodes
+// low/medium/high/max upstream, but its GLM 5.3 Flash catalog row serves
+// low/high/max only — forcing xhigh/medium onto it is wrong. Keyed by
+// "<providerPrefix>/<bareModelId>" (prefix from the kv key / served id);
+// a provider-agnostic row for a bare id applies only when the provider is
+// unknown. Anything not listed keeps LEVELS (the standing five-level rule).
+export const LEVELS_BY_MODEL = Object.freeze({
+  'ollama/glm-5.3-flash': ['low', 'high', 'max'],
+  'glm-5.3-flash': ['low', 'high', 'max'],
+});
+
+// Supported levels for one model id, optionally provider-qualified.
+// Returns a copy so callers can never mutate the table.
+export function levelsFor(modelId, provider) {
+  const raw = String(modelId || '');
+  const bare = raw.split('/').pop();
+  const prov = String(provider || (raw.includes('/') ? raw.split('/')[0] : '') || '');
+  // Variant suffixes (`:cloud`, `:free`, ...) never change the supported set:
+  // try the exact id, then suffix-stripped candidates (same walk as windows).
+  let cur = bare;
+  for (;;) {
+    const hit = (prov && LEVELS_BY_MODEL[`${prov}/${cur}`]) || LEVELS_BY_MODEL[cur];
+    if (hit) return [...hit];
+    if (!cur.includes(':')) break;
+    cur = cur.slice(0, cur.lastIndexOf(':'));
+  }
+  return [...LEVELS];
+}
+
 // Real context windows by bare model id, from provider documentation as this
 // repo records it (references/model-routing.md). Keyed by the id WITHOUT any
 // provider prefix. An id not listed here keeps its existing window (whatever
@@ -93,22 +122,25 @@ export const CATALOG_MODELS = Object.freeze(['deepseek-flash']);
 // purpose (the cheap no-thinking lane). Keyed "<nodeId>|<modelId>".
 export const REASONING_OFF = new Set(['ds-light|deepseek-v4-flash']);
 
-function levelsOk(v) {
-  return Array.isArray(v) && LEVELS.every((l) => v.includes(l));
+function levelsOk(v, want = LEVELS) {
+  return Array.isArray(v) && want.every((l) => v.includes(l));
 }
 
 // The reasoning block every reasoning model must carry.
-export function reasoningBlock() {
+export function reasoningBlock(modelId, provider) {
   return {
     reasoning: true,
-    compat: { supportsReasoningEffort: true, supportedReasoningEfforts: [...LEVELS] },
+    compat: { supportsReasoningEffort: true, supportedReasoningEfforts: levelsFor(modelId, provider) },
   };
 }
 
 // Merge the reasoning block into a stored model object WITHOUT dropping
-// anything: unknown fields and existing compat fields survive; existing
-// levels are unioned (never narrowed). Returns { out, fixes[] }.
-export function mergeReasoning(model, { off = false } = {}) {
+// anything: unknown fields and existing compat fields survive. Levels are
+// SET to the provider-supported set for this model (N11): a stored row that
+// claims unsupported levels (e.g. xhigh on Ollama GLM 5.3 Flash) is
+// corrected down, never unioned up — unioning is exactly how five levels
+// got forced onto fewer-level providers. Returns { out, fixes[] }.
+export function mergeReasoning(model, { off = false, modelId = '', provider = '' } = {}) {
   const out = { ...model };
   const fixes = [];
   if (off) {
@@ -119,13 +151,13 @@ export function mergeReasoning(model, { off = false } = {}) {
   const compat = { ...(out.compat && typeof out.compat === 'object' ? out.compat : {}) };
   let compatFixed = false;
   if (compat.supportsReasoningEffort !== true) { compat.supportsReasoningEffort = true; compatFixed = true; }
-  const want = [...LEVELS];
+  const want = levelsFor(modelId || out.id || '', provider || out.providerAlias || out.provider || '');
   const have = Array.isArray(compat.supportedReasoningEfforts) ? compat.supportedReasoningEfforts : [];
-  const merged = [...new Set([...have, ...want])];
-  if (!levelsOk(compat.supportedReasoningEfforts)) {
-    compat.supportedReasoningEfforts = merged;
+  const exact = have.length === want.length && want.every((l) => have.includes(l));
+  if (!exact) {
+    compat.supportedReasoningEfforts = want;
     compatFixed = true;
-    fixes.push(`supportedReasoningEfforts=[${merged.join(',')}]`);
+    fixes.push(`supportedReasoningEfforts=[${want.join(',')}]`);
   }
   if (compatFixed || out.compat !== compat) out.compat = compat;
   return { out, fixes };
@@ -157,9 +189,9 @@ export function ensureWindow(model, modelId) {
 
 // Pure: merge one stored kv model value. `key` is "<nodeId>|<modelId>|llm".
 export function ensureKvModel(key, value) {
-  const [, mid] = String(key).split('|');
-  const off = REASONING_OFF.has(`${String(key).split('|')[0]}|${mid}`);
-  const { out, fixes } = mergeReasoning(value, { off });
+  const [nodeId, mid] = String(key).split('|');
+  const off = REASONING_OFF.has(`${nodeId}|${mid}`);
+  const { out, fixes } = mergeReasoning(value, { off, modelId: mid, provider: nodeId });
   if (!off) fixes.push(...ensureWindow(out, mid));
   return { out, fixes };
 }
@@ -167,10 +199,11 @@ export function ensureKvModel(key, value) {
 // Pure: ensure one compiled catalog entry string carries reasoning + levels.
 // Entries look like: "deepseek-flash":{...contextWindow:1e6...} — fields are
 // inserted only when absent; existing reasoning/levels are never narrowed.
-export function ensureCatalogEntry(entry) {
+export function ensureCatalogEntry(entry, modelId = '') {
   let e = entry;
   const fixes = [];
   if (!/\bcontextWindow\s*:/.test(e)) return { out: e, fixes }; // price table, not a catalog entry
+  const want = levelsFor(modelId);
   // N5: 9Router 0.6.x chunks are minified — `reasoning:!0` / `reasoning:!1`,
   // never `reasoning:true`. The old insert matched only the `true` form, so
   // its replace silently no-opped while the fix was still reported (a false
@@ -186,16 +219,29 @@ export function ensureCatalogEntry(entry) {
     const next = e.replace(/:\{/, `:{reasoning:${on},`);
     if (next !== e) { e = next; fixes.push('reasoning=true'); }
   }
+  const levelsText = want.map((l) => `'${l}'`).join(',');
+  const wantFix = `supportedReasoningEfforts=[${want.join(',')}]`;
   if (!/\bsupportedReasoningEfforts\s*:/.test(e)) {
-    const levels = LEVELS.map((l) => `'${l}'`).join(',');
     let next;
     if (/\bcompat\s*:/.test(e)) {
-      next = e.replace(/\bcompat\s*:\s*\{/, `compat:{supportedReasoningEfforts:[${levels}],supportsReasoningEffort:${on},`);
+      next = e.replace(/\bcompat\s*:\s*\{/, `compat:{supportedReasoningEfforts:[${levelsText}],supportsReasoningEffort:${on},`);
     } else {
-      const compatText = `compat:{supportsReasoningEffort:${on},supportedReasoningEfforts:[${levels}]}`;
+      const compatText = `compat:{supportsReasoningEffort:${on},supportedReasoningEfforts:[${levelsText}]}`;
       next = e.replace(/\breasoning\s*:\s*(?:!0|true)\b,?/, (m) => (m.endsWith(',') ? `${m}${compatText},` : `${m},${compatText},`));
     }
-    if (next !== e) { e = next; fixes.push(`supportedReasoningEfforts=[${LEVELS.join(',')}]`); }
+    if (next !== e) { e = next; fixes.push(wantFix); }
+  } else if (modelId) {
+    // N11: an existing levels array claiming unsupported levels is corrected
+    // to the provider-supported set (xhigh never written where unsupported).
+    const m = e.match(/\bsupportedReasoningEfforts\s*:\s*\[([^\]]*)\]/);
+    if (m) {
+      const have = m[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+      const exact = have.length === want.length && want.every((l) => have.includes(l));
+      if (!exact) {
+        const next = e.replace(/\bsupportedReasoningEfforts\s*:\s*\[[^\]]*\]/, `supportedReasoningEfforts:[${levelsText}]`);
+        if (next !== e) { e = next; fixes.push(wantFix); }
+      }
+    }
   }
   return { out: e, fixes };
 }
@@ -224,7 +270,7 @@ export function fixChunks(pkgDir, apply) {
       out = out.replace(re, (entry) => {
         if (!/\bcontextWindow\s*:/.test(entry)) return entry; // price table, not a catalog entry
         found++;
-        const r = ensureCatalogEntry(entry);
+        const r = ensureCatalogEntry(entry, key);
         if (r.fixes.length) { stale++; fixesAll.push(`${key}: ${r.fixes.join('; ')}`); }
         return r.out;
       });
@@ -360,6 +406,20 @@ function selftest() {
   assert(ensureKvModel('ollama|glm-5.3-flash:cloud|llm', { id: 'glm-5.3-flash:cloud', contextWindow: 128000 }).out.contextWindow === 1048576, 'glm-5.3-flash:cloud window 1048576 (N4 r2)');
   assert(ensureKvModel('ollama|mimo-v2.6-flash:cloud|llm', { id: 'mimo-v2.6-flash:cloud', contextWindow: 128000 }).out.contextWindow === 1048576, 'mimo-v2.6-flash:cloud window 1048576 (N4 r2)');
   assert(ensureKvModel('ollama|glm-5.3-flash:cloud|llm', { id: 'glm-5.3-flash:cloud' }).out.contextWindow === 1048576, 'missing window filled for :cloud id (N4 r2)');
+  // N11: per-provider levels — Ollama GLM 5.3 Flash = low/high/max only.
+  const glm = ensureKvModel('ollama|glm-5.3-flash|llm', { id: 'glm-5.3-flash', contextWindow: 1048576 });
+  assert(JSON.stringify(glm.out.compat.supportedReasoningEfforts) === JSON.stringify(['low', 'high', 'max']), 'ollama glm-5.3-flash gets low/high/max only (N11)');
+  const glmCloud = ensureKvModel('ollama|glm-5.3-flash:cloud|llm', { id: 'glm-5.3-flash:cloud' });
+  assert(!glmCloud.out.compat.supportedReasoningEfforts.includes('xhigh') && !glmCloud.out.compat.supportedReasoningEfforts.includes('medium'), ':cloud form never gets xhigh/medium (N11)');
+  const glmOver = ensureKvModel('ollama|glm-5.3-flash|llm', { id: 'glm-5.3-flash', compat: { supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'] } });
+  assert(glmOver.out.compat.supportedReasoningEfforts.length === 3 && glmOver.fixes.some((f) => f.includes('[low,high,max]')), 'stored five levels corrected DOWN to supported three (N11)');
+  const glmAgain = ensureKvModel('ollama|glm-5.3-flash|llm', glm.out);
+  assert(glmAgain.fixes.filter((f) => f.includes('supportedReasoningEfforts')).length === 0, 'glm levels idempotent (N11)');
+  assert(JSON.stringify(levelsFor('agnes-2.5-flash', 'agnes')) === JSON.stringify([...LEVELS]), 'unlisted model keeps five levels (N11)');
+  const catGlm = ensureCatalogEntry('"glm-5.3-flash":{reasoning:!0,contextWindow:128e3}', 'glm-5.3-flash');
+  assert(/supportedReasoningEfforts:\['low','high','max'\]/.test(catGlm.out) && !catGlm.out.includes('xhigh'), 'catalog entry for glm gets three levels (N11)');
+  const catGlmOver = ensureCatalogEntry('"glm-5.3-flash":{reasoning:!0,compat:{supportedReasoningEfforts:[\'low\',\'medium\',\'high\',\'xhigh\',\'max\']},contextWindow:128e3}', 'glm-5.3-flash');
+  assert(/supportedReasoningEfforts:\['low','high','max'\]/.test(catGlmOver.out), 'catalog five levels corrected to three (N11)');
   console.log('SELFTEST OK');
   process.exit(0);
 }
@@ -369,4 +429,4 @@ if (isMain) {
   if (process.argv.includes('--selftest')) selftest();
   main().catch((e) => { console.error(`ensure-reasoning failed: ${e.message}`); process.exit(1); });
 }
-export default { LEVELS, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };
+export default { LEVELS, LEVELS_BY_MODEL, levelsFor, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };

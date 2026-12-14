@@ -33,7 +33,7 @@
 
 import { execFileSync } from "node:child_process";
 import { NineRouterClient, DEFAULT_INITIAL_PASSWORD } from "./nine-router-api.mjs";
-import { ensureKvModel, LEVELS } from "./ensure-reasoning.mjs";
+import { ensureKvModel, LEVELS, levelsFor } from "./ensure-reasoning.mjs";
 import { isKnownModel, unrecognizedModelWarning } from "./model-id.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
@@ -855,6 +855,19 @@ async function main() {
     if (Array.isArray(m.thinking_levels) && m.thinking_levels.length) return true;
     return null;
   };
+  // N11: SERVED thinking levels — what /v1/models actually exposes
+  // (thinking_levels on the caps surface, supportedReasoningEfforts in
+  // compat). First array found wins; null = unreported.
+  const servedLevels = (m) => {
+    if (!m || typeof m !== "object") return null;
+    if (Array.isArray(m.thinking_levels)) return m.thinking_levels;
+    for (const bag of [m.caps, m.capabilities, m]) {
+      if (bag && typeof bag === "object" && Array.isArray(bag.thinking_levels)) return bag.thinking_levels;
+    }
+    const compat = m.compat && typeof m.compat === "object" ? m.compat : {};
+    if (Array.isArray(compat.supportedReasoningEfforts)) return compat.supportedReasoningEfforts;
+    return null;
+  };
   report.served = {};
   try {
     const served = await client.listServedModels();
@@ -884,7 +897,16 @@ async function main() {
       if (!m) { report.served[id] = "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"; continue; }
       const got = servedWindow(m);
       const rsn = servedReasoning(m);
-      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}`;
+      // N11: served LEVELS, when reported, must equal the provider-supported
+      // set exactly (GLM via Ollama = low/high/max; xhigh served there is a
+      // MISMATCH). An UNREPORTED levels surface is informational, not a
+      // mismatch: several live surfaces carry caps.reasoning without any
+      // levels array, and failing those would break every clean install.
+      // Wrong levels fail loudly; absent levels are named, never hidden.
+      const lv = servedLevels(m);
+      const wantLv = levelsFor(id);
+      const lvBad = lv !== null && (lv.length !== wantLv.length || !wantLv.every((l) => lv.includes(l)));
+      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}; levels=${lv === null ? "unreported" : `[${lv.join(",")}]`} (want [${wantLv.join(",")}])${lvBad ? " MISMATCH" : ""}`;
     }
     // N6 (QC round 3): machine-readable counts so setup completion reports
     // can surface MISMATCH/not-listed verdicts without re-parsing strings.
@@ -985,6 +1007,8 @@ async function main() {
   report.openrouterProbe = openrouterProbe;
 
   report.reasoningLevels = [...LEVELS];
+  // N11: per-model supported levels the served check above enforces.
+  report.reasoningLevelsByModel = { "ollama/glm-5.3-flash": levelsFor("ollama/glm-5.3-flash") };
   report.concurrency = planToConcurrency(PLAN);
   // The verified live routes the orchestrators' completion report reads — emitted
   // here so the report never falls back to hardcoded defaults.

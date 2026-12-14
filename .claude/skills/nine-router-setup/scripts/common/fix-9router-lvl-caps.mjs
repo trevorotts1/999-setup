@@ -60,17 +60,26 @@ const E2_NEW = 'let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||
 
 // --- Edit 3: levels rows -----------------------------------------------------
 // Insert missing rows at the front of the levels array `o=[{pattern:`.
-// Existing covering rows (mimo v2.6, glm-5.3) are left alone.
+// Measured rows (Angela box + operator install): *agnes*/*nemotron* had NO
+// row (served no levels); *mimo*v2.6* DOES have a row (levels incl. max) and
+// *glm-5.3* has one (low/high/max) — those are left alone, never duplicated,
+// so the front-insert order cannot shadow them.
 const LVL_ANCHOR = 'o=[{pattern:';
 const LVL_ROWS = '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},'
   + '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},' + MARK;
 
 function patchLevels(src) {
-  if (src.includes('*agnes*')) return src;
+  const hasAg = src.includes('*agnes*');
+  const hasNe = src.includes('*nemotron*');
+  if (hasAg && hasNe) return src;
+  let rows = '';
+  if (!hasAg) rows += '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},';
+  if (!hasNe) rows += '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},';
+  rows += MARK;
   const i = src.indexOf(LVL_ANCHOR);
   if (i === -1) return src;
   const at = i + 'o=['.length;
-  return src.slice(0, at) + LVL_ROWS + src.slice(at);
+  return src.slice(0, at) + rows + src.slice(at);
 }
 
 // --- Edit 4: combos inherit thinking_levels ----------------------------------
@@ -190,6 +199,19 @@ function selftest() {
   const b1 = fs.readFileSync(f1, 'utf8');
   t(run(q) === 0 && fs.readFileSync(f1, 'utf8') === b1, 'second apply is a no-op (exit 0)');
   t(run(['--check', ...q]) === 0, '--check after fix exits 0');
+  // N11: existing mimo/glm rows are never duplicated or shadowed; a partial
+  // file (agnes present, nemotron missing) gains only the nemotron row.
+  const part = patchFile('let o=[{pattern:"*agnes*",levels:["none"]},{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh","max"]}];');
+  t((part.out.match(/\*mimo\*v2\.6\*/g) || []).length === 1, 'existing mimo row kept exactly once');
+  t((part.out.match(/\*agnes\*/g) || []).length === 1 && (part.out.match(/\*nemotron\*/g) || []).length === 1, 'partial file gains only the missing nemotron row');
+  // N11 robust-shape: a pkg whose chunks carry NO anchor at all must be
+  // undetermined (exit 2, loud), never a silent "already patched".
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-bare-'));
+  const bareDir = path.join(bare, CHUNKS_REL);
+  fs.mkdirSync(bareDir, { recursive: true });
+  fs.writeFileSync(path.join(bareDir, '9999.js'), 'let x=1;');
+  t(run(['--check', '--pkg', bare, '--quiet']) === 2, 'anchorless pkg is undetermined (2), not silent pass');
+  fs.rmSync(bare, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');
   return fails ? 1 : 0;
