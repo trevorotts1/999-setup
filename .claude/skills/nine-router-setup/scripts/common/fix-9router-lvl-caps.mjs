@@ -13,7 +13,10 @@
 // marker-tagged patch, re-applied by setup and by the launcher.
 //
 // Edits (each only when its content anchor matches exactly once in a
-// file; a file without the anchor is skipped, never guessed):
+// file; a file without the anchor is skipped, never guessed). Levels
+// edits are verified after applying (N11 D4): the chunk carrying the
+// levels table must hold every expected row, else the run is
+// undetermined (exit 2, nothing written that run) — never a false fixed.
 //   1. Declared caps source: store reasoning + contextWindow from the kv
 //      row (numbers/booleans), not only `true` caps entries.
 //   2. Caps resolver (every copy): declared contextWindow/reasoning win
@@ -117,6 +120,10 @@ function levelsRefusal(src) {
   }
   if (!hasGlm && count(src, LVL_GLM52_OLD) !== 1) {
     reasons.push(`no ollama *glm-5.2* row and shipped codebuddy-cn glm-5.2 row not found exactly once (${count(src, LVL_GLM52_OLD)}x) - levels shape drift`);
+  }
+  if (stamped) {
+    if (!src.includes('*agnes*')) reasons.push('stamped but no *agnes* row');
+    if (!src.includes('*nemotron*')) reasons.push('stamped but no *nemotron* row');
   }
   if (!hasMimo || !hasGlm) {
     const wantsInsert = !src.includes('*agnes*') || !src.includes('*nemotron*');
