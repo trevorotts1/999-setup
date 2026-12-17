@@ -57,13 +57,15 @@ NEW2 = OLD2.replace('I++}}},flush(a){',
 # state C->G, done flag N->R, encoder k->n ...), so the two edits below are located by shape and the inserted text is built from
 # the names read out of the converter's own header. The text inserted is byte-for-byte what the literal edits wrote on 0.5.104.
 ID = r'[A-Za-z_$][\w$]*'
-HEAD_RX = re.compile(r'let (?P<enc>'+ID+r')=new TextEncoder,(?P<tr>'+ID+r')="translate",'+ID+r'="passthrough";function '+ID+r'\(a=\{\}\)\{'
+HEAD_RX = re.compile(r'let (?P<enc>'+ID+r')=new TextEncoder,(?P<tr>'+ID+r')="translate",'+ID+r'="passthrough"(?:,'+ID+r'="message_stop")?;function '+ID+r'\(a=\{\}\)\{'
                      r'let\{mode:(?P<mode>'+ID+r')=(?P=tr),targetFormat:(?P<tf>'+ID+r'),sourceFormat:(?P<sf>'+ID+r'),provider:(?P<prov>'+ID+r')=null,'
                      r'reqLogger:(?P<log>'+ID+r')=null,[^}]*?body:(?P<body>'+ID+r')=null,[^}]*?\}=a,')
 FLUSH_RX = re.compile(r'(?P<fa>'+ID+r')\.enqueue\((?P<enc>'+ID+r')\.encode\(b\)\),(?P<fM>'+ID+r')=!0,(?P<fN>'+ID+r')=!0\}')
 FMT_RX = re.compile(r'\?\.done&&(?P<tf>'+ID+r')!==(?P<fmt>'+ID+r')\.h\.OLLAMA;')
 CAP_RX = re.compile(r'let (?P<c>'+ID+r')=\(0,(?P<h>'+ID+r')\.v8\)\((?P<it>'+ID+r'),(?P<sf>'+ID+r')\);(?P<log>'+ID+r')\?\.appendConvertedChunk\?\.\((?P=c)\),'
-                    r'(?P<f>'+ID+r')\.enqueue\((?P<enc>'+ID+r')\.encode\((?P=c)\)\),(?P<emit>'+ID+r')\+\+\}(?P<tf>'+ID+r')===(?P<fmt>'+ID+r')\.h\.OPENAI&&'
+                    r'(?P<f>'+ID+r')\.enqueue\((?P<enc>'+ID+r')\.encode\((?P=c)\)\),'
+                    r'(?:\((?P=it)\.type==='+ID+r'\|\|(?P=sf)==='+ID+r'\.h\.OPENAI_RESPONSES&&\(0,'+ID+r'\.'+ID+r'\)\((?P=it)\.event,(?P=it)\.data\?\?(?P=it)\)\)&&'+ID+r'\?\.\(\),)?'   # 0.6.x onTerminal call
+                    r'(?P<emit>'+ID+r')\+\+\}(?P<tf>'+ID+r')===(?P<fmt>'+ID+r')\.h\.OPENAI&&'
                      r'(?P=sf)===(?P=fmt)\.h\.OPENAI_RESPONSES&&(?P<st>'+ID+r')\?\.completionPending')
 FIX_RX = re.compile(r'if\(!'+ID+r'&&\("ollama"==='+ID+r'\|\|"ollama-local"==='+ID+r'\|\|'+ID+r'==='+ID+r'\.h\.OLLAMA\)&&'+ID+r'\.finishReason\)'
                     r'\{let b="data: \[DONE\]\\n\\n";')
