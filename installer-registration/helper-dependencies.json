@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-11T02:43:18Z",
+  "generatedAt": "2026-12-17T02:30:17Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -87,14 +87,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.24",
+      "version": "v1.1.25",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
       "fileCount": 42,
-      "sizeBytes": 878044,
-      "treeSha256": "3e7df4160222223f0bbf611d96a83f55ea1153942c5b62e166f79a9004ab05c8",
-      "skillMdSha256": "072526a171c0f34a9caf8149bea738a23ee6c2733d94347cee74a18da8d1d5e9"
+      "sizeBytes": 878043,
+      "treeSha256": "30dbbe8381fc813d68ea3e673cceacc2e69b114f4b9285520e264007778eab5f",
+      "skillMdSha256": "db41c9a6d5d53d43be0139ec89193a9693c98adde2fc238a0b0b066ac05f28fb"
     },
     {
       "id": "46",
@@ -135,13 +135,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:fd5bd4faf063",
+      "version": "sha256:263b89e34707",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 156,
-      "sizeBytes": 1642345,
-      "treeSha256": "fd5bd4faf06371ced6199d8f54121a8573f983e0508ba0be13d16bfeebd35fc2",
+      "sizeBytes": 1644943,
+      "treeSha256": "263b89e3470709874a75bc7918f053b974f65b59f905100d08c7b43a1a42dd2f",
       "skillMdSha256": null,
       "files": [
         {
@@ -697,7 +697,7 @@
         {
           "path": "signature_launch/launch_events.py",
           "sourcePath": "shared-utils/signature_launch/launch_events.py",
-          "sha256": "e6f878e74b8ce1300723cef836069678787fbe281cd765a33e3e518bab6b0cd0"
+          "sha256": "3328b3aab0ace3853537e27372c7f123bd20e1f2de15a6fb147e765fb6ac9a1e"
         },
         {
           "path": "signature_launch/limiters.py",
@@ -837,7 +837,7 @@
         {
           "path": "signature_launch_contract/approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/approval_record.py",
-          "sha256": "b36ab0ca45f35102dcdae7b87ca8fba3f5c1880dc10c5696f387c455c3ba01bf"
+          "sha256": "608e2ba7649fbfc501c4c7d062ac9119db48ae686467791a9bfbc01411db0e79"
         },
         {
           "path": "signature_launch_contract/billing.py",
@@ -852,7 +852,7 @@
         {
           "path": "signature_launch_contract/client_rules.py",
           "sourcePath": "shared-utils/signature_launch_contract/client_rules.py",
-          "sha256": "14b92d86079630edd03c38c4362df706301d08c8734c8d2c17a7f3ae12213584"
+          "sha256": "8f22983e0eded87104df4093b3cdaa0a1131f2f727d89edc1d77c0d6904eec99"
         },
         {
           "path": "signature_launch_contract/command-center-launch-contract.v2.json",
