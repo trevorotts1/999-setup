@@ -31,7 +31,7 @@ ID=r'[A-Za-z_$][\w$]*'
 # The converter's locals are renamed on every 9Router build (0.5.95: cleanup P->Q; 0.5.109: provider p->s, state C->G, encoder k->n,
 # log q->t ...). So nothing is spelled: the anchors are shapes, and every name the edits need is read out of the converter's own
 # header, its translate-state initialiser and its flush. On 0.5.104 the result is byte-for-byte what the literal anchors wrote.
-HEAD_RX=re.compile(r'let (?P<enc>'+ID+r')=new TextEncoder,(?P<tr>'+ID+r')="translate",'+ID+r'="passthrough";function '+ID+r'\(a=\{\}\)\{'
+HEAD_RX=re.compile(r'let (?P<enc>'+ID+r')=new TextEncoder,(?P<tr>'+ID+r')="translate",'+ID+r'="passthrough"(?P<mod>(?:,'+ID+r'="message_stop")?);function '+ID+r'\(a=\{\}\)\{'
                    r'let\{mode:(?P<mode>'+ID+r')=(?P=tr),targetFormat:(?P<tf>'+ID+r'),sourceFormat:(?P<sf>'+ID+r'),provider:(?P<prov>'+ID+r')=null,'
                    r'reqLogger:(?P<log>'+ID+r')=null,[^}]*?model:(?P<model>'+ID+r')=null,[^}]*?\}=a,')
 FLUSH_HEAD_RX=re.compile(r'flush\((?P<fa>'+ID+r')\)\{let '+ID+r'=Object\.entries\(')
@@ -46,7 +46,7 @@ def __names(s):
     st=re.search(r'(?P<st>'+ID+r')='+re.escape(d['mode'])+r'==='+re.escape(d['tr'])+r'\?\{\.\.\.\(0,'+ID+r'\.Ws\)\('+re.escape(d['sf'])+r'\),provider:'+re.escape(d['prov'])+r',',s[hs[0].end():])
     fl=list(FLUSH_HEAD_RX.finditer(s,hs[0].end()))
     if not st or len(fl)!=1: return None
-    d.update(st=st['st'],fa=fl[0]['fa'],start=hs[0].start(),mod_end=s.index('"passthrough";',hs[0].start())+len('"passthrough";'))
+    d.update(st=st['st'],fa=fl[0]['fa'],start=hs[0].start(),mod_end=hs[0].end('mod')+1)  # 0.6.x adds ,x="message_stop" after "passthrough"
     return d
 def __locate_conv():
     fs=[os.path.join(CHUNKS,f) for f in sorted(os.listdir(CHUNKS)) if f.endswith('.js')]
