@@ -34,7 +34,7 @@
 # Every run that carries --upgrade ends, on stdout, with ONE machine line (any exit code; the exit code
 # itself is unchanged), so a tool reads the verdict from it instead of parsing `npm ls`:
 #     9ROUTER-RESULT rc=<exit code> from=<version before> to=<version on disk at exit>
-# (a version that could not be read is empty). Reader regex: ^9ROUTER-RESULT rc=([0-9]+) from=(\S*) to=(\S*)$
+# (a version that could not be read is empty). Headless+unreadable key: routed probe skipped, line ends routed=not-run:key-unreadable-headless. Reader regex: ^9ROUTER-RESULT rc=([0-9]+) from=(\S*) to=(\S*)( routed=\S+)?$
 #
 # Never touches keys, providers, combos, models or the database. Guards keep the
 # pristine text in memory for rollback and write a sibling `<file>.pre-*` /
@@ -57,7 +57,7 @@ nr_result_line() {
   # recorded before the install, or, when nothing was recorded (an early exit), the same live read: nothing changed.
   to="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "${ROOT:-/nonexistent}/package.json" 2>/dev/null | head -1 | tr -d '[:space:]')"
   from="$(printf '%s' "${UP_FROM:-$to}" | tr -d '[:space:]')"
-  printf '9ROUTER-RESULT rc=%s from=%s to=%s\n' "$rc" "$from" "$to"
+  printf '9ROUTER-RESULT rc=%s from=%s to=%s%s\n' "$rc" "$from" "$to" "${UP_ROUTED:+ routed=$UP_ROUTED}"
 }
 if [ "$UPGRADE_REQ" = 1 ]; then trap nr_result_line EXIT; fi
 
@@ -87,7 +87,7 @@ ALL=(dupfix codex-terminal nextserver cachecontrol glm53-thinking deepseek-effor
      ollama-done opencode-poll opencode-toolargs ping-keepalive upstream-shape usage-stream ergo-caps)
 
 # agent-pull-fix: R13 (UP_FROM/UP_TO: version recorded before and after --upgrade)
-CHECK=0; RESTART=1; ROOT=""; UPGRADE=0; VER="latest"; SEL=(); UP_FROM=""; UP_TO=""
+CHECK=0; RESTART=1; ROOT=""; UPGRADE=0; VER="latest"; SEL=(); UP_FROM=""; UP_TO=""; UP_ROUTED=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
@@ -421,6 +421,10 @@ fi
 # ---- agent-pull-fix: R13 — after --upgrade, prove or roll back. ------------------
 # Required proof for a successful upgrade: every selected patch marker is present
 # (rc above), /api/health answers, and one routed claude-nine request succeeds.
+# Headless boxes (no ~/.9router/gateway-key and no keychain answer): the key helper
+# exits non-zero, so the routed request cannot run; the upgrade is accepted on the
+# two proofs that did run (patches, health) and the machine line carries
+# routed=not-run:key-unreadable-headless.
 # Any failure: reinstall the recorded previous version, re-apply the guards, prove
 # the markers again, then exit 3 (rollback complete) or 4 (rollback incomplete).
 if [ "$UPGRADE" = 1 ] && [ "$CHECK" = 0 ]; then
@@ -437,29 +441,45 @@ if [ "$UPGRADE" = 1 ] && [ "$CHECK" = 0 ]; then
   fi
 
   if [ -z "$up_fail" ]; then
-    # Resolve the launcher instead of assuming one path: it may live on PATH or in ~/.local/bin.
-    # agent-pull-fix: R13 — narrow -x check would roll back a good upgrade on a box where it differs.
-    up_cli="$(command -v claude-nine 2>/dev/null || true)"
-    if [ -z "$up_cli" ] && [ -x "$HOME/.local/bin/claude-nine" ]; then up_cli="$HOME/.local/bin/claude-nine"; fi
-    if [ -z "$up_cli" ]; then
-      up_fail="routed claude-nine request (binary not found)"
-    else
-      # Bound the probe: claude-nine execs the CLI, and perl's alarm survives exec, so a hung
-      # request is killed (macOS has no timeout(1)). Output is inspected here and never echoed.
-      up_out="$(perl -e 'alarm shift; exec @ARGV' "${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}" \
-                 "$up_cli" -p "Reply with exactly: routing works" 2>&1)"
-      up_rc=$?
-      if [ "$up_rc" -eq 142 ]; then
-        up_fail="routed claude-nine request (timed out after ${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}s)"
-      elif [ "$up_rc" -ne 0 ] || ! printf '%s' "$up_out" | grep -q "routing works"; then
-        up_fail="routed claude-nine request (no expected reply)"
+    # Headless proof: the routed probe needs the local token. When no ~/.9router/gateway-key
+    # exists and the login Keychain will not answer in this session, the key helper exits
+    # non-zero; skip the probe and do not roll back (patches and health already passed).
+    # The helper's stdout is the token and is always discarded. An absent helper (a scratch
+    # copy without launchers/) keeps the previous behaviour: the probe decides.
+    up_key_helper="$HERE/../../../../../launchers/macos/get-9router-key.sh"
+    up_key_unreadable=0
+    if [ -x "$up_key_helper" ] && ! "$up_key_helper" >/dev/null 2>&1; then up_key_unreadable=1; fi
+    if [ "$up_key_unreadable" = 0 ]; then
+      # Resolve the launcher instead of assuming one path: it may live on PATH or in ~/.local/bin.
+      # agent-pull-fix: R13 — narrow -x check would roll back a good upgrade on a box where it differs.
+      up_cli="$(command -v claude-nine 2>/dev/null || true)"
+      if [ -z "$up_cli" ] && [ -x "$HOME/.local/bin/claude-nine" ]; then up_cli="$HOME/.local/bin/claude-nine"; fi
+      if [ -z "$up_cli" ]; then
+        up_fail="routed claude-nine request (binary not found)"
+      else
+        # Bound the probe: claude-nine execs the CLI, and perl's alarm survives exec, so a hung
+        # request is killed (macOS has no timeout(1)). Output is inspected here and never echoed.
+        up_out="$(perl -e 'alarm shift; exec @ARGV' "${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}" \
+                   "$up_cli" -p "Reply with exactly: routing works" 2>&1)"
+        up_rc=$?
+        if [ "$up_rc" -eq 142 ]; then
+          up_fail="routed claude-nine request (timed out after ${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}s)"
+        elif [ "$up_rc" -ne 0 ] || ! printf '%s' "$up_out" | grep -q "routing works"; then
+          up_fail="routed claude-nine request (no expected reply)"
+        fi
+        up_out=""
       fi
-      up_out=""
+    else
+      UP_ROUTED="not-run:key-unreadable-headless"
     fi
   fi
 
   if [ -z "$up_fail" ]; then
-    echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health, routed request)"
+    if [ -n "$UP_ROUTED" ]; then
+      echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health; routed request not run: key unreadable headless)"
+    else
+      echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health, routed request)"
+    fi
     exit 0
   fi
 
