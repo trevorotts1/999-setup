@@ -7,6 +7,11 @@
 # replaces the bundle and silently reverts every one of them, so this script is the one command to
 # run after setup AND after every 9Router upgrade.
 #
+# Supported 9Router: 0.5.116 through 0.5.128, and 0.6.0 through 0.6.3 (proven on 0.5.128, 0.6.2 and 0.6.3).
+# On 0.6.x: deepseek-effort reports "not needed (fixed upstream)" (the stock tier mapping is already the patched one);
+# ollama-done, upstream-shape and the opencode-toolargs "ollama stream error" part carry 0.6.3 anchors (converter header gained
+# `,x="message_stop"`, `onTerminal` is called after the emit; the non-stream handler's locals were renamed).
+#
 # Usage: install-9router-guards.sh [--check] [--no-restart] [--root DIR]
 #                                  [--upgrade [VERSION]] [guard-name ...]
 #   (no guard names)  all guards, in the order they must run
@@ -89,7 +94,7 @@ while [ $# -gt 0 ]; do
     --no-restart) RESTART=0 ;;
     --root) ROOT="${2:-}"; shift ;;
     --upgrade) UPGRADE=1; case "${2:-}" in ""|--*) ;; *) VER="$2"; shift ;; esac ;;
-    -h|--help) sed -n 2,33p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,39p "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) SEL+=("$1") ;;
   esac; shift
