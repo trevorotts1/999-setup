@@ -441,14 +441,66 @@ if [ "$UPGRADE" = 1 ] && [ "$CHECK" = 0 ]; then
   fi
 
   if [ -z "$up_fail" ]; then
-    # Headless proof: the routed probe needs the local token. When no ~/.9router/gateway-key
-    # exists and the login Keychain will not answer in this session, the key helper exits
-    # non-zero; skip the probe and do not roll back (patches and health already passed).
-    # The helper's stdout is the token and is always discarded. An absent helper (a scratch
-    # copy without launchers/) keeps the previous behaviour: the probe decides.
-    up_key_helper="$HERE/../../../../../launchers/macos/get-9router-key.sh"
+    # Headless proof: the routed probe needs the local token, read by the helper claude-nine
+    # actually runs. That is the apiKeyHelper named in ${CLAUDE_CONFIG_DIR:-~/.claude-nine}/settings.json
+    # (default ~/.local/bin/get-9router-key.sh); the repo's copy is only a fallback. #601 tested
+    # the repo copy while boxes ran a stale installed helper that reads only the Keychain. When
+    # the helper exits non-zero (no ~/.9router/gateway-key and the login Keychain will not answer
+    # in this session), skip the probe and do not roll back (patches and health already passed).
+    # A stale installed helper is first refreshed from the repo copy, so the probe can run with
+    # the file-first helper. Never touches keys, providers, combos, models or the database; the
+    # helper's stdout is the token and is always discarded.
+    up_repo_helper="$HERE/../../../../../launchers/macos/get-9router-key.sh"
+    up_nine_settings="${CLAUDE_CONFIG_DIR:-$HOME/.claude-nine}/settings.json"
+    # The apiKeyHelper value is a command line (Claude Code runs it through a shell). Read it with
+    # python so a missing or unparseable file reads as empty, never as a script error. Only its
+    # first field is taken: the path, not any flags; quotes are stripped; ~ expands to $HOME.
+    up_named_helper=""
+    if [ -f "$up_nine_settings" ]; then
+      up_named_helper="$(/usr/bin/python3 -c '
+import json, os, shlex, sys
+try:
+    v = json.load(open(sys.argv[1])).get("apiKeyHelper") or ""
+except Exception:
+    v = ""
+v = str(v).strip()
+try:
+    toks = shlex.split(v)
+except Exception:
+    toks = v.split()
+if toks:
+    p = os.path.expanduser(toks[0])
+    if not os.path.isabs(p):
+        p = os.path.join(os.environ.get("HOME", ""), p)
+    print(p)
+' "$up_nine_settings" 2>/dev/null || true)"
+    fi
+    # The helper claude-nine really runs: the path apiKeyHelper names when it resolves to an
+    # executable, else the default install path ~/.local/bin/get-9router-key.sh, else the repo
+    # copy. Test that helper (never the repo copy while an installed one exists): an installed
+    # helper that exits non-zero is the headless case #601 pins, so the probe is skipped and the
+    # upgrade accepted. A stale installed copy (e.g. a July helper that reads only the Keychain)
+    # is then refreshed from the repo's file-first copy BEFORE the routed probe, so the probe can
+    # run with it; only a differing regular file is replaced (idempotent, mode 755).
+    up_installed_helper=""
+    for _h in "$up_named_helper" "$HOME/.local/bin/get-9router-key.sh"; do
+      [ -n "$_h" ] && [ -x "$_h" ] && { up_installed_helper="$_h"; break; }
+    done
+    if [ -n "$up_installed_helper" ]; then
+      up_key_helper="$up_installed_helper"
+    elif [ -x "$up_repo_helper" ]; then
+      # Neither names an existing executable: fall back to the repo copy (no launchers/ in a
+      # scratch checkout means no helper at all, and the probe decides as before).
+      up_key_helper="$up_repo_helper"
+    else
+      up_key_helper="$up_named_helper"
+    fi
     up_key_unreadable=0
     if [ -x "$up_key_helper" ] && ! "$up_key_helper" >/dev/null 2>&1; then up_key_unreadable=1; fi
+    if [ -n "$up_installed_helper" ] && [ -x "$up_repo_helper" ] && [ -f "$up_installed_helper" ] \
+       && ! cmp -s "$up_repo_helper" "$up_installed_helper"; then
+      install -m 755 "$up_repo_helper" "$up_installed_helper" 2>/dev/null || true
+    fi
     if [ "$up_key_unreadable" = 0 ]; then
       # Resolve the launcher instead of assuming one path: it may live on PATH or in ~/.local/bin.
       # agent-pull-fix: R13 — narrow -x check would roll back a good upgrade on a box where it differs.
