@@ -113,5 +113,17 @@ let fail=0; const check=(name,ok,detail)=>{ if(!ok) fail++; console.log((ok?'  P
     await res.body.cancel(); await new Promise(r=>setTimeout(r,300));
     check('client disconnect while buffering -> next model is not called',called.join()==='m0','called='+called); }
 
+  if(Pr.toString().includes('deferUnsupported')){   // 0.6.5+: nested combos hand their unsupported tail to the parent and may grow the parent's list mid-loop
+    const vis={...withTools,messages:[{role:'user',content:[{type:'image_url',image_url:{url:'data:image/png;base64,AA'}},{type:'text',text:'x'}]}]};
+    const rank=bad=>m=>bad.includes(m)?2:0, call=(called,map)=>async(b,m)=>{called.push(m); return map[m]();};
+    { const called=[]; let given=null; const res=await Pr({body:vis,models:[OC,OCZ,NV],comboLookup:{},capabilityRank:rank([NV]),deferUnsupported:a=>given=a,log,comboName:'n',comboStrategy:'fallback',
+        handleSingleModel:call(called,{[OC]:()=>sse(claudeSSE('')),[OCZ]:()=>sse(claudeSSE('')),[NV]:()=>sse(claudeSSE(ARGS))})});
+      await res.text(); check('(d) nested combo: the walk stops before the tail its parent must run',called.join()===[OC,OCZ].join()&&given?.length===undefined,'called='+called.length+' handedToParent='+(given&&given.length)); }
+    { const called=[]; const extra={model:NV,run:async(b,m)=>{called.push('deferred:'+m); return sse(claudeSSE(ARGS));}};
+      const res=await Pr({body:vis,models:['inner',OC],comboLookup:{inner:[NV]},capabilityRank:rank([]),log,comboName:'p',comboStrategy:'fallback',
+        handleSingleModel:async(b,m,defer)=>{called.push(m); if(m==='inner'){defer([extra]); return err();} return sse(claudeSSE(''));}});
+      const inp=inputs(await res.text()); check('(e) members added while the loop runs are walked with their own handler',called.join()===['inner',OC,'deferred:'+NV].join()&&good(inp),'called='+called.join('|')); }
+  }
+
   console.log(fail?`${fail} scenario(s) FAILED`:'all failover-guard scenarios pass'); process.exit(fail?1:0);
 })().catch(e=>{ console.error('ERROR',e&&e.stack); process.exit(1); });

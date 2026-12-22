@@ -29,10 +29,13 @@ req.n=m=>{const g=m&&m.__esModule?()=>m.default:()=>m;req.d(g,{a:g});return g};r
 // module 18910 up to 0.5.104, 25308 from 0.5.109), so such a module is found by the export names it declares. Exactly one must match.
 req.find=(...sigs)=>{const hit=Object.keys(factories).filter(id=>{const s=factories[id].toString();return sigs.every(x=>s.includes(x));});
   if(hit.length!==1) throw new Error('module with exports '+sigs.join(',')+' matched '+hit.length+' times (need 1)'); return hit[0];};
+req.has=id=>String(id) in factories; req.findAll=(...sigs)=>Object.keys(factories).filter(id=>{const s=factories[id].toString();return sigs.every(x=>s.includes(x));});
 req.translator=()=>req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>'));
 req.combo=()=>req(req.find('Pr:()=>','Vu:()=>','t8:()=>','vt:()=>'));
 if(require.main!==module){ module.exports={req}; return; }
-let T; try{ T=req(4845).v; if(typeof T!=='function') throw 0; }catch(e){ console.error('FATAL: translator 4845.v not found', e && e.stack ? e.stack.split('\n').slice(0,4).join(' | ') : e); process.exit(2); }
+// Every bundled copy of the stream translator (0.6.5 has two; its export is v up to 0.6.3, vL in 0.6.5).
+let T,TS; try{ TS=Object.keys(factories).filter(id=>{const s=factories[id].toString();return s.includes('respToolChatIndex')&&s.includes('response.function_call_arguments.delta"===');}).map(id=>[id,req(id).v||req(id).vL]);
+  if(!TS.length||TS.some(t=>typeof t[1]!=='function')) throw new Error('copies '+TS.map(t=>t[0])); }catch(e){ console.error('FATAL: Responses->OpenAI stream translator not found', e && e.stack ? e.stack.split('\n').slice(0,4).join(' | ') : e); process.exit(2); }
 const ARGS='{"command":"echo hello"}';
 const item=(extra={})=>({id:'fc_1',type:'function_call',call_id:'call_1',name:'Bash',...extra});
 const S={
@@ -69,9 +72,9 @@ function runClaude(evts){ const st=P.Ws('openai-responses'); const out=[];
     if(e.type==='message_delta'&&e.delta) stop=e.delta.stop_reason||stop; }
   return {tools:Object.values(tools),stop}; }
 let fail=0;
-for(const [name,evts] of Object.entries(S)){ const r=run(evts); const a=r.calls.map(c=>c.args);
+for(const [id,fn] of TS) for(const [name,evts] of Object.entries(S)){ T=fn; const r=run(evts); const a=r.calls.map(c=>c.args);
   const ok=r.calls.length===1&&a[0]===ARGS; if(!ok)fail++;
-  console.log((ok?'  PASS  ':'  FAIL  ')+name.padEnd(26)+' calls='+r.calls.length+' args='+JSON.stringify(a)+' finish='+r.finish); }
+  console.log((ok?'  PASS  ':'  FAIL  ')+(id+' '+name).padEnd(32)+' calls='+r.calls.length+' args='+JSON.stringify(a)+' finish='+r.finish); }
 { // two calls in one reply: first via deltas, second only via arguments.done
   const A2='{"command":"ls"}'; const i2=(x={})=>({id:'fc_2',type:'function_call',call_id:'call_2',name:'Bash',...x});
   const ev=[{type:'response.output_item.added',item:item({arguments:''})},{type:'response.function_call_arguments.delta',item_id:'fc_1',delta:ARGS},{type:'response.output_item.done',item:item({arguments:ARGS})},

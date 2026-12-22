@@ -71,7 +71,8 @@ function makeLoader(root){
   // so a module whose id has drifted is found by the export names it declares. Exactly one module must match.
   req.find=(...sigs)=>{ const hit=Object.keys(factories).filter(id=>{ const s=factories[id].toString(); return sigs.every(x=>s.includes(x)); });
     if(hit.length!==1) throw new Error('module with exports '+sigs.join(',')+' matched '+hit.length+' times (need 1)'); return hit[0]; };
-  req.has=(id)=>String(id) in factories;
+  req.findAll=(...sigs)=>Object.keys(factories).filter(id=>sigs.every(x=>factories[id].toString().includes(x)));
+  req.has=(id)=>String(id) in factories; req.src=(id)=>String(factories[id]);
   return req;
 }
 
@@ -85,7 +86,8 @@ const req=makeLoader(BUILD);
 // (BASE was 96179 up to 0.5.128 and 37888 in 0.5.131; both carry the Nous-attribution + JSON-schema-fallback
 // transformRequest). CAPS/LEVELS/FMT stay pinned by id: if a future build renumbers one, this exits 2
 // (STALE) and never a false behavioural FAIL. BASE keeps its pinned id when present so 0.5.128 is unchanged.
-const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(req.find('xq:()=>','B$:()=>','vq:()=>','sr:()=>')), BASE=req(req.has(96179)?96179:req.find('applyJsonSchemaFallback(this.applyNousAttribution'));
+const CAPS=req(24), LEVELS=req(72239), PIPE=req(req.find('Ws:()=>','Ai:()=>','Y8:()=>','GH:()=>')), FMT=req(14170).h, REG=req(req.find('xq:()=>','B$:()=>','vq:()=>','sr:()=>')), BASES=(req.has(96179)?['96179']:req.findAll('applyJsonSchemaFallback(this.applyNousAttribution')).map(req), BASE=BASES[0];   // 0.6.5 bundles the transport twice
+if(!BASE) throw new Error('transport module not found');
 if(!FMT||!FMT.OLLAMA){ console.error('FATAL: format enum not found'); process.exit(2); }
 
 // ---------------------------------------------------------------- harness ----
@@ -120,8 +122,9 @@ function finalRequest({fromWire,toWire,provider,model,body,stream,creds}){
   // and execute() calls `this.transformRequest(model, body, stream, credentials)`.
   // The suite must mirror that asymmetry or it cannot see a suffix-sensitive bug.
   out.model=strip(model);
-  const tr=new BASE.L(provider);
-  const fin=tr.transformRequest(model,out,!!stream,creds||{});
+  const all=BASES.map(B=>new B.L(provider).transformRequest(model,JSON.parse(JSON.stringify(out)),!!stream,creds||{}));
+  if(all.some(x=>JSON.stringify(x)!==JSON.stringify(all[0]))) throw new Error('the bundled transport copies disagree for '+provider+'/'+model);
+  const tr=new BASE.L(provider), fin=all[0];
   const url=tr.buildUrl(fin.model,!!stream,0,creds||{});
   const shown={}; for(const k of Object.keys(fin)) if(k!=='messages') shown[k]=fin[k];
   return {url, body:fin, shown};
@@ -184,10 +187,14 @@ console.log('\n2. level resolution');
       ['none','low','medium','high','xhigh','max']);
   // a provider with no GLM 5.3 rule of its own must NOT pick one up
   // by-format default for zai; 0.5.104 filters "none" out when the model cannot disable thinking
-  chk('2.6 an unlisted provider gets no GLM 5.3 level rule (by-format default)',
-      LEVELS.k('nvidia','z-ai/glm-5.3-flash'), noDisable('nvidia','z-ai/glm-5.3-flash')?['thinking']:['none','thinking']);
+  chkOneOf('2.6 an unlisted provider gets no GLM 5.3 level rule (by-format default)',
+      LEVELS.k('nvidia','z-ai/glm-5.3-flash'), [noDisable('nvidia','z-ai/glm-5.3-flash')?['thinking']:['none','thinking'],
+      ['none','minimal','low','medium','high','xhigh']]);   // second list: stock 0.6.5 (NVIDIA models use the OpenAI effort format there)
   // representative unrelated models
-  chk('2.7 unrelated: deepseek/deepseek-flash levels unchanged', LEVELS.k('deepseek','deepseek-flash'), ['none','high','max']);
+  chk('2.7 unrelated: deepseek/deepseek-flash levels unchanged', LEVELS.k('deepseek','deepseek-flash'),
+      // 9router-combo-levels-guard.sh adds this rule on purpose; without it the stock list must hold
+      req.src(72239).includes('{pattern:"*deepseek-flash*",levels:["none","low","medium","high","xhigh","max"]}')
+        ? ['none','low','medium','high','xhigh','max'] : ['none','high','max']);
   chk('2.8 unrelated: codex/gpt-6 levels unchanged', LEVELS.k('codex','gpt-6'),
       ['none','minimal','low','medium','high','xhigh','max']);
 }

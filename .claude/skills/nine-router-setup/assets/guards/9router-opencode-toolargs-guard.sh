@@ -42,6 +42,9 @@ PY=""; for c in /usr/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python
 NODE=""; for c in /opt/homebrew/bin/node /usr/local/bin/node "$(command -v node 2>/dev/null || true)"; do [ -n "$c" ] && [ -x "$c" ] && { NODE="$c"; break; }; done
 [ -n "$PY" ] && [ -n "$NODE" ] || { echo "9router-toolargs-guard: python3/node not found — NOT guarded." >&2; exit 1; }
 
+# 2026-12-22: the appliers take no sibling copies by default, so the rollback below had nothing to restore and still said "rolled back".
+# Always take them here; they are deleted once the tests pass (kept only when the caller asked with NINE_BACKUP_ORIG=1).
+KEEP="${NINE_BACKUP_ORIG:-0}"; [ -n "$CHECK" ] || export NINE_BACKUP_ORIG=1
 out1="$("$PY" "$P/apply.py" $CHECK "$ROOT" 2>&1)"; rc1=$?
 out2="$("$PY" "$P/failover-guard-apply.py" $CHECK "$ROOT" 2>&1)"; rc2=$?
 out3=""; rc3=1; [ $rc2 -eq 0 ] && { out3="$("$PY" "$P/ollama-overload-guard-apply.py" $CHECK "$ROOT" 2>&1)"; rc3=$?; }   # needs v2 in place
@@ -49,8 +52,14 @@ out4="$("$PY" "$P/ollama-stream-error-apply.py" $CHECK "$ROOT" 2>&1)"; rc4=$?
 T="${NINEROUTER_PATCH_DIR:-$HOME/.9router/patches}/tool-id-sanitize"
 out5="$("$PY" "$T/apply.py" $CHECK "$ROOT" 2>&1)"; rc5=$?
 say "$out1"; say "$out2"; say "$out3"; say "$out4"; say "$out5"
+__rollback(){   # newest backup first, so a file patched twice (635.js, 8895.js) ends at its oldest backup
+  printf '%s\n%s\n%s\n%s\n%s\n' "$out1" "$out2" "$out3" "$out4" "$out5" | awk '/^patched /{f=substr($0,9);sub(/ +$/,"",f)} /^backup /{r[++n]=f"\t"substr($0,8)} END{for(;n>0;n--)print r[n]}' | while IFS=$'\t' read -r f b; do
+    [ -f "$b" ] && mv -f "$b" "$f" || echo "9router-toolargs-guard: could NOT restore $f" >&2
+  done
+}
 if [ $rc1 -ne 0 ] || [ $rc2 -ne 0 ] || [ $rc3 -ne 0 ] || [ $rc4 -ne 0 ] || [ $rc5 -ne 0 ]; then
   echo "9router-toolargs-guard: could not apply (translator rc=$rc1, failover guard rc=$rc2, ollama guard rc=$rc3, ollama stream error rc=$rc4, tool id sanitize rc=$rc5) — see $P/README.md" >&2
+  [ -n "$CHECK" ] || __rollback   # all five or none: a half-applied set would read as "already patched" next time
   exit 1
 fi
 [ -n "$CHECK" ] && exit 0
@@ -61,14 +70,12 @@ if ! "$NODE" "$P/regression.cjs" "$ROOT" >/dev/null 2>&1 || ! "$NODE" "$P/failov
    || ! "$NODE" "$P/ollama-overload-guard-regression.cjs" "$ROOT" >/dev/null 2>&1 \
    || ! "$NODE" "$P/ollama-stream-error-regression.cjs" "$ROOT" >/dev/null 2>&1 \
    || ! "$NODE" "$T/regression.cjs" "$ROOT" >/dev/null 2>&1; then
-  # newest backup first, so a file patched twice (8910.js, 8895.js) ends at its oldest backup
-  printf '%s\n%s\n%s\n%s\n%s\n' "$out1" "$out2" "$out3" "$out4" "$out5" | awk '/^patched /{f=$2} /^backup /{r[++n]=f" "$2} END{for(;n>0;n--)print r[n]}' | while read -r f b; do
-    [ -f "$b" ] && cp -p "$b" "$f"
-  done
+  __rollback
   echo "9router-toolargs-guard: re-applied fixes FAILED their regression tests — rolled back to the unpatched files." >&2
   exit 1
 fi
-if [ "$ROOT" = "$(_resolve_9router_root)" ] && /usr/bin/nc -z 127.0.0.1 20128 >/dev/null 2>&1; then   # restart only the live install
+[ "$KEEP" = 1 ] || printf '%s\n%s\n%s\n%s\n%s\n' "$out1" "$out2" "$out3" "$out4" "$out5" | sed -n 's/^backup //p' | while IFS= read -r b; do rm -f "$b"; done
+if [ "${NINEROUTER_NO_RESTART:-0}" != 1 ] && [ "$ROOT" = "$(_resolve_9router_root)" ] && /usr/bin/nc -z 127.0.0.1 20128 >/dev/null 2>&1; then   # restart only the live install
   launchctl kickstart -k "gui/$(id -u)/com.blackceo.9router-localhost" >/dev/null 2>&1 \
     && say "9router-toolargs-guard: fixes re-applied and tested; router restarted to load them."
 fi

@@ -9,21 +9,12 @@ ROOT=args[0] if args else os.path.expanduser('~/.npm-global/lib/node_modules/9ro
 MARK='/*toolargs-recovery-v1*/'
 META='{id:b.chatId,created:b.created,model:b.model||j.rP}'
 CHUNKS=os.path.join(ROOT,'app/.next-cli-build/server/chunks')
-def __locate(mark, anchor):
-    # Chunk file names are renumbered between 9router releases, so find the target by content.
-    fs=[os.path.join(CHUNKS,f) for f in sorted(os.listdir(CHUNKS)) if f.endswith('.js')]
-    hit=[f for f in fs if mark in open(f,errors='ignore').read()]
-    if hit: return hit[0]
-    hit=[f for f in fs if anchor in open(f,errors='ignore').read()]
-    if len(hit)!=1: print(f'target code found in {len(hit)} chunk files (need 1) - bundle changed, not patching'); sys.exit(2)
-    return hit[0]
 NODE=next((p for p in ('/opt/homebrew/bin/node','/usr/local/bin/node',shutil.which('node') or '') if p and os.access(p,os.X_OK)),'node')
 def __prune(pattern_prefix):
     # keep only the newest backup of this kind (Trevor: backups must not pile up)
     import glob
     old=sorted(glob.glob(pattern_prefix+'*'),key=os.path.getmtime)[:-1]
     for o in old: os.remove(o)
-F=None
 E=[]
 # 1. added: carry arguments present on the item itself, or buffered deltas that arrived before it.
 E.append(('function:{name:c.name||"",arguments:""}}]})}if("response.function_call_arguments.delta"===c',
@@ -37,23 +28,37 @@ E.append(('if("response.output_item.done"===c&&(d.item?.type===j.Du.FUNCTION_CAL
 # 4. completed: recover arguments that only appear in response.output, emitted just before the finish chunk.
 E.append(('if(!b.finishReasonSent){let a=s(b);b.finishReasonSent=!0,b.finishReason=a;let c=(0,f.k)('+META+',{},a);return b.usage&&"object"==typeof b.usage&&(c.usage=b.usage),c}return null}if("error"===c',
  'let __rec=[];for(let o of(Array.isArray(d.response?.output)?d.response.output:[])){if(!o||o.type!==j.Du.FUNCTION_CALL||"string"!=typeof o.arguments||!o.arguments)continue;let x=b.respToolChatIndex?.get(o.id)??b.respToolChatIndex?.get(o.call_id);if(void 0===x&&1===b.toolCallIndex)x=0;if(void 0===x||(b.respToolArgsEmitted??=new Set).has(x))continue;b.respToolArgsEmitted.add(x);(b.__argText??=new Map).set(x,o.arguments);__rec.push((0,f.k)('+META+',{tool_calls:[{index:x,function:{arguments:o.arguments}}]}))}if(!b.finishReasonSent){let a=s(b);b.finishReasonSent=!0,b.finishReason=a;let c=(0,f.k)('+META+',{},a);return b.usage&&"object"==typeof b.usage&&(c.usage=b.usage),__rec.length?[...__rec,c]:c}return __rec.length?__rec:null}if("error"===c'))
-F=__locate(MARK,E[0][0]); s=open(F).read()
-if MARK in s: print('already patched:',F); sys.exit(0)
-# 0.5.91 renamed the finish-reason helper used by anchor 4 (s -> t); read its current name from the bundle.
+# 0.6.5 ships the translator in two chunks (route copy and lazy model-sync copy): patch every copy, need at least one,
+# every anchor exactly once in each. Two names are read from each copy: the enum module alias (j up to 0.6.3, k in 0.6.5)
+# and the finish-reason helper used by anchor 4 (s, renamed in every build since 0.5.91).
 import re
-_m=re.search(r'if\(!b\.finishReasonSent\)\{let a=([A-Za-z_$][\w$]*)\(b\);b\.finishReasonSent=!0,b\.finishReason=a;let c=\(0,f\.k\)\('+re.escape(META)+r',\{\},a\);return b\.usage&&"object"==typeof b\.usage&&\(c\.usage=b\.usage\),c\}return null\}if\("error"===c',s)
-if _m and _m.group(1)!='s': E[3]=tuple(x.replace('let a=s(b);','let a=%s(b);'%_m.group(1)) for x in E[3])
-for i,(old,new) in enumerate(E,1):
-    n=s.count(old)
-    if n!=1: print(f'ANCHOR {i} matched {n} times (need 1) - bundle changed, not patching'); sys.exit(2)
-if CHECK: print('all 4 anchors unique; --check only, nothing written'); sys.exit(0)
-bak=F+'.bak-pre-toolargs-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
-_orig=s
-if BACKUP: shutil.copy2(F,bak)
-for old,new in E: s=s.replace(old,new,1)
-open(F,'w').write(s)
-r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
-if r.returncode!=0:
-    open(F,'w').write(_orig); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
-if BACKUP: __prune(F+'.bak-pre-toolargs-')
-print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))
+fs=[os.path.join(CHUNKS,f) for f in sorted(os.listdir(CHUNKS)) if f.endswith('.js')]
+txt={f:open(f,errors='ignore').read() for f in fs}
+done=[f for f in fs if MARK in txt[f]]
+todo=[f for f in fs if E[0][0] in txt[f] and f not in done]
+if not done and not todo: print('target code found in 0 chunk files (need at least 1) - bundle changed, not patching'); sys.exit(2)
+if not todo: print('already patched:',*done); sys.exit(0)
+def __edits(F):
+    s=txt[F]
+    m=re.search(r'\{id:b\.chatId,created:b\.created,model:b\.model\|\|([\w$]+)\.rP\},\{tool_calls:',s); al=m.group(1) if m else 'j'
+    e=[tuple(re.sub(r'\bj\.(Du|rP)\b',lambda x:al+'.'+x.group(1),x) for x in pair) for pair in E]
+    meta=META.replace('j.rP',al+'.rP')
+    m=re.search(r'if\(!b\.finishReasonSent\)\{let a=([A-Za-z_$][\w$]*)\(b\);b\.finishReasonSent=!0,b\.finishReason=a;let c=\(0,f\.k\)\('+re.escape(meta)+r',\{\},a\);return b\.usage&&"object"==typeof b\.usage&&\(c\.usage=b\.usage\),c\}return null\}if\("error"===c',s)
+    if m: e[3]=tuple(x.replace('let a=s(b);','let a=%s(b);'%m.group(1)) for x in e[3])
+    for i,(old,new) in enumerate(e,1):
+        n=s.count(old)
+        if n!=1: print(f'{os.path.basename(F)}: ANCHOR {i} matched {n} times (need 1) - bundle changed, not patching'); sys.exit(2)
+    return e
+plan=[(F,__edits(F)) for F in todo]   # every copy is proved before any is written
+if CHECK: print(f'all 4 anchors unique in {len(plan)} chunk(s); --check only, nothing written'); sys.exit(0)
+for F,e in plan:
+    bak=F+'.bak-pre-toolargs-'+time.strftime('%Y%m%dT%H%M%SZ',time.gmtime())
+    s=txt[F]
+    if BACKUP: shutil.copy2(F,bak)
+    for old,new in e: s=s.replace(old,new,1)
+    open(F,'w').write(s)
+    r=subprocess.run([NODE,'--check',F],capture_output=True,text=True)
+    if r.returncode!=0:
+        open(F,'w').write(txt[F]); print('SYNTAX FAIL - restored original from',bak if BACKUP else 'memory','\n',r.stderr[:500]); sys.exit(3)
+    if BACKUP: __prune(F+'.bak-pre-toolargs-')
+    print('patched',F,'\n'+('backup '+bak if BACKUP else 'no backup taken'))

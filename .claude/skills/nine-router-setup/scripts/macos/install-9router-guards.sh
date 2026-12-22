@@ -7,7 +7,7 @@
 # replaces the bundle and silently reverts every one of them, so this script is the one command to
 # run after setup AND after every 9Router upgrade.
 #
-# Supported 9Router: 0.5.116 through 0.5.128, and 0.6.0 through 0.6.3 (proven on 0.5.128, 0.6.2 and 0.6.3).
+# Supported 9Router: 0.5.116 through 0.5.128, 0.6.0 through 0.6.3, and 0.6.5 (proven on 0.6.3 and 0.6.5; 0.5.128 and 0.6.2 before that).
 # On 0.6.x: deepseek-effort reports "not needed (fixed upstream)" (the stock tier mapping is already the patched one);
 # ollama-done, upstream-shape and the opencode-toolargs "ollama stream error" part carry 0.6.3 anchors (converter header gained
 # `,x="message_stop"`, `onTerminal` is called after the emit; the non-stream handler's locals were renamed).
@@ -234,7 +234,8 @@ fi
 # Run one guard with the node resolved above APPENDED to PATH. Guards find node by absolute Homebrew path or by
 # PATH only, so under a narrow PATH they would otherwise fail with their own "no node binary resolvable".
 # Appended, not prepended: anything the guard already resolved (node, python3) still resolves the same way.
-run_guard() { PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
+# NINEROUTER_NO_RESTART: a guard must not restart the router itself when --no-restart was given.
+run_guard() { NINEROUTER_NO_RESTART="$((1 - RESTART))" PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
 NPM="$(dirname "$NODE")/npm"; [ -x "$NPM" ] || NPM="$(command -v npm 2>/dev/null || true)"
 [ -z "${NINEROUTER_NPM:-}" ] || NPM="$NINEROUTER_NPM"   # test seam: point at a fake/scratch npm
 
