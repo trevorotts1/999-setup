@@ -230,6 +230,10 @@ C_RX = R(r'transformRequest\((?P<a>[\w$]+),(?P<b>[\w$]+)(?:,(?P<c>[\w$]+),(?P<d>
          r'\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\)'
          # 0.5.116+: the body builder's result goes through one more function (provider, format, credentials); the envelope wraps the OUTER call, so it is still the last word
          r'|\(0,[\w$]+\.[\w$]+\)\(\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\),this\.provider,this\.config\.format,(?P<cr>[\w$]+)\))\}')
+# 0.6.5: the comma chain became an `if(e&&"object"==typeof e){...}` block before the same nested return.
+C65_RX = R(r'transformRequest\((?P<a>[\w$]+),(?P<b>[\w$]+),(?P<c>[\w$]+),(?P<d>[\w$]+)\)\{let (?P<e>[\w$]+)=this\.applyJsonSchemaFallback\([^;]*?\);'
+         r'if\((?P=e)&&"object"==typeof (?P=e)\)\{(?:(?!transformRequest\().){0,1500}?\(0,[\w$]+\.[\w$]+\)\(this\.provider,(?P=a),(?P=e)\)\}return(?P<fin>'
+         r'\(0,[\w$]+\.[\w$]+\)\(\(0,[\w$]+\.[\w$]+\)\(\{provider:this\.provider,model:(?P=a),body:(?P=e)\}\),this\.provider,this\.config\.format,(?P=d)\))\}', re.S)
 C_DONE = '__ef=__o.reasoning_effort||("object"==typeof __o.reasoning'   # in every earlier guard version's final form too
 C_POST = ('((__o,__m,__d)=>{if(__o&&"object"==typeof __o&&' + GLM + '.test(__m||"")){'
           'let __or="openrouter"===this.provider||this.provider?.startsWith?.("openai-compatible-")&&'
@@ -240,6 +244,11 @@ C_POST = ('((__o,__m,__d)=>{if(__o&&"object"==typeof __o&&' + GLM + '.test(__m||
           'delete __o.reasoning_effort;delete __o.thinking;delete __o.enable_thinking}}return __o})')
 def part_C(t):
     if C_DONE in t: return "applied", t
+    m = _one(C65_RX, t)
+    if m == "ambiguous": return m, t
+    if m:
+        f = m.group("fin"); g = m.group(0)[:-len(f) - 1]
+        return "patched", t[:m.start()] + g + C_POST + "(" + f + "," + m.group("a") + "," + m.group("d") + ")}" + t[m.end():]
     m = _one(C_RX, t)
     if m is None: return "absent", t
     if m == "ambiguous": return m, t
@@ -300,7 +309,7 @@ def part_D(t):
 # ---- E: keep reasoning_content on non-stream replies whose UPSTREAM is Ollama ------------------
 # The shared finalizer deletes message.reasoning_content when content is present; on the Ollama
 # route that field is the only place the trace exists. Exempts the Ollama upstream format only.
-E_RX = R(r'\}\((?P<M>[\w$]+),(?P<up>[\w$]+),(?P<to>[\w$]+),(?P<G>[\w$]+)\):(?P=M),(?P<P>[\w$]+)=(?P=to)===(?P<d>[\w$]+)\.h\.CLAUDE&&(?P<O>[\w$]+)\?\.type==="message",'
+E_RX = R(r'\}\((?P<M>[\w$]+),(?P<up>[\w$]+),(?P<to>[\w$]+),(?P<G>[\w$]+)(?:,[\w$]+)?\):(?P=M),(?P<P>[\w$]+)=(?P=to)===(?P<d>[\w$]+)\.h\.CLAUDE&&(?P<O>[\w$]+)\?\.type==="message",'
          r'(?P<Q>[\w$]+)=(?P=to)===(?P=d)\.h\.OPENAI_RESPONSES&&(?P=O)\?\.object==="response";'
          r'(?P<mid>.{0,1500}?)if\((?P=O)\?\.usage&&\((?P=O)\.usage=(?P<usage>\(0,[\w$]+\.[\w$]+\)\(\(0,[\w$]+\.[\w$]+\)\((?P=O)\.usage\),(?P=to)\))\),'
          r'!(?P=P)&&!(?P=Q)&&(?P<exempt>(?:[\w$]+!==[\w$]+\.h\.OLLAMA&&)?)(?P=O)\?\.choices\)for\(let a of (?P=O)\.choices\)'

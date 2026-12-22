@@ -340,11 +340,12 @@ for e in EDITS:
         if ctx is None:
             continue
         total += len(list(e.new_rx(ctx).finditer(s2)))
-    say(f"  {e.name}: {total}")
-    if total != 1:
+    want = len(per_edit_found[e.name]) + len(per_edit_already[e.name])   # 0.6.5 ships EDIT1's module in two chunks
+    say(f"  {e.name}: {total} (want {want})")
+    if total != want:
         shortfall += 1
 if shortfall:
-    print(f"\nFAILED: {shortfall} edit(s) do not read back exactly once from disk.")
+    print(f"\nFAILED: {shortfall} edit(s) do not read back once in every file that carries them.")
     sys.exit(6)
 say()
 say("Restart 9Router to load: launchctl kickstart -k gui/$(id -u)/com.blackceo.9router-localhost")

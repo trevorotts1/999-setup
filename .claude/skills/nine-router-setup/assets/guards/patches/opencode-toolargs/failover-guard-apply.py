@@ -64,12 +64,23 @@ HELPERS=MARK+r'''function __fgTools(a){let t=a&&Array.isArray(a.tools)?a.tools:n
 #    2b. success returns: `return L.info("COMBO",`Model ${E} succeeded`),R` -> validate R first. 0.5.109+ has two: the plain
 #        reply (above) and the one committed after the stream peek, `...succeeded${A.timedOut?...}`),A.response`.
 RE_HEAD=re.compile(r'for\(let (?P<i>'+ID+r')=0;(?P=i)<(?P<o>'+ID+r')\.length;(?P=i)\+\+\)\{let (?P<e>'+ID+r')=(?P=o)\[(?P=i)\];')
+# 0.6.5 loops over member objects instead of names: `for(let I=0;I<O.length;I++){let{model:E,run:..,defer:..,onFailure:..,lastResort:..}=O[I];`.
+# Nested combos can append members to O while it runs, and a nested combo hands its lastResort tail back to its parent, so the
+# name list the helpers walk is rebuilt from O right before each use (__fgo) and stops at that tail. Each member keeps its own `run`.
+RE_HEAD65=re.compile(r'for\(let (?P<i>'+ID+r')=0;(?P=i)<(?P<o>'+ID+r')\.length;(?P=i)\+\+\)\{let\{model:(?P<e>'+ID+r'),run:'+ID+r',defer:'+ID+r',onFailure:'+ID+r',lastResort:'+ID+r'\}=(?P=o)\[(?P=i)\];')
+RE_DEFER=re.compile(r'[{,]deferUnsupported:(?P<q>'+ID+r')=null[,}]')
 sig=SIG_RX.search(s)
 if len(SIG_RX.findall(s))!=1: print(f'ANCHOR 1 matched {len(SIG_RX.findall(s))} times (need 1) - bundle changed, not patching'); sys.exit(2)
 A_,C_,G_=sig['a'],sig['c'],sig['g']
-heads=RE_HEAD.findall(s)
+V65=bool(RE_HEAD65.search(s)); HEAD=RE_HEAD65 if V65 else RE_HEAD
+heads=HEAD.findall(s)
 if len(heads)!=1: print(f'ANCHOR 2a (combo loop head) matched {len(heads)} times (need 1) - bundle changed, not patching'); sys.exit(2)
-m=RE_HEAD.search(s); I,O,Ee=m['i'],m['o'],m['e']
+m=HEAD.search(s); I,O,Ee=m['i'],m['o'],m['e']
+if V65:
+    dq=RE_DEFER.findall(sig.group(0))
+    if len(dq)!=1: print('ANCHOR 1b (deferUnsupported parameter) not found once - bundle changed, not patching'); sys.exit(2)
+    Q=dq[0]
+    if len({O,I,Q,A_,G_})!=5: print('combo loop names collide - bundle changed, not patching'); sys.exit(2)
 RE_RET=re.compile(r'return (?P<l>'+ID+r')\.info\("COMBO",`Model \$\{'+re.escape(Ee)+r'\} succeeded`\),(?P<r>'+ID+r')(?=[;}])')
 RE_RET_PEEK=re.compile(r'return (?P<l>'+ID+r')\.info\("COMBO",`Model \$\{'+re.escape(Ee)+r'\} succeeded\$\{'+ID+r'\.timedOut\?" \(peek deadline; committed\)":""\}`\),(?P<r>'+ID+r'\.response)(?=[;}])')
 rets,peeks=RE_RET.findall(s),RE_RET_PEEK.findall(s)
@@ -90,8 +101,13 @@ if BACKUP: shutil.copy2(F,bak)
 def __hook(m):
     # keep everything up to the reply expression, then validate it first
     cut=m.start('r')-m.start()
+    if V65: return m.group(0)[:cut]+f'__fgo=__fgL(),__fgi<__fgo.length-1&&__fgTools(__fgb)&&await __fgOn({Ee})?await __fgRun(__fgb,__fgo,__fgi,{m["r"]},__fgc,__fgl):{m["r"]}'
     return m.group(0)[:cut]+f'__fgi<{O}.length-1&&__fgTools(__fgb)&&await __fgOn({Ee})?await __fgRun(__fgb,{O},__fgi,{m["r"]},__fgc,__fgl):{m["r"]}'
-s=RE_HEAD.sub(lambda m:m.group(0)[:-1]+f',__fgi={I},__fgb={A_},__fgc={C_},__fgl={G_};',s,count=1)
+if V65:
+    s=RE_HEAD65.sub(lambda m:m.group(0)+f'let __fgo,__fgi={I},__fgb={A_},__fgl={G_},__fgx,'
+        f'__fgL=()=>((__fgx={Q}?{O}.findIndex(x=>x.lastResort):-1)<0?{O}:{O}.slice(0,__fgx)).map(x=>x.model),'
+        f'__fgc=(b,m)=>{O}.slice(__fgi+1).find(x=>x.model===m).run(b,m);',s,count=1)
+else: s=RE_HEAD.sub(lambda m:m.group(0)[:-1]+f',__fgi={I},__fgb={A_},__fgc={C_},__fgl={G_};',s,count=1)
 s=RE_RET.sub(__hook,s,count=1)
 s=RE_RET_PEEK.sub(__hook,s,count=1)
 s=s[:sig.start()]+HELPERS.replace('@R@',REQ)+s[sig.start():]   # last: the helpers must not be seen by the loop regexes
