@@ -46,12 +46,13 @@ srv, node, check, quiet = sys.argv[1], sys.argv[2], sys.argv[3]=="1", sys.argv[4
 say = (lambda *a: None) if quiet else print
 MARK = "__nrUsageStats"
 STATE = "cachedStats:null"                      # the stream route's per-connection state object
-CALL = re.compile(r"let (\w+)=await \(0,(\w+)\.(\w+)\)\(\);(\w+)\.cachedStats=\1,")
+# 0.6.5 added `if(<stream>.closed)return;` between the query and the assignment; it is optional here and kept.
+CALL = re.compile(r"let (\w+)=await \(0,(\w+)\.(\w+)\)\(\);(if\(\w+\.closed\)return;)?(\w+)\.cachedStats=\1,")
 HELP = ("(globalThis.__nrUsageStats||(globalThis.__nrUsageStats=(()=>{let t=0,v=null,p=null;return async f=>{"
         "if(v&&Date.now()-t<6e4)return v;return p||(p=Promise.resolve().then(f).then(r=>(v=r,t=Date.now(),r)).finally(()=>{p=null}))}})()))")
 def new(m):
-    e, mod, fn, b = m.group(1), m.group(2), m.group(3), m.group(4)
-    return (f"let {e}=await {HELP}(()=>(0,{mod}.{fn})());"
+    e, mod, fn, closed, b = m.group(1), m.group(2), m.group(3), m.group(4) or "", m.group(5)
+    return (f"let {e}=await {HELP}(()=>(0,{mod}.{fn})());{closed}"
             f"{e}=={b}.cachedStats&&!{b}.trail&&({b}.trail=setTimeout(()=>{{{b}.trail=null,{b}.send()}},6e4)),{b}.cachedStats={e},")
 files = [f for f in glob.glob(os.path.join(srv, "**", "*.js"), recursive=True)
          if os.path.getsize(f) < 4_000_000 and STATE in (open(f, encoding="utf-8", errors="surrogateescape").read())]

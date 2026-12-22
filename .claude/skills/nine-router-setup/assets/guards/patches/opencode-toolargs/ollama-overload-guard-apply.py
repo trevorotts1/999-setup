@@ -70,6 +70,14 @@ NS_TAIL=re.compile(r'return b===(?P<E>'+ID+r'\.'+ID+r')\.OLLAMA\?\(0,(?P<G>'+ID+
 def __ns_tail(m):
     E,G=m['E'],m['G']
     return MARK_B+f'return b==={E}.OLLAMA?(c==={E}.OPENAI?(0,{G})(a):__ogNs((0,{G})(a),{E}.OPENAI,c,e)):a}}({m["args"]}):{m["L"]}'
+# 0.6.5: the translator is already a named recursive function with a fifth argument, `?function a(b,c,h,i=null,j=null){if(c===h)return b;`
+# ... `return c===d.h.OLLAMA?(0,g._)(b):b}(L,u,t,G,F):L`, but its ollama branch still stops at OpenAI format. One edit, own name reused.
+NS65=re.compile(r'\?function (?P<f>'+ID+r')\((?P<b>'+ID+r'),(?P<c>'+ID+r'),(?P<h>'+ID+r'),(?P<i>'+ID+r')=null,(?P<j>'+ID+r')=null\)\{if\((?P=c)===(?P=h)\)return (?P=b);(?P<mid>.{0,9000}?)'
+                r'return (?P=c)===(?P<E>'+ID+r'\.'+ID+r')\.OLLAMA\?\(0,(?P<G>'+ID+r'\.'+ID+r')\)\((?P=b)\):(?P=b)\}\((?P<args>(?:'+ID+r',){4}'+ID+r')\):(?P<L>'+ID+r')(?![\w$])',re.S)
+def __ns65(m):
+    g=m.groupdict(); tail='return %(c)s===%(E)s.OLLAMA?'%g
+    return m.group(0)[:m.group(0).rindex(tail)]+MARK_B+tail+'(%(h)s===%(E)s.OPENAI?(0,%(G)s)(%(b)s):%(f)s((0,%(G)s)(%(b)s),%(E)s.OPENAI,%(h)s,%(i)s,%(j)s)):%(b)s}(%(args)s):%(L)s'%g
+EDITS_B65=[(NS65,__ns65)]
 EDITS_B=[(NS_HEAD,lambda m:m.group(0).replace('function(a,b,c','function __ogNs(a,b,c')),(NS_TAIL,__ns_tail)]
 def __count(s,old): return len(list(old.finditer(s))) if hasattr(old,'finditer') else s.count(old)
 def __apply(s,old,new):
@@ -82,7 +90,7 @@ def __locate_b():
     txt={f:open(f,errors='ignore').read() for f in fs}
     hit=[f for f in fs if MARK_B in txt[f]]
     if hit: return hit[0]
-    hit=[f for f in fs if NS_TAIL.search(txt[f])]
+    hit=[f for f in fs if NS_TAIL.search(txt[f]) or NS65.search(txt[f])]
     if len(hit)!=1: print(f'{MARK_B} target code found in {len(hit)} chunk files (need 1) - bundle changed, not patching'); sys.exit(2)
     return hit[0]
 
@@ -90,6 +98,7 @@ plan=[]
 for mark,edits,need in ((MARK_A,EDITS_A,'/*failover-guard-v2*/'),(MARK_B,EDITS_B,None)):
     F=__locate(mark,SIG) if mark==MARK_A else __locate_b(); s=open(F).read()
     if mark in s: print('already patched:',F); continue
+    if mark==MARK_B and NS65.search(s): edits=EDITS_B65
     if need and need not in s:
         if not CHECK: print(f'{os.path.basename(F)} lacks {need} - run failover-guard-apply.py first'); sys.exit(2)
         edits=edits[:1]   # --check on a fresh bundle: the loop anchor only exists once v2 is in
