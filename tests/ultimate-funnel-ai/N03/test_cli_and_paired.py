@@ -5,6 +5,7 @@ import json
 import os
 import plistlib
 import re
+import shlex
 import sys
 import tempfile
 import unittest
@@ -129,12 +130,13 @@ class TestCliFlow(unittest.TestCase):
         self.assertEqual(registered.returncode, 0, registered.stderr)
         self.assertIn("Registered one launchd job", registered.stdout)
         plist = self.home / "Library" / "LaunchAgents" / f"{jobs.job_label(CLIENT)}.plist"
+        self.assertIn("launchctl bootstrap gui/$(id -u) " + shlex.quote(str(plist)), registered.stdout.splitlines())
         self.assertTrue(plist.is_file())
         self.assertEqual(plistlib.loads(plist.read_bytes())["StartInterval"], 900)
 
         status = run_cli("status", "--client-id", CLIENT, "--platform", "darwin", "--data-dir", str(self.data))
         self.assertEqual(status.returncode, 0, status.stderr)
-        self.assertIn("One launchd job is registered", status.stdout)
+        self.assertIn("One launchd job is registered, not started yet", status.stdout)
         self.assertIn("while this machine is on", status.stdout)
 
         ran = run_cli("run", "--client-id", CLIENT, "--platform", "darwin", "--data-dir", str(self.data))
@@ -144,6 +146,7 @@ class TestCliFlow(unittest.TestCase):
         removed = run_cli("remove", "--client-id", CLIENT, "--data-dir", str(self.data))
         self.assertEqual(removed.returncode, 0, removed.stderr)
         self.assertIn("Removed the one registered job", removed.stdout)
+        self.assertIn("launchctl bootout gui/$(id -u)/" + jobs.job_label(CLIENT), removed.stdout.splitlines())
         self.assertFalse(plist.exists())
         self.assertEqual(files_under(self.home), [])
         gone = run_cli("status", "--client-id", CLIENT, "--platform", "darwin", "--data-dir", str(self.data))
@@ -165,6 +168,7 @@ class TestCliFlow(unittest.TestCase):
                        "--data-dir", str(self.data))
         self.assertEqual(back.returncode, 0, back.stderr)
         self.assertIn("revoked", back.stdout)
+        self.assertIn("launchctl bootout gui/$(id -u)/" + jobs.job_label(CLIENT), back.stdout.splitlines())
         self.assertIn("checks run when you ask", back.stdout)
         self.assertFalse(plist.exists())
         self.assertEqual(files_under(self.home), [])

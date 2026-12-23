@@ -151,7 +151,7 @@
     ],
     "black-friday-launcher": [
       {
-        "version": "0.2.44",
+        "version": "0.2.46",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/black-friday-launcher",
@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.119",
+        "version": "v27.1.122",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
@@ -169,7 +169,7 @@
     ],
     "convert-and-flow-operator": [
       {
-        "version": "v2.1.53",
+        "version": "v2.1.55",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/convert-and-flow-operator",
@@ -178,7 +178,7 @@
     ],
     "signature-funnel": [
       {
-        "version": "2.1.70",
+        "version": "2.1.71",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-funnel",
@@ -214,7 +214,7 @@
     ],
     "email-engine": [
       {
-        "version": "v2.0.12",
+        "version": "v2.0.13",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/email-engine",

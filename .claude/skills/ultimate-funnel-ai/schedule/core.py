@@ -274,13 +274,20 @@ def register(client_id, approval_id, *, home=None, data_dir=None, platform_name=
             removed = [entry["path"] for entry in existing.get("files") or []]
             record = existing
 
+    start_line = jobs.start_line(record)
     line = (f"Registered one {scheduler} job for {client_id}: {', '.join(removed)}. "
             f"It runs only while this machine is on, on the times the person approved: "
-            f"{schedule_times.describe_times(record['times'])}.")
+            f"{schedule_times.describe_times(record['times'])}.\n"
+            f"To start it now, paste this one line into your own terminal:\n{start_line}\n"
+            "Otherwise it starts at the next login.")
     return {"registered": True, "reused": reused, "client_id": client_id,
             "scheduler": scheduler, "platform": platform, "label": record["label"],
             "files": [entry["path"] for entry in record["files"]], "times": record["times"],
-            "line": line}
+            "start_line": start_line, "line": line}
+
+
+def _stop_text(stop_line):
+    return f"\nIf it has started, paste this one line into your own terminal to stop it too:\n{stop_line}"
 
 
 def remove(client_id, *, data_dir=None):
@@ -292,14 +299,16 @@ def remove(client_id, *, data_dir=None):
         state = read_state(folder)
         record = state.pop(client_id, None)
         if record is None:
-            return {"removed": [], "kept": [], "client_id": client_id,
+            return {"removed": [], "kept": [], "client_id": client_id, "stop_line": None,
                     "line": f"Nothing was registered for {client_id}; nothing was removed."}
         removed, kept = _unlink_record(record)
         write_state(folder, state)
     line = f"Removed the one registered job for {client_id}: {', '.join(removed) or 'nothing'}"
     if kept:
         line += f". Left alone because their content no longer matched: {', '.join(kept)}"
-    return {"removed": removed, "kept": kept, "client_id": client_id, "line": line + "."}
+    stop_line = jobs.stop_line(record)
+    return {"removed": removed, "kept": kept, "client_id": client_id, "stop_line": stop_line,
+            "line": line + "." + _stop_text(stop_line)}
 
 
 def take_back(client_id, approval_id, *, data_dir=None, reason=None, now=local.utcnow, owner_id=None):
@@ -309,20 +318,22 @@ def take_back(client_id, approval_id, *, data_dir=None, reason=None, now=local.u
     own = approvals.OwnerApprovals(data_dir, now=_clock(now), owner_id=owner_id)
     revoked = own.revoke(approval_id, client_id=client_id, reason=reason)
     folder = local.data_dir(data_dir)
-    removed, kept, still_registered = [], [], False
+    removed, kept, still_registered, stop_line = [], [], False, None
     with state_lock(folder):
         state = read_state(folder)
         record = state.get(client_id)
         if record is not None and record.get("approval_id") == approval_id:
             state.pop(client_id, None)
             removed, kept = _unlink_record(record)
+            stop_line = jobs.stop_line(record)
             write_state(folder, state)
         still_registered = state.get(client_id) is not None
     line = (f"The yes {approval_id} is {revoked['status']}. "
             + (f"Removed its job: {', '.join(removed)}. " if removed else "No job was registered for it. ")
             + ("Another registered job is still in place for this client." if still_registered
-               else f"Nothing runs on a clock now: {ASK_LINE}."))
-    return {"revoked": revoked, "removed": removed, "kept": kept, "line": line}
+               else f"Nothing runs on a clock now: {ASK_LINE}.")
+            + (_stop_text(stop_line) if stop_line else ""))
+    return {"revoked": revoked, "removed": removed, "kept": kept, "stop_line": stop_line, "line": line}
 
 
 def _check_files(record):
@@ -363,7 +374,8 @@ def report(client_id, *, data_dir=None, platform_name=None, now=local.utcnow, ow
             return {"registered": False, "removed": [], "scheduler": scheduler, "platform": platform,
                     "line": f"The registered job files were missing, so nothing is scheduled and {ASK_LINE}."}
     last = record.get("last_run_at")
-    line = (f"One {record['scheduler']} job is registered for {client_id} with the times the person approved "
+    line = (f"One {record['scheduler']} job is registered{'' if last else ', not started yet,'} for {client_id} "
+            f"with the times the person approved "
             f"({schedule_times.describe_times(record['times'])}); it runs only while this machine is on. "
             f"Last run: {last or 'has not run yet'}.")
     return {"registered": True, "scheduler": record["scheduler"], "platform": platform,
