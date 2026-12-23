@@ -1,6 +1,6 @@
 {
   "schema": "bundled-components@1",
-  "generatedBy": "CONTROL/bundled-skills.txt \u2014 surviving bundled skills registry (24; reconciled from the shipped tree)",
+  "generatedBy": "CONTROL/bundled-skills.txt — surviving bundled skills registry (25; reconciled from the shipped tree)",
   "generatedAt": "2026-11-13T00:00:00.000Z",
   "channel": {
     "default": "github-releases",
@@ -236,7 +236,39 @@
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ultimate-funnel-ai",
-        "license": "MIT (repo license)"
+        "license": "MIT (repo license)",
+        "standalone": {
+          "pack": ".claude/skills/ultimate-funnel-ai/standalone/pack-manifest.json",
+          "entryPoint": ".claude/skills/ultimate-funnel-ai/standalone/cli.py",
+          "installer": ".claude/skills/ultimate-funnel-ai/standalone/pack.py",
+          "pieces": {
+            "N01": {
+              "name": "caf",
+              "path": "installer-registration/caf/install_caf.py",
+              "entryPoint": "caf"
+            },
+            "N02": {
+              "name": "owner",
+              "path": ".claude/skills/ultimate-funnel-ai/owner/cli.py",
+              "entryPoint": "standalone/cli.py yes | take-back | show"
+            },
+            "N03": {
+              "name": "schedule",
+              "path": ".claude/skills/ultimate-funnel-ai/schedule/cli.py",
+              "entryPoint": "standalone/cli.py checks ask | register | status | remove | take-back"
+            }
+          }
+        }
+      }
+    ],
+    "48-facebook-ad-generator": [
+      {
+        "version": "2.0.18",
+        "platform": "any",
+        "installFrom": "repo-tree",
+        "repoPath": ".claude/skills/48-facebook-ad-generator",
+        "license": "MIT (repo license)",
+        "note": "999 copy of Skill 48 (F57): the onboarding files with the machine-specific parts adapted; the board is a no-op"
       }
     ]
   }
