@@ -121,6 +121,16 @@ class ClaudeNineHost:
                         return str(path)
         return None
 
+    def shared_design(self):
+        """The page design files every page skill shares, installed beside this pack, or None. The bundled engine
+        looks for them beside itself, as in its own repository, so `compose` tells it where they are here."""
+        checkout = SKILL.parents[2] / "installer-registration" / "helpers"
+        for root in (self._skills, checkout):
+            folder = (root / "shared-utils" / "signature_launch" / "design").resolve()
+            if folder.is_dir() and root.resolve() in folder.parents:
+                return folder
+        return None
+
     def run_child(self, argv, *, settings=(), optional_settings=(), environment=None, folder=None,
                   input_text=None, timeout_seconds=600):
         argv = list(argv)
@@ -134,6 +144,8 @@ class ClaudeNineHost:
         # The shared prompt check looks for Skill 74 in other installs' folders unless it is told where it is.
         pictures = self.skill_folder(74)
         env["KIE_LIVE_ADAPTER_PATH"] = os.path.join(pictures, "scripts", "kie_live_adapter.py") if pictures else ""
+        # The shared Version B builder reads the engine's contracts, and looks for them only beside itself.
+        env["PYTHONPATH"] = str(ENGINE)
         env.update(environment or {})
         env.update(given)
         try:

@@ -8,6 +8,8 @@ here; nothing is stubbed.
 """
 from __future__ import annotations
 
+import importlib.util
+import sys
 from pathlib import Path
 
 from standalone.nine_host import ClaudeNineHost
@@ -125,12 +127,27 @@ def own_access(store, host, now):
                   prereq_reader=lambda *asked: missing_prerequisites(host))
 
 
+def use_shared_design(engine, design):
+    """Give the engine the shared learning ledger and design files from where this machine keeps them. The ledger is
+    loaded under the engine's own name for it, which is where the engine looks first."""
+    ledger = design / "learning" / "learning_ledger.py" if design else None
+    if not ledger or not ledger.is_file():
+        return  # the engine then says itself that they are not on this machine
+    engine.quiz.design_root = design
+    if "ufa_learning_ledger" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("ufa_learning_ledger", ledger)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["ufa_learning_ledger"] = module
+
+
 def compose(data_dir=None, *, host=None, now=local.utcnow):
     host = host or ClaudeNineHost(data_dir)
     store = Store(host=host, now=now, stage_reporter=StageReporter())
     approvals = LocalApprovals(data_dir, now=now)
     engine = Engine(host, now=now, store=store, approvals=approvals, dispatcher_class=OneYesDispatcher,
                     access=own_access(store, host, now))
+    use_shared_design(engine, engine.host.shared_design())
     # No e-mail sender is connected here: the weekly report stays on this machine and is said, never sent.
     engine.scheduler = ReportsKeptHere(host=engine.host, store=engine.store, recovery=engine.recovery,
                                        reconciliation=engine.reconciliation, reports=engine.reports,

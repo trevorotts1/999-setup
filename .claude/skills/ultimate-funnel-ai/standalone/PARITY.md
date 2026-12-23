@@ -9,11 +9,11 @@ This is the honest picture; a test fails when the skill's own text promises more
 | Propose and confirm audiences | Same | Same | Same: `audiences.propose`, then `audiences.decide`, with the gap named under this table |
 | Pages by Skill 71 with design system 2 and the look | Same | Same, once D17 has brought Skill 71 level | Same. The looking is done by a claude-nine reviewer whose model comes through 9Router, after the sight test, and a passing look receipt is kept on the page revision. If no model there can see pictures, the look is blocked and says so |
 | Two versions of every audience page, and Convert & Flow's own split test | Same | Same | Same (F57-A4): Skill 6's split operations and its page path repairs are in 999's copy, and the engine's Version B and split commands are live |
-| Plan and check the page set | Same | Same | Different: `pages.check_set` checks the set, but `pages.plan` is refused, because the engine does not find the shared learning ledger here. In its place each page is asked for by itself: `page.build`, then `page.build_version_b` |
+| Plan and check the page set | Same | Same | Same: `pages.plan` builds the default page and every confirmed group's page in two versions, with one test planned for each, and `pages.check_set` checks the set, with the gap named under this table |
 | Match an ad to its page | Same | Same | Same: `ads.match_page` writes the page brief from the ad's own promise and offer |
 | Plan Search ads | Same | Same | Same: `ads.plan_search` writes the Google Search plan, and nothing is sent |
 | The chooser: one address that sends each visitor to the right page | Same | Same | Same: `chooser.build` writes the script, and `page.install` puts it on the page |
-| The one-question quiz | Same | Same | Different: `quiz.build`, `quiz.install` and `quiz.publish` are here, but a quiz is made from the page plan, and `pages.plan` is refused here. In its place the chooser picks the page |
+| The one-question quiz | Same | Same | Same: `quiz.build` makes it from the page plan, then `quiz.install` and `quiz.publish` put it in Convert & Flow through Skill 6, with the same settings and the same yes as a page |
 | Decide a test | Same | Same | Same: `test.decide` gives one verdict on one test, with its reason |
 | Finish a campaign | Same | Same | Different: `split.finish` ends the split and keeps one version. `finish.end` and `finish.promote`, which also close the count and keep what was learned, are refused, because `cli.py do` cannot name the test they ask for |
 | Install the snapshot | Same | Same | Different: loaded by hand in Convert & Flow. `snapshot.plan` and `snapshot.install` are refused, because `cli.py do` cannot name the account they ask for, and Skill 44's write gate takes no yes typed at this terminal |
@@ -34,5 +34,5 @@ words.
 
 One gap is the same in all three ways. The agent's door speaks as the agent, and the engine takes the facts of
 the offer (`offer.answer`) and the choice of groups (`audiences.decide`) only from the owner. Until a door
-carries the owner's own word, both are refused, and `audiences.propose` and `ads.match_page` wait with them,
-because they need the confirmed offer.
+carries the owner's own word, both are refused, and `audiences.propose`, `ads.match_page`, `pages.plan` and the quiz wait with
+them, because they need the confirmed offer.

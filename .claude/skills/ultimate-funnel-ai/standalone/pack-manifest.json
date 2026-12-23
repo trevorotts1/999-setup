@@ -35,7 +35,7 @@
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
   ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
   ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "16a2f05444bb8319650ad747d11fec016b35aec9f0b278009b413810359f0695",
-  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "e174c276cb0760f75f0db154d99fe2fcfddb65308e5512a1920f6e286132c141",
+  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "373eac177f7f6a2fb7ea1b1a49d065ea8d630dbaecab96e758196783bff0ed35",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",
   ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "90ffb058ffed24e7361fcdb47a25a086bf43aed1215b34d3723062a0c3d70a13",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/README.md": "da63e12df955786d4ccca62e78309afe18f6627e8707fe27deae0c5755e720af",
@@ -266,11 +266,11 @@
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/library/facebook-ad-designs/_RULES.md": "bb47761d4f5f492614891f7ef9a4083d63f8ce975a7fdd4d2ae7a5bb7228e7ef",
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/scripts/diu_validator.py": "9524fe9132858a6f4f3c275967c41be3d4014662f76ac3469b227e562802495d",
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/skill-version.txt": "a427940db8dab670935ada99b686cafb32d58a7fbba90e7a4a5577fa7287e57e",
-  ".claude/skills/ultimate-funnel-ai/standalone/nine_host.py": "315f0e73cd8c295b06048d411bb8a9492f7b28a5161ab12434e3a7d75f1a2114",
+  ".claude/skills/ultimate-funnel-ai/standalone/nine_host.py": "33c3dd180129ed82e377844ffebae426bd8b40d92b0deb1fa79c18ac36d431c6",
   ".claude/skills/ultimate-funnel-ai/standalone/pack.py": "efd6fbd866d4450cd388f3cf1fb2c4305a0c25e857ece41bc528afa92f67ffb7",
   ".claude/skills/ultimate-funnel-ai/standalone/tick.py": "c5278a4b6659f0957a311e4acfbfcb325b3e686466853e01093d46324c0c616c",
   ".claude/skills/ultimate-funnel-ai/standalone/trace.py": "2e1d419a176b2c473a292ac83f1964bc41531a767f85b0f4e1194b2f3a1c3292",
-  ".claude/skills/ultimate-funnel-ai/standalone/wiring.py": "bf95e3e85b563fe4ee9be75aae4eb5339bdc9ef8926b874af4463ff57f3c6851",
+  ".claude/skills/ultimate-funnel-ai/standalone/wiring.py": "d3204db592a98ce759023619f50fa95bd93408371213c69fce6c52120cf34372",
   ".claude/skills/48-facebook-ad-generator/DEPENDENCY-MANIFEST.md": "9f3e8d4df2f89a2a03d7100e88ce54fab829ed1b752e3393e10bb3922bd2bb05",
   ".claude/skills/48-facebook-ad-generator/EXAMPLES.md": "d14da7f556eb9ddfdc05c6f8abd1ab6aa0a963bdf2425b39be8502d583aac32a",
   ".claude/skills/48-facebook-ad-generator/INSTRUCTIONS.md": "0d0221a34e74e3d5a7d25d67c8b569e7c495ba8251cfc64b7983a2e6aea414b6",
@@ -318,11 +318,11 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "00de7f2e08a386590076fbce8116132f89b9a126343f9e55d42d8021c5ac98cd"
+   "tree": "fcaede5419c8abd4601e8784bdc01207914a4541d8139313fd1ebdf83947f4ec"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "a7483ce55f49ef58200f786768d84849feedafadf8b512ada36ca47a7f1a69af"
+   "tree": "64f6f7e8652181ae3c3bb47c3871fea45466b8fc6f2d50e8a195730e35655acd"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
@@ -330,11 +330,11 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "7e3ac31bd326f6f663b5ca5dfba5c108c67489725fd80249cc92f8b39d9a5e07"
+   "tree": "8367c6c9f7051330c156a7bb0e944d3070d17a2ffd3d16998982631ed0d61999"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
-   "tree": "0d60362df0cbd9a2bc3aa1e741d07e312a6827359d1e42c84f32694af9e9bd6f"
+   "tree": "d29b343c781d8b40e1b79c2ec9021a883918507f6650084d4b20df960790f763"
   },
   "signature-product-selection": {
    "path": ".claude/skills/signature-product-selection",
