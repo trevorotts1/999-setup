@@ -15,8 +15,8 @@
   "version": "1.0.0"
  },
  "files": {
-  ".claude/skills/ultimate-funnel-ai/SKILL.md": "2f916dcd3097cf17abf0b6e7f99ff215deaff8d87838e257dc8c0a17b85e1cbb",
-  ".claude/skills/ultimate-funnel-ai/owner/README.md": "623ff43bcffd4e8d2c8b23467dae382e43ba904f49a521d468eaa44cb99ecdcb",
+  ".claude/skills/ultimate-funnel-ai/SKILL.md": "f912ea6563bdec0679cdbbee31a88cd55fbe1332b41ff75b205da844417e4c8c",
+  ".claude/skills/ultimate-funnel-ai/owner/README.md": "d08cc0854aa69df2310be334f31663b53263f64b9e0cefa274562e26481075f6",
   ".claude/skills/ultimate-funnel-ai/owner/__init__.py": "1b0764ed2a8ee4403e85bfa0e445a14d8d3b689858a8994f9b6ec39f128d2a2c",
   ".claude/skills/ultimate-funnel-ai/owner/approvals.py": "11f7fc3cd7166f34c95227e71bcbaa9d74ef3f814f6eda22613f3f7637e24918",
   ".claude/skills/ultimate-funnel-ai/owner/cli.py": "e3610fe1e61d4f052d69a874a62690e0eea21e8588b90bbea8ebb4b6fbfe9feb",
