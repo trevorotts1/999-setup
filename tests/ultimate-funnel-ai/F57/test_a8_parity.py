@@ -49,6 +49,11 @@ class Parity(unittest.TestCase):
         self.assertEqual(["What a person can do", "OpenClaw", "claude-nine, paired", "claude-nine by itself"],
                          [c.strip() for c in header[0].strip("|").split("|")])
 
+    def test_a8_every_row_leads_with_one_of_the_three_words(self):
+        for cells in rows():
+            for cell in cells[1:]:
+                self.assertTrue(any(cell.startswith(word) for word in WORDS), f"{cells[0]}: {cell!r}")
+
     def test_a8_standalone_column_is_honest_where_it_differs(self):
         by = {cells[0]: cells for cells in rows()}
         self.assertTrue(by["The board"][3].startswith("Not there"))

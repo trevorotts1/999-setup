@@ -9,7 +9,7 @@ use the product, not a lesser one. The paired mode is a different folder; this p
 | --- | --- |
 | The engine, pinned from Skill 86 at the commit in `pack-manifest.json` | `engine/86-ultimate-funnel-ai/` |
 | The host of this machine: skills, data folder, 9Router, worker sessions | `nine_host.py` |
-| The engine with its real modules, the one dispatcher and the scheduler | `wiring.py` |
+| The pack's own engine composition with its real modules, the one dispatcher and the scheduler | `wiring.py` |
 | The person's yes, the campaign view and the campaign's plain page | `../owner/` (N02) |
 | Checks on a clock, only on the person's yes | `../schedule/` and `tick.py` (N03) |
 | The `caf` command | `installer-registration/caf/install_caf.py` (N01), run by `pack.py install` |
@@ -25,6 +25,9 @@ pack with its digest; one file that does not match is refused and nothing is cop
 that differs is kept, never overwritten. Run the commands below from the installed `ultimate-funnel-ai` folder.
 
 ## One campaign, by chat
+
+Every one of the composition's 70 commands is live here: the same list OpenClaw answers, checked by
+`tests/ultimate-funnel-ai/F57/test_parity_commands.py`.
 
 ```bash
 python3 standalone/cli.py start --client-id client-a --location-id location-a --location-name "Example Company" \
