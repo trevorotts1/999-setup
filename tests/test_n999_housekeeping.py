@@ -9,13 +9,23 @@ register names the files (CHG-0127, CHG-0128, CHG-0129, CHG-0132, RISK-0011):
   sync-nine-skills.sh migration  -> scripts/sync-nine-skills.sh --migrate
   release pinning                -> CONTROL/release-pin.json + checker
 
+UltimateFunnelRegistration checks the ultimate-funnel-ai registration (F58): the
+registry, the component record and the count text, the paired skill's helper
+closure, the install plan from a scratch home, and the workflow that runs
+tests/ultimate-funnel-ai. The release pin and the digests are the integrator's
+and stay on the 23 earlier skills until that fold-in.
+
 Run: python3 -I tests/test_n999_housekeeping.py
 """
+import ast
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,15 +47,15 @@ def registry_names():
 
 
 class BundleManifest(unittest.TestCase):
-    def test_registry_and_components_agree_on_23(self):
+    def test_registry_and_components_agree_on_24(self):
         names = registry_names()
         comps = load("CONTROL/bundled-components.json")
-        self.assertEqual(len(names), 23, "the bundled registry is 23 entries")
+        self.assertEqual(len(names), 24, "the bundled registry is 24 entries")
         self.assertEqual(len(comps["components"]), len(names),
                          "component records must equal the registry count")
         self.assertEqual(set(comps["components"]), set(names),
                          "component records and registry names must match")
-        self.assertIn("(23;", comps["generatedBy"])
+        self.assertIn("(24;", comps["generatedBy"])
 
 
 class Skill85Registration(unittest.TestCase):
@@ -84,7 +94,7 @@ class ReleasePinning(unittest.TestCase):
         pin = load("CONTROL/release-pin.json")
         self.assertEqual(pin["schema"], "blackceo.n999.release-pin/1")
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
-        self.assertEqual(pin["skill_count"], 23)
+        self.assertEqual(pin["skill_count"], 24)
         self.assertEqual(list(pin["skills"].keys()), registry_names())
         self.assertEqual(pin["pin_env"], "NINE_SETUP_REF")
 
@@ -101,6 +111,384 @@ class ReleasePinning(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS", result.stdout)
+
+
+UFA_SKILL = "ultimate-funnel-ai"
+UFA_REL = ".claude/skills/ultimate-funnel-ai"
+UFA_WORKFLOW = ".github/workflows/ultimate-funnel-tests.yml"
+ADAPTER_REL = "installer-registration/bundle_adapter.py"
+NO_SCREEN_MODULES = {"tkinter", "webbrowser", "playwright", "selenium",
+                     "pyautogui", "PIL", "customtkinter", "appscript"}
+_LIVE_PLAN = {}
+
+
+def _adapter():
+    path = os.path.join(ROOT, ADAPTER_REL)
+    if "f58_bundle_adapter" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("f58_bundle_adapter", path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module  # bundle_adapter uses @dataclass
+        spec.loader.exec_module(module)
+    return sys.modules["f58_bundle_adapter"]
+
+
+def _copy_skill(dest):
+    shutil.copytree(os.path.join(ROOT, UFA_REL), dest,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    with open(os.path.join(dest, "VERSION"), "w", encoding="utf-8") as handle:
+        handle.write("1.0.0\n")
+
+
+def _fixture_bundle(base):
+    """A one-skill bundle under `base`: the real paired skill files plus a VERSION."""
+    root = os.path.join(base, "bundle")
+    os.makedirs(os.path.join(root, "CONTROL"))
+    with open(os.path.join(root, "CONTROL", "bundled-skills.txt"), "w", encoding="utf-8") as handle:
+        handle.write("# fixture\n%s\n" % UFA_SKILL)
+    comps = {"schema": "bundled-components@1",
+             "components": {UFA_SKILL: [{"version": "1.0.0", "repoPath": UFA_REL}]}}
+    with open(os.path.join(root, "CONTROL", "bundled-components.json"), "w", encoding="utf-8") as handle:
+        json.dump(comps, handle)
+    _copy_skill(os.path.join(root, UFA_REL))
+    return root
+
+
+def _fixture_copy(src, dest, version, extra=False):
+    shutil.copytree(src, dest)
+    with open(os.path.join(dest, "VERSION"), "w", encoding="utf-8") as handle:
+        handle.write(version + "\n")
+    if extra:
+        with open(os.path.join(dest, "custom-notes.md"), "w", encoding="utf-8") as handle:
+            handle.write("custom edit kept by the operator\n")
+
+
+def _live_install_plan():
+    """The real bundle adapter, run headless from a scratch home: list and plan."""
+    if not _LIVE_PLAN:
+        with tempfile.TemporaryDirectory(prefix="f58-plan-") as base:
+            home = os.path.join(base, "home")
+            os.makedirs(home)
+            workdir = os.path.join(base, "elsewhere")
+            os.makedirs(workdir)
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("CLAUDE_CONFIG_DIR", "DISPLAY")}
+            env["HOME"] = home
+            adapter = os.path.join(ROOT, ADAPTER_REL)
+            listed = subprocess.run(
+                [sys.executable, "-I", "-B", adapter, "--root", ROOT, "--list-skills"],
+                cwd=workdir, env=env, capture_output=True, text=True, timeout=180)
+            planned = subprocess.run(
+                [sys.executable, "-I", "-B", adapter, "--root", ROOT,
+                 "--install-plan", "--home", home, "--claude-root", os.path.join(home, ".claude")],
+                cwd=workdir, env=env, capture_output=True, text=True, timeout=180)
+            rows = {}
+            for line in planned.stdout.splitlines():
+                parts = line.split("\t")
+                if len(parts) == 6:
+                    rows[parts[1]] = parts
+            _LIVE_PLAN.update({
+                "home": home,
+                "list_rc": listed.returncode, "listed": listed.stdout.splitlines(),
+                "plan_rc": planned.returncode,
+                "plan_err": planned.stderr, "rows": rows,
+            })
+    return _LIVE_PLAN
+
+
+class UltimateFunnelRegistration(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="f58-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_a1_both_config_roots_resolve_under_the_scratch_home(self):
+        ba = _adapter()
+        home = os.path.join(self.tmp, "scratch-home")
+        os.makedirs(home)
+        root, skills, name, source = ba.resolve_harness_root(home)
+        self.assertEqual((str(root), str(skills), name, source),
+                         (os.path.join(home, ".claude"), os.path.join(home, ".claude", "skills"),
+                          "claude", "default"))
+        root9, skills9, name9, _ = ba.resolve_harness_root(home, harness="claude-nine")
+        self.assertEqual((str(root9), str(skills9), name9),
+                         (os.path.join(home, ".claude-nine"),
+                          os.path.join(home, ".claude-nine", "skills"), "claude-nine"))
+        self.assertEqual([n for n, _ in ba.HARNESS_ROOTS if n in ba.INSTALL_HARNESSES],
+                         ["claude", "claude-nine"])
+        explicit, _s, _n, source = ba.resolve_harness_root(home, claude_root=os.path.join(home, "chosen"))
+        self.assertEqual((str(explicit), source), (os.path.join(home, "chosen"), "--claude-root"))
+        for resolved in (root, root9):
+            self.assertEqual(os.path.dirname(resolved), home,
+                             "the plan never leaves the scratch home")
+            self.assertNotEqual(resolved, os.path.expanduser("~/.claude"))
+        bundle = ba.load_bundle(_fixture_bundle(self.tmp))
+        for harness in ("claude", "claude-nine"):
+            target_root = ba.resolve_harness_root(home, harness=harness)[0]
+            row = ba.install_plan(bundle, target_root, home)[0]
+            self.assertEqual(row[0], "link")
+            self.assertEqual(row[3], os.path.join(target_root, "skills", UFA_SKILL))
+
+    def test_a1_mac_and_windows_path_handling(self):
+        ba = _adapter()
+        self.assertEqual(ba.parse_registry_text("# header\r\n%s # inline note\r\n\r\n" % UFA_SKILL),
+                         [UFA_SKILL], "a CRLF registry with an inline comment parses like LF")
+        text = b"# mixed line endings\r\nline one   \r\nline two\t\n\n"
+        self.assertEqual(ba.canonical_bytes(text), ba.canonical_bytes(text.replace(b"\r\n", b"\n")),
+                         "a Windows CRLF checkout hashes like the LF tree")
+        plain = os.path.join(self.tmp, "plain")
+        os.makedirs(plain)
+        real = os.path.join(self.tmp, "real")
+        os.makedirs(real)
+        link = os.path.join(self.tmp, "link")
+        os.symlink(real, link)
+        from pathlib import Path
+        self.assertTrue(ba._is_link(Path(link)), "a POSIX symlink is a link")
+        self.assertFalse(ba._is_link(Path(plain)), "a real directory is not a link")
+
+        class Junction:
+            def is_symlink(self):
+                return False
+
+            def is_junction(self):
+                return True
+        self.assertTrue(ba._is_link(Junction()), "a Windows junction counts as a link when reported")
+        skill = os.path.join(self.tmp, "stamp")
+        os.makedirs(skill)
+        with open(os.path.join(skill, "skill-version.txt"), "w", encoding="utf-8") as handle:
+            handle.write("1.0.0\n")
+        self.assertEqual(ba.read_skill_version(Path(skill))[0], "1.0.0",
+                         "skill-version.txt is read when VERSION is absent")
+        for rel in (ADAPTER_REL, UFA_REL + "/paired/paired_adapter.py"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as handle:
+                source = handle.read()
+            for token in ("sys.platform", "platform.system", "os.name", "winreg", "DISPLAY",
+                          "webbrowser", "tkinter", "osascript"):
+                self.assertNotIn(token, source, "%s must not branch on the host OS or a screen" % rel)
+
+    def test_a1_stale_real_copy_is_preserved_and_stale_link_is_relinked(self):
+        ba = _adapter()
+        root = _fixture_bundle(self.tmp)
+        src = os.path.join(root, UFA_REL)
+        bundle = ba.load_bundle(root)
+        home = os.path.join(self.tmp, "home")
+        target_root = os.path.join(home, ".claude")
+        target = os.path.join(target_root, "skills", UFA_SKILL)
+
+        def plan():
+            return ba.install_plan(bundle, target_root, home)[0]
+
+        self.assertEqual(plan()[0], "link", "fresh install links the shipped tree")
+        os.makedirs(os.path.dirname(target))
+        os.symlink(src, target)
+        self.assertEqual(plan()[0], "up-to-date", "a link at the source is left alone")
+        os.unlink(target)
+
+        old = os.path.join(self.tmp, "old-0.9.0")
+        _fixture_copy(src, old, "0.9.0", extra=True)
+        os.symlink(old, target)
+        row = plan()
+        self.assertEqual(row[0], "relink", "a link to an older tree is repointed")
+        self.assertIn("only the link is repointed", row[5])
+        self.assertTrue(os.path.isfile(os.path.join(old, "custom-notes.md")),
+                        "the old target is left untouched")
+        os.unlink(target)
+
+        os.symlink(os.path.join(self.tmp, "gone"), target)
+        self.assertEqual(plan()[0], "relink", "a broken link is repointed")
+        os.unlink(target)
+
+        _fixture_copy(src, target, "0.9.0", extra=True)
+        before = ba.tree_digest(target)
+        row = plan()
+        self.assertEqual(row[0], "preserve", "a stale REAL copy is never replaced")
+        self.assertIn("real directory is never replaced", row[5])
+        self.assertIn("shipped 1.0.0 newer than installed 0.9.0", row[5])
+        self.assertEqual(before, ba.tree_digest(target), "the plan wrote nothing into the real copy")
+        self.assertTrue(os.path.isfile(os.path.join(target, "custom-notes.md")))
+        self.assertFalse(os.path.exists(os.path.join(home, ".claude-skill-backups")),
+                         "no backup is minted without explicit consent")
+        self.assertEqual(ba.decide(bundle.by_name(UFA_SKILL), "0.9.0").action, "update",
+                         "the update decision says update; only the real-copy rule preserves")
+
+        shutil.rmtree(target)
+        _fixture_copy(src, target, "9.9.9", extra=True)
+        row = plan()
+        self.assertEqual(row[0], "preserve")
+        self.assertIn("refusing downgrade", row[5])
+        shutil.rmtree(target)
+        _fixture_copy(src, target, "not-a-version")
+        self.assertEqual(plan()[0], "preserve", "an unreadable stamp is never overwritten")
+
+        live = _live_install_plan()
+        self.assertEqual(live["plan_rc"], 0, live["plan_err"])
+        fresh = live["rows"].get(UFA_SKILL)
+        self.assertIsNotNone(fresh, "the real plan carries ultimate-funnel-ai:\n%s" % live["plan_err"])
+        self.assertEqual(fresh[0], "link", "from an empty scratch home the real plan links it")
+        self.assertEqual(fresh[2], os.path.join(ROOT, UFA_REL))
+
+    def test_a1_missing_helpers_and_prerequisites_are_disclosed(self):
+        manifest = load("installer-registration/helper-dependencies.json")
+        closures = [c for c in manifest.get("skillClosures", []) if c.get("skill") == UFA_SKILL]
+        self.assertEqual(len(closures), 1, "one closure record for ultimate-funnel-ai")
+        closure = closures[0]
+        paired = closure["paired"]
+        self.assertTrue(paired["registered"])
+        self.assertEqual(paired["helpers"], [], "paired mode needs no helper skill")
+        self.assertEqual(paired["localImports"], [], "paired mode imports no engine file")
+        self.assertEqual(paired["platforms"], ["macos", "linux", "windows"])
+        self.assertFalse(paired["needsScreen"])
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, paired["entryPoint"])))
+        for rel in paired["files"]:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, UFA_REL, rel)), rel)
+        prereq = {row["name"]: row for row in paired["externalPrerequisites"]}
+        self.assertIn("paired campaign service", prereq)
+        self.assertIn("UFA_PAIRED_ENGINE_TOKEN", prereq)
+        self.assertEqual(prereq["paired campaign service"]["version"], "1.0.0")
+        standalone = closure["standalone"]
+        self.assertFalse(standalone["registered"], "F57 adds standalone later; nothing claims it now")
+        self.assertIn("48-facebook-ad-generator", standalone["helpersMissing"])
+        self.assertIn("45-design-intelligence-library", standalone["helpersMissing"])
+        for name in standalone["helpersMissing"]:
+            self.assertFalse(os.path.isdir(os.path.join(ROOT, "installer-registration", "helpers", name)))
+        self.assertNotIn(UFA_SKILL, [h["name"] for h in manifest["helpers"]],
+                         "the pinned helper list is unchanged")
+        for key in ("upgrade", "rollback", "ownershipTransfer"):
+            self.assertTrue(closure["lifecycle"][key].strip())
+        text = json.dumps(closure).lower()
+        for token in (".openclaw", "openclaw/", "/users/", "/volumes/", "~/"):
+            self.assertNotIn(token, text)
+        with open(os.path.join(ROOT, UFA_REL, "SKILL.md"), encoding="utf-8") as handle:
+            self.assertNotIn("openclaw", handle.read().lower())
+
+    def test_a1_command_and_result_semantics_are_unchanged(self):
+        folder = os.path.join(ROOT, "tests", "ultimate-funnel-ai", "F56")
+        self.assertTrue(os.path.isfile(os.path.join(folder, "test_f56_paired_adapter.py")))
+        empty_home = os.path.join(self.tmp, "empty-home")
+        os.makedirs(empty_home)
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "DISPLAY")}
+        env["HOME"] = empty_home
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s",
+             os.path.join("tests", "ultimate-funnel-ai", "F56"), "-p", "test_*.py"],
+            cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-3000:])
+        match = re.search(r"Ran (\d+) tests?", proc.stderr)
+        self.assertTrue(match, proc.stderr[-500:])
+        self.assertGreaterEqual(int(match.group(1)), 18)
+        self.assertIn("OK", proc.stderr.splitlines()[-1])
+        registration = load(UFA_REL + "/paired/registration.json")
+        schema = load(UFA_REL + "/paired/command_schema.json")
+        self.assertEqual(schema["protocol"], "ufa-paired/1")
+        self.assertEqual(schema["origin_door"], "claude-nine")
+        self.assertEqual(registration["skill"]["version"], schema["pinned_service_version"])
+        with open(os.path.join(ROOT, UFA_REL, "SKILL.md"), encoding="utf-8") as handle:
+            front = handle.read().split("---\n", 2)[1]
+        self.assertIn('version: "%s"' % schema["pinned_service_version"], front)
+
+    def test_a2_record_count_text_and_housekeeping_agree(self):
+        names = registry_names()
+        comps = load("CONTROL/bundled-components.json")
+        self.assertEqual(len(names), 24)
+        self.assertEqual(names[-1], UFA_SKILL)
+        self.assertEqual(list(comps["components"]), names)
+        record = comps["components"][UFA_SKILL]
+        self.assertEqual(len(record), 1)
+        row = record[0]
+        self.assertEqual(row["version"], "1.0.0")
+        self.assertEqual(row["platform"], "any")
+        self.assertEqual(row["installFrom"], "repo-tree")
+        self.assertEqual(row["repoPath"], UFA_REL)
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, row["repoPath"], "SKILL.md")))
+        self.assertIn("(24;", comps["generatedBy"])
+        self.assertNotIn("(23;", comps["generatedBy"])
+        with open(os.path.abspath(__file__), encoding="utf-8") as handle:
+            own = handle.read()
+        # The three carried counts the spec names, in the housekeeping classes above this one:
+        # the registry count, the count text of bundled-components.json, the release pin.
+        head = own.split("class UltimateFunnelRegistration")[0]
+        self.assertEqual(head.count("len(names), 24"), 1)
+        self.assertEqual(head.count('assertIn("(24;", comps["generatedBy"])'), 1)
+        self.assertEqual(head.count('pin["skill_count"], 24)'), 1)
+        for stale in ("len(names), 23", 'assertIn("(23;"', '["skill_count"], 23)'):
+            self.assertNotIn(stale, head)
+        BundleManifest("test_registry_and_components_agree_on_24").test_registry_and_components_agree_on_24()
+
+    def test_a2_digests_and_release_pin_are_untouched(self):
+        names = registry_names()
+        earlier = names[:-1]
+        digests = load("CONTROL/bundle-digests.json")
+        pin = load("CONTROL/release-pin.json")
+        minted = set(digests["skills"]) == set(names)
+        self.assertIn(set(digests["skills"]), (set(earlier), set(names)),
+                      "bundle-digests.json is the integrator's: the 23 earlier skills "
+                      "before the fold-in, or all 24 after the integrator's mint")
+        self.assertEqual(digests["distribution_order"]["order"],
+                         names if minted else earlier)
+        self.assertEqual(pin["skill_count"], 24 if minted else 23)
+        self.assertEqual(list(pin["skills"]), names if minted else earlier)
+        self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
+        for name, row in pin["skills"].items():
+            self.assertEqual(row["digest"], "sha256:" + digests["skills"][name]["digest"], name)
+
+    def test_a2_workflow_runs_every_ultimate_funnel_test_folder(self):
+        path = os.path.join(ROOT, UFA_WORKFLOW)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertNotIn("\t", text, "the workflow is YAML: no tab characters")
+        self.assertIn("name: ultimate-funnel-tests", text)
+        self.assertIn("runs-on: ubuntu-latest", text)
+        self.assertGreaterEqual(text.count("- '.github/workflows/ultimate-funnel-tests.yml'"), 2)
+        self.assertIn("tests/ultimate-funnel-ai/**", text)
+        self.assertIn("pull_request:", text)
+        self.assertIn("draft == false", text)
+        self.assertIn("tests/ultimate-funnel-ai/*/", text)
+        self.assertIn("python3 -I -B -m unittest discover", text)
+        self.assertIn("-p 'test_*.py'", text)
+        self.assertIn('HOME="$RUNNER_TEMP/empty-home"', text)
+        base = os.path.join(ROOT, "tests", "ultimate-funnel-ai")
+        folders = sorted(d for d in os.listdir(base)
+                         if os.path.isdir(os.path.join(base, d)))
+        self.assertIn("F56", folders)
+        for folder in folders:
+            tests = [f for f in os.listdir(os.path.join(base, folder)) if f.startswith("test_") and f.endswith(".py")]
+            self.assertTrue(tests, "%s needs a test_*.py or unittest fails an empty folder" % folder)
+
+    def test_a3_linux_server_box_scratch_home_no_screen(self):
+        ba = _adapter()
+        root = _fixture_bundle(self.tmp)
+        bundle = ba.load_bundle(root)
+        for label in ("mac-home", "linux-server-home"):
+            home = os.path.join(self.tmp, label)
+            os.makedirs(home)
+            resolved, skills, name, _ = ba.resolve_harness_root(home)
+            self.assertEqual((str(resolved), str(skills), name),
+                             (os.path.join(home, ".claude"), os.path.join(home, ".claude", "skills"), "claude"))
+            row = ba.install_plan(bundle, resolved, home)[0]
+            self.assertEqual(row[:2] + (row[3],), ("link", UFA_SKILL, os.path.join(str(resolved), "skills", UFA_SKILL)))
+        live = _live_install_plan()
+        self.assertEqual(live["list_rc"], 0)
+        self.assertEqual(live["listed"][-1], UFA_SKILL)
+        row = live["rows"][UFA_SKILL]
+        self.assertEqual(row[0], "link")
+        self.assertTrue(row[3].startswith(os.path.join(live["home"], ".claude", "skills")),
+                        "the planned target sits in the scratch home, never a real config root")
+        self.assertRegex(row[4], r"^[0-9a-f]{64}$")
+        adapter_path = os.path.join(ROOT, UFA_REL, "paired", "paired_adapter.py")
+        with open(adapter_path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        modules = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                modules.add(node.module.split(".")[0])
+        self.assertFalse(modules & NO_SCREEN_MODULES, "no step of the paired adapter needs a screen")
+        self.assertFalse(any(m in modules for m in ("subprocess", "http.server", "ctypes")), sorted(modules))
+        with open(adapter_path, encoding="utf-8") as handle:
+            self.assertNotIn("DISPLAY", handle.read())
+        closure = [c for c in load("installer-registration/helper-dependencies.json")["skillClosures"]
+                   if c["skill"] == UFA_SKILL][0]
+        self.assertFalse(closure["paired"]["needsScreen"])
+        self.assertIn("linux", closure["paired"]["platforms"])
 
 
 if __name__ == "__main__":
