@@ -91,6 +91,20 @@ class TestHonestReports(unittest.TestCase):
         self.assertIn("Last run: 2026-12-23T12:15:00Z", after["line"])
         self.assertIn("runs only while this machine is on", after["line"])
 
+    def test_a_registered_report_says_not_started_yet_until_the_first_run(self):
+        for platform_name in ("darwin", "linux"):
+            with self.subTest(platform=platform_name):
+                self.world.register(platform_name=platform_name)
+                before = core.report(CLIENT, data_dir=self.data, platform_name=platform_name, now=at(T0))
+                self.assertTrue(before["registered"])
+                self.assertIsNone(before["last_run_at"])
+                self.assertIn("registered, not started yet", before["line"])
+
+                self.assertTrue(self.world.run_once(T0 + timedelta(minutes=15), platform_name=platform_name)["ran"])
+                after = core.report(CLIENT, data_dir=self.data, platform_name=platform_name,
+                                    now=at(T0 + timedelta(minutes=16)))
+                self.assertNotIn("not started yet", after["line"])
+
     def test_the_skill_text_never_promises_a_time(self):
         text = (SKILL_DIR / "README.md").read_text(encoding="utf-8")
         self.assertIn("checks run when you ask", text)
