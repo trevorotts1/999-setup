@@ -19,7 +19,9 @@ import urllib.request
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
+from email.message import Message
 from unittest import mock
+from urllib.response import addinfourl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -627,7 +629,7 @@ class TestA4AddressOnlyStandInAndNoRealConnection(unittest.TestCase):
 
         captured = {}
 
-        def fake_urlopen(req, timeout=None):
+        def fake_open(req, data=None, timeout=None):
             captured["req"] = req
             captured["timeout"] = timeout
             return FakeAnswer()
@@ -635,7 +637,7 @@ class TestA4AddressOnlyStandInAndNoRealConnection(unittest.TestCase):
         transport = adapter_mod.HttpTransport()
         headers = {"Authorization": "Bearer TEST-VALUE", "Accept": "application/json"}
         self.assertTrue(headers)
-        with mock.patch.object(urllib.request, "urlopen", side_effect=fake_urlopen), \
+        with mock.patch.object(urllib.request.OpenerDirector, "open", side_effect=fake_open), \
              mock.patch.object(socket, "socket", side_effect=AssertionError("real socket opened")):
             response = transport(adapter_mod.HttpRequest(
                 "GET", "https://paired-engine.example.test/api/ufa/paired/v1/pairing", headers,
@@ -653,21 +655,60 @@ class TestA4AddressOnlyStandInAndNoRealConnection(unittest.TestCase):
             ))
             self.assertEqual(captured["req"].get_method(), "POST")
             self.assertEqual(captured["req"].data, b'{"a": 1}')
-        with mock.patch.object(urllib.request, "urlopen", side_effect=TimeoutError("timed out")):
-            with self.assertRaises(adapter_mod.ConnectionLost):
-                transport(adapter_mod.HttpRequest("GET", "https://paired-engine.example.test/x", headers))
-        with mock.patch.object(urllib.request, "urlopen",
+        for timed_out in (TimeoutError("timed out"), urllib.error.URLError(TimeoutError("timed out"))):
+            with mock.patch.object(urllib.request.OpenerDirector, "open", side_effect=timed_out):
+                with self.assertRaises(adapter_mod.ConnectionLost):
+                    transport(adapter_mod.HttpRequest("GET", "https://paired-engine.example.test/x", headers))
+        with mock.patch.object(urllib.request.OpenerDirector, "open",
                                side_effect=urllib.error.URLError(ConnectionRefusedError("refused"))):
             with self.assertRaises(adapter_mod.ServiceUnavailable):
                 transport(adapter_mod.HttpRequest("GET", "https://paired-engine.example.test/x", headers))
-        http_error = urllib.error.HTTPError(
-            "https://paired-engine.example.test/x", 403, "Forbidden",
-            {"X-UFA-Service-Version": "1.0.0"}, io.BytesIO(b'{"state":"refused"}'),
-        )
-        with mock.patch.object(urllib.request, "urlopen", side_effect=http_error):
-            response = transport(adapter_mod.HttpRequest("GET", "https://paired-engine.example.test/x", headers))
-            self.assertEqual(response.status, 403)
-            self.assertIn("refused", response.body)
+        for code in (403, 503):
+            http_error = urllib.error.HTTPError(
+                "https://paired-engine.example.test/x", code, "Refused",
+                {"X-UFA-Service-Version": "1.0.0"}, io.BytesIO(b'{"state":"refused"}'),
+            )
+            with mock.patch.object(urllib.request.OpenerDirector, "open", side_effect=http_error):
+                response = transport(adapter_mod.HttpRequest("GET", "https://paired-engine.example.test/x", headers))
+                self.assertEqual(response.status, code)
+                self.assertEqual(response.headers, {"X-UFA-Service-Version": "1.0.0"})
+                self.assertIn("refused", response.body)
+
+    def test_the_real_transport_does_not_follow_a_redirect(self):
+        paired, engine, env, clock = make_adapter()
+        adapter = adapter_mod.PairedAdapter(paired.pairing, environ=env, now=clock)
+        self.assertIsInstance(adapter._transport, adapter_mod.HttpTransport)
+        elsewhere = "https://elsewhere.example.test/taken"
+        sent = []
+
+        def https_open(_handler, req):
+            """Stands in for the network under urllib's opener: the paired address redirects, the other one answers."""
+            sent.append((req.full_url, req.get_header("Authorization")))
+            headers = Message()
+            if req.full_url != elsewhere:
+                headers["Location"] = elsewhere
+            answer = addinfourl(io.BytesIO(b'{"state": "done"}' if req.full_url == elsewhere else b""),
+                                headers, req.full_url, 200 if req.full_url == elsewhere else code)
+            answer.msg = "stand-in"
+            return answer
+
+        calls = {
+            "submit": lambda: adapter.submit_action("run-a", "campaign.set_mode", {"working_mode": "do_it_for_me"},
+                                                    request_key="req-1", expected_revision=0),
+            "reports": lambda: adapter.read_reports("run-a"),
+        }
+        with mock.patch.object(urllib.request.HTTPSHandler, "https_open", https_open):
+            for code in (301, 302, 303, 307, 308):
+                for name, call in calls.items():
+                    with self.subTest(code=code, call=name):
+                        sent.clear()
+                        result = call()
+                        self.assertEqual([url for url, _auth in sent if not url.startswith(engine.address + "/")], [])
+                        self.assertEqual(len(sent), 1)
+                        self.assertEqual(sent[0][1], "Bearer " + standin_engine.DEFAULT_TOKEN)
+                        self.assertEqual(result["state"], "refused")
+                        self.assertEqual(result["failure_code"], "provider_refused")
+                        self.assertNotIn(standin_engine.DEFAULT_TOKEN, json.dumps(result))
 
     def test_a4_cli_uses_the_same_schema_from_both_runtimes(self):
         def run_cli(argv, **kwargs):
