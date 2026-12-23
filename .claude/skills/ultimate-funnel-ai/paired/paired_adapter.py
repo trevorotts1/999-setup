@@ -1381,7 +1381,3 @@ def main(argv: Optional[Sequence[str]] = None, *, transport: Optional[Callable[[
 
 if __name__ == "__main__":
     sys.exit(main())
-
-
-
-
