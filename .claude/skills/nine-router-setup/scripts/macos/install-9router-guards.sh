@@ -239,8 +239,9 @@ fi
 # Run one guard with the node resolved above APPENDED to PATH. Guards find node by absolute Homebrew path or by
 # PATH only, so under a narrow PATH they would otherwise fail with their own "no node binary resolvable".
 # Appended, not prepended: anything the guard already resolved (node, python3) still resolves the same way.
-# NINEROUTER_NO_RESTART: a guard must not restart the router itself when --no-restart was given.
-run_guard() { NINEROUTER_NO_RESTART="$((1 - RESTART))" PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
+# NINEROUTER_NO_RESTART=1, always: a guard never restarts the router during a run, because the starting router kills every guard
+# still running (see NR_GUARDS_ROOT above). This script restarts it once, after the last guard, unless --no-restart was given.
+run_guard() { NINEROUTER_NO_RESTART=1 PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
 NPM="$(dirname "$NODE")/npm"; [ -x "$NPM" ] || NPM="$(command -v npm 2>/dev/null || true)"
 [ -z "${NINEROUTER_NPM:-}" ] || NPM="$NINEROUTER_NPM"   # test seam: point at a fake/scratch npm
 
