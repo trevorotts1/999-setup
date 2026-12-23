@@ -10,21 +10,50 @@ description: >
   carry the origin door claude-nine so the same cards move on the Command Center
   board as "Run from: claude-nine". Never writes campaign records locally,
   never reads another install's secrets or folders, and never becomes a
-  standalone writer when the connection is lost.
+  standalone writer when the connection is lost. Installed in 999 this skill
+  has two ways to work: Paired with OpenClaw, and By itself (no OpenClaw)
+  through standalone/GUIDE.md and standalone/cli.py.
 metadata:
   version: "1.0.0"
   priority: HIGH
 ---
 
-# Ultimate Funnel AI - 999 paired adapter (Skill 86)
+# Ultimate Funnel AI - Skill 86 (999)
 
-Skill 86 runs a client's advertising-to-sale campaign as one record. In **paired mode** the
-campaign engine runs on the paired service and remains the only writer; this folder in 999 is a
-scoped client for that service. Claude Code and Claude-Nine use the same command schema, the same
-transport adapter and the same operations.
+Skill 86 runs a client's advertising-to-sale campaign as one record, in one of two ways: paired
+with OpenClaw, or by itself with no OpenClaw. The sections below cover the first way.
 
-This folder is **paired mode only** (F56). The standalone claude-nine installation is F57, a
-separate piece. Nothing here switches to a local engine when the service is unreachable.
+## Paired with OpenClaw
+
+In **paired mode** the campaign engine runs on the paired service and remains the only writer;
+this folder in 999 is a scoped client for that service (F56). Claude Code and Claude-Nine use the
+same command schema, the same transport adapter and the same operations. Nothing here switches to
+a local engine when the service is unreachable.
+
+## By itself (no OpenClaw)
+
+When claude-nine works alone, with 9Router and no OpenClaw, the engine and the pack are in
+`standalone/` (F57). `standalone/GUIDE.md` is the guide and `standalone/PARITY.md` the honest
+table of the three ways of working. Run these from the skill folder:
+
+```bash
+python3 standalone/cli.py start --client-id client-a --run-id run-a --location-id location-a \
+  --location-name "Example Company" --offer "Evening class" --timezone America/New_York --currency USD
+python3 standalone/cli.py say --client-id client-a --run-id run-a "let me drive"
+python3 standalone/cli.py do --client-id client-a --run-id run-a --action approval.ask --inputs '{"request":{"kind":"publish","action":"page.publish","object":{"kind":"page","id":"run-a:main:A","revision":1},"plan":"Publish the page.","audience":"People who clicked the ad","amount":null,"expires_at":"2030-01-01T00:00:00Z","undo":"The page goes back to a draft."}}'
+python3 standalone/cli.py show --client-id client-a --run-id run-a
+python3 standalone/cli.py yes --approval-id APPROVAL_ID --expect FINGERPRINT
+```
+
+The last line is the person's yes: it is accepted only when the person types it in their own
+Terminal window, outside the claude-nine session; `do` and `show` print the filled line. The data
+folder is `$UFA_OWNER_DATA_DIR`, else the install's own folder (`owner/README.md`).
+
+**Which one you are in.** This install is paired when `UFA_OWNER_MODE=paired` or `UFA_PAIRED=1` is
+set, or `mode.json` in the install's data folder holds `{"mode": "paired"}`; that is what the code
+checks, and `standalone/cli.py` then prints where approvals and the view are and exits 3, writing
+nothing. Otherwise it is by itself. Never mix them: with an OpenClaw engine connected there is no
+local writer, and the paired folder never becomes a fallback when the connection is lost.
 
 ## Files
 
@@ -35,6 +64,9 @@ separate piece. Nothing here switches to a local engine when the service is unre
 | `paired/command_schema.json` | The one shared command and event schema, wire paths, version pin and origin rule. |
 | `paired/registration.json` | Installation and registration metadata for Skill 86 paired mode. |
 | `tests/ultimate-funnel-ai/F56/` | Offline tests against a stand-in engine behind the address. |
+| `standalone/` | claude-nine by itself: `GUIDE.md`, `PARITY.md`, `cli.py`, the pack and its manifest. |
+| `owner/` | The person's yes and "show my campaign" (N02). |
+| `schedule/` | Checks on a clock, only on the person's yes (N03). |
 
 Installation metadata lives in `paired/registration.json`. Bundle registration entries in
 `CONTROL/bundled-skills.txt`, `CONTROL/bundled-components.json` and
@@ -166,9 +198,11 @@ or task-ingest address.
 
 ## Disconnect, reconnect and no fallback writer
 
-- **No local fallback writer.** The paired service is the only writer. The adapter cannot write
-  campaign records, events, commands, grants or queues to disk. When the service is unreachable
-  it says so; it never switches to a standalone engine or another installation's data.
+- **No local fallback writer.** The paired service is the only writer. There is no local writer:
+  with an OpenClaw engine connected this folder writes nothing, whatever happens. The adapter
+  cannot write campaign records, events, commands, grants or queues to disk. When the service is
+  unreachable it says so and exits; it never switches to a standalone engine or another
+  installation's data.
 - **Write with a lost answer.** If the connection drops after a write was sent, the result is
   `state: "unknown"`, `failure_code: "unknown_outcome"`, `retry: "after_reconcile"`,
   `next_supported_action: "status"`. The write is **not** sent again automatically. The caller

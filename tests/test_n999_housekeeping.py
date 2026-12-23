@@ -375,7 +375,9 @@ class UltimateFunnelRegistration(unittest.TestCase):
         for token in (".openclaw", "openclaw/", "/users/", "/volumes/", "~/"):
             self.assertNotIn(token, text)
         with open(os.path.join(ROOT, UFA_REL, "SKILL.md"), encoding="utf-8") as handle:
-            self.assertNotIn("openclaw", handle.read().lower())
+            page = handle.read().lower()
+        for token in (".openclaw", "openclaw/", "/users/", "/volumes/", "~/"):
+            self.assertNotIn(token, page)
 
     def test_a1_command_and_result_semantics_are_unchanged(self):
         folder = os.path.join(ROOT, "tests", "ultimate-funnel-ai", "F56")
