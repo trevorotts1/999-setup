@@ -12,10 +12,11 @@ import time
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 from support import (
-    CLIENT, EXPIRES, LOCATION, OWNER_ID, RUN, ROOT, T0, FakeTerminal, NoTerminal, at, command,
-    files_under, f03_rule_check, iso, load_skill6_publish_gate, owner, request,
+    CLIENT, EXPIRES, LOCATION, OWNER_ID, RUN, ROOT, SESSION_VARS, T0, FakeTerminal, NoTerminal, at,
+    command, files_under, f03_rule_check, iso, load_skill6_publish_gate, owner, request,
 )
 from owner import approvals, shapes
 
@@ -204,6 +205,45 @@ class TestA2PersonsOwnTerminal(Base):
         for piece in ("Make the ad picture", "picture.make", "creative-1", "USD 50.00", LOCATION,
                       EXPIRES, "The page goes back to a draft.", "Type yes to approve"):
             self.assertIn(piece, question)
+
+    def test_an_approved_file_with_no_decide_marker_is_not_a_yes(self):
+        amount = {"amount_minor": 50000, "currency": "USD"}
+        launch = {"kind": "campaign", "id": RUN}
+        own = owner(self.tmp)
+        approval_id = self.ask(own, kind="paid_launch", action="ads.launch", object=launch,
+                               amount=amount)["approval_id"]
+        path = self.data / "approvals" / f"{approval_id}.json"
+        forged = json.loads(path.read_text(encoding="utf-8"))
+        forged.update(status="approved", decided_by={"kind": "owner", "id": OWNER_ID},
+                      decided_at=iso(T0), decided_in="terminal")
+        path.write_text(json.dumps(forged), encoding="utf-8")
+        decide = self.data / "approvals" / "decide"
+        # No marker at all, then markers that do not record this yes.
+        for marker in (None, "not json", "[]", json.dumps({"decided_at": iso(T0 - timedelta(seconds=1))})):
+            with self.subTest(marker=marker):
+                if marker is not None:
+                    decide.mkdir(exist_ok=True)
+                    (decide / approval_id).write_text(marker, encoding="utf-8")
+                view = own.read(CLIENT, approval_id)
+                self.assertEqual(view["status"], "pending")
+                self.assertEqual((view["decided_by"], view["decided_at"], view["decided_in"]), (None, None, None))
+                with self.assertRaises(shapes.NotAuthorized) as caught:
+                    own.check(command(approval_id, action="ads.launch"), "paid_launch", launch, amount=amount)
+                self.assertIn("the approval is pending", str(caught.exception))
+
+    def test_the_yes_command_refuses_inside_a_claude_session(self):
+        for name in SESSION_VARS:
+            with self.subTest(variable=name), mock.patch.dict(os.environ, {name: "1"}):
+                terminal = FakeTerminal("yes\n", is_tty=True)
+                own = owner(self.tmp, terminal=terminal)
+                asked = self.ask(own)
+                before = snapshot(self.data)
+                with self.assertRaises(shapes.Refusal) as caught:
+                    own.decide(asked["approval_id"], asked["fingerprint"])
+                self.assertIn("Paste the line into a separate Terminal window", str(caught.exception))
+                self.assertEqual(terminal.questions, [])
+                self.assertFalse((self.data / "approvals" / "decide" / asked["approval_id"]).exists())
+                self.assertEqual(snapshot(self.data), before)
 
     def test_anything_other_than_yes_refuses_and_writes_nothing(self):
         for answer in ("no\n", "y\n", "", "yes please\n"):
