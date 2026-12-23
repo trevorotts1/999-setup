@@ -6,7 +6,7 @@
   "generatedAt": "2026-12-17T02:42:15Z",
   "hash": {
     "algorithm": "sha256",
-    "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
+    "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store — the same exclusions the repository .gitignore enforces",
     "file": "sha256 of the raw file bytes"
   },
   "install": {
@@ -70,16 +70,107 @@
         ]
       },
       "standalone": {
-        "registered": false,
-        "line": "This package holds the paired mode only. Standalone mode is not installed, and the skill never switches to it by itself.",
+        "registered": true,
+        "entryPoint": ".claude/skills/ultimate-funnel-ai/standalone/cli.py",
+        "installer": ".claude/skills/ultimate-funnel-ai/standalone/pack.py",
+        "pack": ".claude/skills/ultimate-funnel-ai/standalone/pack-manifest.json",
+        "engine": {
+          "source": "onboarding 86-ultimate-funnel-ai",
+          "commit": "065240b43dba0a8ea6af3b20a1681fc307a67cd9",
+          "path": ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai"
+        },
+        "files": [
+          "standalone/cli.py",
+          "standalone/wiring.py",
+          "standalone/nine_host.py",
+          "standalone/trace.py",
+          "standalone/tick.py",
+          "standalone/pack.py",
+          "standalone/pack-manifest.json",
+          "standalone/PARITY.md",
+          "standalone/GUIDE.md",
+          "owner/cli.py",
+          "owner/approvals.py",
+          "schedule/cli.py"
+        ],
+        "localImports": [
+          "ufa",
+          "owner",
+          "schedule",
+          "standalone"
+        ],
         "helpersVendored": [
+          "45-design-intelligence-library",
+          "48-facebook-ad-generator",
           "66-kie-image",
           "74-kie-live-adapter"
         ],
-        "helpersMissing": [
-          "45-design-intelligence-library",
-          "48-facebook-ad-generator"
-        ]
+        "helpersMissing": [],
+        "helpersInstalledBeside": [
+          "07-kie-setup",
+          "46-kie-callback-relay",
+          "ghl-install-pages",
+          "shared-utils"
+        ],
+        "pieces": {
+          "N01": {
+            "name": "caf helper",
+            "path": "installer-registration/caf/install_caf.py",
+            "package": ".claude/skills/convert-and-flow-operator/tools/engine/caf"
+          },
+          "N02": {
+            "name": "the person's yes and show my campaign",
+            "path": ".claude/skills/ultimate-funnel-ai/owner/cli.py",
+            "commands": [
+              "yes",
+              "take-back",
+              "show"
+            ]
+          },
+          "N03": {
+            "name": "scheduled checks on the person's yes",
+            "path": ".claude/skills/ultimate-funnel-ai/schedule/cli.py",
+            "tick": ".claude/skills/ultimate-funnel-ai/standalone/tick.py"
+          }
+        },
+        "python": "3.9+ standard library only",
+        "platforms": [
+          "macos",
+          "linux",
+          "windows"
+        ],
+        "needsScreen": false,
+        "externalPrerequisites": [
+          {
+            "name": "python3",
+            "kind": "binary",
+            "foundBy": "PATH",
+            "ifMissing": "nothing of the pack runs"
+          },
+          {
+            "name": "9Router",
+            "kind": "service",
+            "foundBy": "http://127.0.0.1:20128/v1 on this machine",
+            "ifMissing": "engine steps run with no model; a worker session is unavailable and says so"
+          },
+          {
+            "name": "GOHIGHLEVEL_API_KEY",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the process settings or the file $SECRETS_ENV names",
+            "ifMissing": "a live Convert & Flow step refuses and names the setting"
+          },
+          {
+            "name": "KIE_API_KEY",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the process settings or the file $SECRETS_ENV names",
+            "ifMissing": "no picture is ordered; the engine says so"
+          }
+        ],
+        "lifecycle": {
+          "upgrade": "run standalone/pack.py install again only after pack.py check passes; a skill already there that differs is kept",
+          "rollback": "the data folder is the install's own and is never touched by pack.py; restore the previous release and run its installer",
+          "ownershipTransfer": "the same rule as paired mode: suspend the first scheduler, drain the queue, reconcile and record the new owner by hand"
+        }
       },
       "lifecycle": {
         "decidedBy": "python3 installer-registration/bundle_adapter.py --install-plan --claude-root <config root>",

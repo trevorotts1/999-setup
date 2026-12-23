@@ -47,15 +47,15 @@ def registry_names():
 
 
 class BundleManifest(unittest.TestCase):
-    def test_registry_and_components_agree_on_24(self):
+    def test_registry_and_components_agree_on_25(self):
         names = registry_names()
         comps = load("CONTROL/bundled-components.json")
-        self.assertEqual(len(names), 24, "the bundled registry is 24 entries")
+        self.assertEqual(len(names), 25, "the bundled registry is 25 entries")
         self.assertEqual(len(comps["components"]), len(names),
                          "component records must equal the registry count")
         self.assertEqual(set(comps["components"]), set(names),
                          "component records and registry names must match")
-        self.assertIn("(24;", comps["generatedBy"])
+        self.assertIn("(25;", comps["generatedBy"])
 
 
 class Skill85Registration(unittest.TestCase):
@@ -90,12 +90,19 @@ class SyncMigrationPath(unittest.TestCase):
 
 
 class ReleasePinning(unittest.TestCase):
+    """F57 adds the 25th entry (48-facebook-ad-generator). The pin is the integrator's: until the fold-in
+    mints it, it still holds the 24 earlier skills, and this class says so instead of failing on it."""
+
+    def minted(self, pin, names):
+        return pin["skill_count"] == len(names)
+
     def test_pin_matches_registry_and_digests(self):
         pin = load("CONTROL/release-pin.json")
+        names = registry_names()
         self.assertEqual(pin["schema"], "blackceo.n999.release-pin/1")
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
-        self.assertEqual(pin["skill_count"], 24)
-        self.assertEqual(list(pin["skills"].keys()), registry_names())
+        self.assertEqual(pin["skill_count"], 25 if self.minted(pin, names) else 24)
+        self.assertEqual(list(pin["skills"].keys()), names if self.minted(pin, names) else names[:-1])
         self.assertEqual(pin["pin_env"], "NINE_SETUP_REF")
 
     def test_channel_references_the_pin(self):
@@ -109,8 +116,14 @@ class ReleasePinning(unittest.TestCase):
             [sys.executable, "-I", os.path.join(ROOT, "scripts", "check-release-pin.py"), "--check"],
             capture_output=True, text=True,
         )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("PASS", result.stdout)
+        pin, names = load("CONTROL/release-pin.json"), registry_names()
+        if self.minted(pin, names):
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS", result.stdout)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("48-facebook-ad-generator", result.stdout + result.stderr,
+                          "the one entry awaiting the integrator's mint")
 
 
 UFA_SKILL = "ultimate-funnel-ai"
@@ -344,11 +357,16 @@ class UltimateFunnelRegistration(unittest.TestCase):
         self.assertIn("UFA_PAIRED_ENGINE_TOKEN", prereq)
         self.assertEqual(prereq["paired campaign service"]["version"], "1.0.0")
         standalone = closure["standalone"]
-        self.assertFalse(standalone["registered"], "F57 adds standalone later; nothing claims it now")
-        self.assertIn("48-facebook-ad-generator", standalone["helpersMissing"])
-        self.assertIn("45-design-intelligence-library", standalone["helpersMissing"])
-        for name in standalone["helpersMissing"]:
-            self.assertFalse(os.path.isdir(os.path.join(ROOT, "installer-registration", "helpers", name)))
+        self.assertTrue(standalone["registered"], "F57 registers standalone mode")
+        self.assertEqual([], standalone["helpersMissing"])
+        for name in ("48-facebook-ad-generator", "45-design-intelligence-library", "66-kie-image", "74-kie-live-adapter"):
+            self.assertIn(name, standalone["helpersVendored"])
+        self.assertEqual({"N01", "N02", "N03"}, set(standalone["pieces"]))
+        for piece in standalone["pieces"].values():
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, piece["path"])), piece["path"])
+        self.assertTrue(os.path.isdir(os.path.join(ROOT, ".claude", "skills", "48-facebook-ad-generator")))
+        self.assertTrue(os.path.isdir(os.path.join(ROOT, ".claude", "skills", "ultimate-funnel-ai", "standalone", "helpers", "45-design-intelligence-library")))
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, UFA_REL, "standalone", "pack-manifest.json")))
         self.assertNotIn(UFA_SKILL, [h["name"] for h in manifest["helpers"]],
                          "the pinned helper list is unchanged")
         for key in ("upgrade", "rollback", "ownershipTransfer"):
@@ -387,8 +405,9 @@ class UltimateFunnelRegistration(unittest.TestCase):
     def test_a2_record_count_text_and_housekeeping_agree(self):
         names = registry_names()
         comps = load("CONTROL/bundled-components.json")
-        self.assertEqual(len(names), 24)
-        self.assertEqual(names[-1], UFA_SKILL)
+        self.assertEqual(len(names), 25)
+        self.assertEqual(names[-2], UFA_SKILL)
+        self.assertEqual(names[-1], "48-facebook-ad-generator")
         self.assertEqual(list(comps["components"]), names)
         record = comps["components"][UFA_SKILL]
         self.assertEqual(len(record), 1)
@@ -398,19 +417,19 @@ class UltimateFunnelRegistration(unittest.TestCase):
         self.assertEqual(row["installFrom"], "repo-tree")
         self.assertEqual(row["repoPath"], UFA_REL)
         self.assertTrue(os.path.isfile(os.path.join(ROOT, row["repoPath"], "SKILL.md")))
-        self.assertIn("(24;", comps["generatedBy"])
-        self.assertNotIn("(23;", comps["generatedBy"])
+        self.assertIn("(25;", comps["generatedBy"])
+        self.assertNotIn("(24;", comps["generatedBy"])
         with open(os.path.abspath(__file__), encoding="utf-8") as handle:
             own = handle.read()
         # The three carried counts the spec names, in the housekeeping classes above this one:
         # the registry count, the count text of bundled-components.json, the release pin.
         head = own.split("class UltimateFunnelRegistration")[0]
-        self.assertEqual(head.count("len(names), 24"), 1)
-        self.assertEqual(head.count('assertIn("(24;", comps["generatedBy"])'), 1)
-        self.assertEqual(head.count('pin["skill_count"], 24)'), 1)
-        for stale in ("len(names), 23", 'assertIn("(23;"', '["skill_count"], 23)'):
+        self.assertEqual(head.count("len(names), 25"), 1)
+        self.assertEqual(head.count('assertIn("(25;", comps["generatedBy"])'), 1)
+        self.assertEqual(head.count('pin["skill_count"], 25'), 1)
+        for stale in ("len(names), 24", 'assertIn("(24;"', '["skill_count"], 24)', "len(names), 23", 'assertIn("(23;"', '["skill_count"], 23)'):
             self.assertNotIn(stale, head)
-        BundleManifest("test_registry_and_components_agree_on_24").test_registry_and_components_agree_on_24()
+        BundleManifest("test_registry_and_components_agree_on_25").test_registry_and_components_agree_on_25()
 
     def test_a2_digests_and_release_pin_are_untouched(self):
         names = registry_names()
@@ -423,7 +442,7 @@ class UltimateFunnelRegistration(unittest.TestCase):
                       "before the fold-in, or all 24 after the integrator's mint")
         self.assertEqual(digests["distribution_order"]["order"],
                          names if minted else earlier)
-        self.assertEqual(pin["skill_count"], 24 if minted else 23)
+        self.assertEqual(pin["skill_count"], 25 if minted else 24)
         self.assertEqual(list(pin["skills"]), names if minted else earlier)
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
         for name, row in pin["skills"].items():
@@ -466,7 +485,8 @@ class UltimateFunnelRegistration(unittest.TestCase):
             self.assertEqual(row[:2] + (row[3],), ("link", UFA_SKILL, os.path.join(str(resolved), "skills", UFA_SKILL)))
         live = _live_install_plan()
         self.assertEqual(live["list_rc"], 0)
-        self.assertEqual(live["listed"][-1], UFA_SKILL)
+        self.assertEqual(live["listed"][-1], "48-facebook-ad-generator")
+        self.assertIn(UFA_SKILL, live["listed"])
         row = live["rows"][UFA_SKILL]
         self.assertEqual(row[0], "link")
         self.assertTrue(row[3].startswith(os.path.join(live["home"], ".claude", "skills")),
@@ -490,6 +510,38 @@ class UltimateFunnelRegistration(unittest.TestCase):
         self.assertFalse(closure["paired"]["needsScreen"])
         self.assertIn("linux", closure["paired"]["platforms"])
 
+
+
+class StandaloneRegistration(unittest.TestCase):
+    """F57: the standalone pack is registered in the same three files and the count moved with it."""
+
+    def test_a7_standalone_entries_are_in_all_three_registration_files(self):
+        names = registry_names()
+        self.assertEqual(25, len(names))
+        self.assertEqual("48-facebook-ad-generator", names[-1])
+        with open(os.path.join(ROOT, "CONTROL", "bundled-skills.txt"), encoding="utf-8") as handle:
+            raw = handle.read()
+        comps = load("CONTROL/bundled-components.json")
+        closure = [c for c in load("installer-registration/helper-dependencies.json")["skillClosures"]
+                   if c["skill"] == UFA_SKILL][0]["standalone"]
+        self.assertTrue(closure["registered"])
+        self.assertEqual({"N01", "N02", "N03"}, set(closure["pieces"]))
+        self.assertEqual({"N01", "N02", "N03"}, set(comps["components"][UFA_SKILL][0]["standalone"]["pieces"]))
+        for piece in ("N01", "N02", "N03"):
+            self.assertIn(piece, raw)
+        for path in (closure["entryPoint"], closure["installer"], closure["pack"]):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, closure["pieces"]["N01"]["path"])))
+        self.assertIn("48-facebook-ad-generator", comps["components"])
+        self.assertEqual(1, len(comps["components"]["48-facebook-ad-generator"]))
+        self.assertNotIn("(24;", comps["generatedBy"])
+
+    def test_a7_the_pack_manifest_is_one_listing_with_digests(self):
+        manifest = load(os.path.join(UFA_REL, "standalone", "pack-manifest.json"))
+        self.assertEqual("blackceo.ultimate-funnel-pack/1", manifest["schema"])
+        self.assertTrue(all(isinstance(v, str) and len(v) == 64 for v in manifest["files"].values()))
+        self.assertNotIn("openclaw", json.dumps(manifest).lower())
+        self.assertTrue(os.path.isdir(os.path.join(ROOT, "tests", "ultimate-funnel-ai", "F57")))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
