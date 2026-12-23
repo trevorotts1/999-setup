@@ -1,0 +1,45 @@
+{
+  "schema": "blackceo.skill.registration/1",
+  "skill": {
+    "name": "ultimate-funnel-ai",
+    "number": "86",
+    "directory": ".claude/skills/ultimate-funnel-ai",
+    "entry": "SKILL.md",
+    "mode": "paired",
+    "version": "1.0.0",
+    "status": "paired-adapter",
+    "entry_points": {
+      "paired": ".claude/skills/ultimate-funnel-ai/paired/paired_adapter.py"
+    },
+    "command_schema": ".claude/skills/ultimate-funnel-ai/paired/command_schema.json",
+    "registration_metadata": ".claude/skills/ultimate-funnel-ai/paired/registration.json"
+  },
+  "installation": {
+    "distribution": "paired-only",
+    "platforms": ["macos", "linux", "windows"],
+    "runtime": {
+      "python": "3.9+ standard library only",
+      "harnesses": ["claude-code", "claude-nine"]
+    },
+    "service": {
+      "found_by": "explicit https address",
+      "protocol": "ufa-paired/1",
+      "pinned_service_version": "1.0.0",
+      "engine_files_required_on_machine": false
+    },
+    "credential": {
+      "reference_only": true,
+      "default_reference": "UFA_PAIRED_ENGINE_TOKEN",
+      "reference_pattern": "^UFA_PAIRED_[A-Z0-9_]{1,60}$",
+      "store": "approved local credential store, read by reference name only"
+    },
+    "local_writes": [
+      "pairing reference file chosen by the operator: address, client/workspace/location selection and credential reference name; never a credential value"
+    ],
+    "local_campaign_writer": false,
+    "standalone_writer": false,
+    "openclaw_paths": [],
+    "bundle_registration_owner": "F58"
+  },
+  "features": ["F56"]
+}
