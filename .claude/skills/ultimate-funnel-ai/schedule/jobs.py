@@ -1,7 +1,8 @@
 """The machine's own scheduler, built as text: a launch agent on a Mac, a systemd user timer on Linux.
 
 Nothing here loads, enables or starts anything: `job_files` only writes the text into the home it is
-given (a scratch home in every test), and `remove` unlinks exactly those files again. A machine with no
+given (a scratch home in every test), and `remove` unlinks exactly those files again. `start_line` and
+`stop_line` are text for the person to paste; no code runs them. A machine with no
 supported scheduler (Windows until Trevor says otherwise, decision 51) registers nothing and its report
 says "checks run when you ask".
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import plistlib
 import re
+import shlex
 from pathlib import Path
 
 from owner import shapes
@@ -126,6 +128,24 @@ def job_files(platform_name, *, home, data_dir, client_id, python, cli_path, tic
                 {"kind": "symlink", "path": wants_link, "target": f"../{timer_name}"},
             ],
             "paths": [str(service_path), str(timer_path), str(wants_link)]}
+
+
+def start_line(record):
+    """The one line the person pastes to start a registered job now, instead of at the next login."""
+    if record["scheduler"] == "launchd":
+        return f"launchctl bootstrap gui/$(id -u) {shlex.quote(record['files'][0]['path'])}"
+    return f"systemctl --user daemon-reload && systemctl --user enable --now {_timer_name(record)}"
+
+
+def stop_line(record):
+    """The one line the person pastes to stop a job that has started; its files may already be gone."""
+    if record["scheduler"] == "launchd":
+        return f"launchctl bootout gui/$(id -u)/{record['label']}"
+    return f"systemctl --user disable --now {_timer_name(record)}"
+
+
+def _timer_name(record):
+    return Path(record["files"][-1]["path"]).name  # the last file is the link, named after its timer
 
 
 def text_problems(text):

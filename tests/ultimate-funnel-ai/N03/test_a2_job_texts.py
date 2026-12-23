@@ -1,9 +1,11 @@
 """N03-A2: the Mac launch agent and the Linux user timer are built as text, proven by parsing, nothing started."""
 from __future__ import annotations
 
+import ast
 import configparser
 import os
 import plistlib
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -12,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from n03_support import (
-    CLIENT, OWNER_ID, SKILL_DIR, T0, World, approve, at, files_under,
+    CLIENT, CLIENT_B, OWNER_ID, SKILL_DIR, T0, World, approve, at, files_under,
 )
 from owner import local, shapes
 from schedule import core, jobs
@@ -147,11 +149,70 @@ class TestJobTexts(A2Base):
         self.assertEqual(removed["removed"], [str(expected)])
         self.assertFalse(expected.exists())
 
+    def test_register_returns_the_one_line_that_starts_the_job_now(self):
+        for folder in ("home", "a home with spaces"):
+            home = self.tmp / "start" / folder
+            with self.subTest(folder=folder):
+                _, _, _, mac = self.world.register(CLIENT, home=home)
+                plist = home / "Library" / "LaunchAgents" / f"{jobs.job_label(CLIENT)}.plist"
+                self.assertTrue(plist.is_file())
+                self.assertEqual(mac["start_line"], "launchctl bootstrap gui/$(id -u) " + shlex.quote(str(plist)))
+                self.assertEqual(shlex.split(mac["start_line"])[-1], str(plist))  # one word when pasted
+
+                _, _, _, linux = self.world.register(CLIENT_B, home=home, platform_name="linux")
+                timer = home / ".config" / "systemd" / "user" / "ufa-checks-client-b.timer"
+                self.assertTrue(timer.is_file())
+                self.assertEqual(linux["start_line"], "systemctl --user daemon-reload && "
+                                                      "systemctl --user enable --now " + timer.name)
+
+                for result in (mac, linux):
+                    self.assertIn(result["start_line"], result["line"].splitlines())  # alone on its line
+                    self.assertIn("To start it now", result["line"])
+                    self.assertIn("Otherwise it starts at the next login.", result["line"])
+
+    def test_remove_and_take_back_return_the_line_that_stops_a_job_the_person_started(self):
+        expected = {"darwin": "launchctl bootout gui/$(id -u)/" + jobs.job_label(CLIENT),
+                    "linux": "systemctl --user disable --now ufa-checks-client-a.timer"}
+
+        def no_process(*args, **kwargs):
+            raise AssertionError("the stop line is for the person; the code never runs it")
+        for platform_name, stop_line in expected.items():
+            for way in ("remove", "take_back"):
+                with self.subTest(platform=platform_name, way=way), \
+                        mock.patch.object(subprocess, "run", side_effect=no_process), \
+                        mock.patch.object(subprocess, "Popen", side_effect=no_process), \
+                        mock.patch.object(os, "system", side_effect=no_process):
+                    _, approved, _, reg = self.world.register(platform_name=platform_name)
+                    if way == "remove":
+                        result = core.remove(CLIENT, data_dir=self.data)
+                    else:
+                        result = core.take_back(CLIENT, approved["approval_id"], data_dir=self.data,
+                                                now=at(T0), owner_id=OWNER_ID)
+                    self.assertEqual(set(result["removed"]), set(reg["files"]))
+                    self.assertEqual(result["stop_line"], stop_line)
+                    self.assertIn(stop_line, result["line"].splitlines())
+        # With no job there is nothing to stop, and no line pretends there is.
+        self.assertIsNone(core.remove(CLIENT, data_dir=self.data)["stop_line"])
+        _, approved, _ = self.world.approve()
+        self.assertIsNone(core.take_back(CLIENT, approved["approval_id"], data_dir=self.data,
+                                         now=at(T0), owner_id=OWNER_ID)["stop_line"])
+
     def test_nothing_in_the_schedule_code_loads_enables_or_starts_a_scheduler(self):
-        for name in ("jobs.py", "core.py", "times.py", "__init__.py", "cli.py"):
+        for name in ("core.py", "times.py", "__init__.py", "cli.py"):
             source = (SKILL_DIR / name).read_text(encoding="utf-8")
             for forbidden in ("launchctl", "systemctl", "crontab", "os.system", "subprocess"):
                 self.assertNotIn(forbidden, source, f"{name} must not use {forbidden}")
+        # jobs.py may name the scheduler's own command in the two texts the person pastes, nowhere else,
+        # and it can reach nothing that starts a process.
+        jobs_source = (SKILL_DIR / "jobs.py").read_text(encoding="utf-8")
+        for forbidden in ("crontab", "os.system", "subprocess", "import os", "__import__", "importlib"):
+            self.assertNotIn(forbidden, jobs_source)
+        rest = jobs_source
+        for node in ast.parse(jobs_source).body:
+            if isinstance(node, ast.FunctionDef) and node.name in ("start_line", "stop_line"):
+                rest = rest.replace(ast.get_source_segment(jobs_source, node), "")
+        for forbidden in ("launchctl", "systemctl"):
+            self.assertNotIn(forbidden, rest)
         runner_source = (SKILL_DIR / "runner.py").read_text(encoding="utf-8")
         for forbidden in ("launchctl", "systemctl", "crontab", "os.system"):
             self.assertNotIn(forbidden, runner_source)

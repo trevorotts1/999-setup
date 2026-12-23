@@ -53,6 +53,19 @@ exactly what was registered; taking the yes back (through `take-back`, or N02's 
 any `status`, `run` or `report`) removes the job. Exit codes: `0` done; `1` the tick failed; `2` usage;
 `3` stepped aside (paired mode); `4` refused, nothing written.
 
+**A registered job is not started yet.** `register` only writes the job, which starts at the next login.
+Its result line, and the `start_line` key of `core.register`, give the one line the person pastes into
+their own terminal to start it now; `remove` and `take-back` give the matching line (`stop_line`) that
+stops a job that has started. This code never runs any of these lines:
+
+| | Start it now | Stop it |
+| --- | --- | --- |
+| Mac | `launchctl bootstrap gui/$(id -u) <plist path>` | `launchctl bootout gui/$(id -u)/<label>` |
+| Linux | `systemctl --user daemon-reload && systemctl --user enable --now <timer name>` | `systemctl --user disable --now <timer name>` |
+
+A plist path with a space in it is quoted. Until the first run is recorded, `status` says "registered, not
+started yet".
+
 `cli.py run --client-id client-a` (and `schedule.runner.run_once`) is the scheduled wake. It calls F50's
 tick (`ufa/operations/scheduler/tick.py --client <client_id>`, no model) under F04's one-writer lease
 (`leases.take_lease` / `give_back`, lease shape `{client_id, name, holder, epoch, until}`, name
@@ -77,7 +90,8 @@ F57 packages the engine and sets it. Nothing here is a model call.
 - **Linux (systemd user timer):** `~/.config/systemd/user/ufa-checks-<client>.service` and `.timer` plus the
   `timers.target.wants/<timer>` link; `OnCalendar` is the approved cadence and `Persistent=true`.
 - Nothing is loaded, enabled or started by this code or by its tests: registration is the written job
-  file and removing it unlinks exactly the recorded files (their SHA-256 must still match).
+  file and removing it unlinks exactly the recorded files (their SHA-256 must still match). Starting and
+  stopping the job is the person's own pasted line.
 
 The job text is checked before anything is written: no secret value and no OpenClaw path may appear in
 it, and a job that would name either is refused and nothing is written.

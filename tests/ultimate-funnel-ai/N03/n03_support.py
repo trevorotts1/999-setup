@@ -32,6 +32,9 @@ EXPIRES = "2030-01-01T00:00:00Z"
 OWNER_ID = "local-owner"
 CLI = SKILL_PARENT / "schedule" / "cli.py"
 SKILL_DIR = SKILL_PARENT / "schedule"
+# The fake terminal stands for the person's own window, which is never inside a Claude session.
+for _name in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
+    os.environ.pop(_name, None)
 OWNED_SOURCE_FILES = sorted(SKILL_DIR.glob("*.py")) + [SKILL_DIR / "README.md"]
 TEST_FILES = sorted(Path(__file__).resolve().parent.glob("*.py"))
 
