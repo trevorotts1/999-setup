@@ -4,7 +4,8 @@
 093d2a7003311cba0f1cfe5d8f80f259aca8100d (origin/INT1FU4-1): the live handlers of its dispatcher, as
 Fable's pass 3 probe reads them. On the base branch the standalone wiring answered 50 of the 70 names;
 the twenty listed in MISSING_ON_BASE were the difference. The parity table's "Same" rows and the guide
-are checked against the installed copy's own live list.
+are checked against the installed copy's own live list, and every row of the table names the live commands
+it stands on (MAINN1).
 """
 from __future__ import annotations
 
@@ -32,7 +33,33 @@ SAME_NEEDS = {
         ("page.build_version_b", "convert_flow.split_step", "split.start", "split.finish"),
     "Ads by Skill 48 and one paid picture job": ("ads.propose", "ads.write", "picture.make"),
     "Fields, tags and workflows through `caf`": ("records.write", "form.prerequisites"),
+    "Propose and confirm audiences": ("audiences.propose", "audiences.decide"),
+    "Match an ad to its page": ("ads.match_page",),
+    "Plan Search ads": ("ads.plan_search",),
+    "The chooser: one address that sends each visitor to the right page": ("chooser.build",),
+    "Decide a test": ("test.decide",),
 }
+# What every other row stands on. Only a row whose by-itself cell says "Not there" has none.
+OTHER_NEEDS = {
+    "Plan and check the page set": ("pages.plan", "pages.check_set"),
+    "The one-question quiz": ("quiz.build", "quiz.install", "quiz.publish"),
+    "Finish a campaign": ("finish.end", "finish.promote"),
+    "Install the snapshot": ("snapshot.plan", "snapshot.install"),
+    "Saying yes": ("approval.ask",),
+    "Seeing the campaign": ("campaign.open_workspace",),
+    "The daily count, alerts and the weekly report on a clock": ("report.send",),
+    '"Let me drive"': ("campaign.set_mode",),
+    "The board": (),
+    "Work orders to department agents": (),
+    "The app (phase two)": (),
+}
+NEEDS = {**SAME_NEEDS, **OTHER_NEEDS}
+# The rows that name their commands in the table itself.
+NAMED_IN_TABLE = (
+    "Propose and confirm audiences", "Plan and check the page set", "Match an ad to its page", "Plan Search ads",
+    "The chooser: one address that sends each visitor to the right page", "The one-question quiz", "Decide a test",
+    "Install the snapshot", "Finish a campaign",
+)
 
 
 def live_commands(engine):
@@ -53,9 +80,15 @@ def parity_rows():
         if not line.startswith("|") or line.startswith("| ---") or line.startswith("| What a person"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) == 4:
-            rows.append(cells)
+        rows.append(cells)
     return rows
+
+
+def commands_in(text, live):
+    """Every action-like name in a text: a namespace of the live list, a dot and a word."""
+    namespaces = sorted({name.split(".", 1)[0] for name in live}, key=len, reverse=True)
+    pattern = re.compile(r"\b(" + "|".join(re.escape(part) for part in namespaces) + r")\.[a-z][a-z0-9_]*\b")
+    return sorted({found.group(0) for found in pattern.finditer(text)})
 
 
 class ParityCommands(unittest.TestCase):
@@ -107,11 +140,20 @@ class ParityCommands(unittest.TestCase):
                 self.assertTrue(by[thing][3].startswith("Same"))
                 self.assertEqual([], [name for name in needed if name not in self.live])
 
+    def test_every_row_stands_on_a_live_command_or_says_not_there(self):
+        rows = parity_rows()
+        self.assertEqual(sorted(NEEDS), sorted(cells[0] for cells in rows), "a new row needs its commands named here")
+        for thing, _, _, alone in rows:
+            with self.subTest(thing=thing):
+                self.assertEqual(alone.startswith("Not there"), not NEEDS[thing], "only a Not there row has no command")
+                self.assertEqual([], [name for name in NEEDS[thing] if name not in self.live])
+                self.assertEqual([], [name for name in commands_in(alone, self.fixture["commands"]) if name not in self.live])
+                if thing in NAMED_IN_TABLE:
+                    self.assertEqual([], [name for name in NEEDS[thing] if f"`{name}`" not in alone])
+
     def test_a4_guide_names_only_commands_the_installed_copy_has(self):
         guide = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")
-        namespaces = sorted({name.split(".", 1)[0] for name in self.live}, key=len, reverse=True)
-        pattern = re.compile(r"\b(" + "|".join(re.escape(part) for part in namespaces) + r")\.[a-z][a-z0-9_]*\b")
-        named = sorted({found.group(0) for found in pattern.finditer(guide)})
+        named = commands_in(guide, self.live)
         self.assertTrue(named, "the guide names the engine's commands")
         self.assertIn("page.build", named)
         self.assertEqual([], [name for name in named if name not in self.live])

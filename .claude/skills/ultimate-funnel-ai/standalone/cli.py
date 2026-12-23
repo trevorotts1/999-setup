@@ -5,16 +5,18 @@
                                          start a campaign, or say which one is already there
   cli.py say    --client-id C --run-id R "let me drive"
                                          one of the fixed phrases, or "show my campaign"
-  cli.py do     --client-id C --run-id R --action page.build --inputs '{...}' [--approval ID]
+  cli.py do     --client-id C --run-id R --action page.build --inputs '{...}' [--target-file FILE] [--approval ID]
                                          one step of the engine
+  cli.py count  --client-id C --run-id R --kind sign_up|payment|booking|attendance --file FILE
+                                         count the records in the file, each one once by its own id
   cli.py show   --client-id C --run-id R show my campaign, here and as one plain page
   cli.py trace  [--client-id C]          what this machine has, and what stays a plan
   cli.py yes | take-back ...             the person's own yes (owner/cli.py), from their own terminal
   cli.py checks ask | register | status | remove | take-back ...
                                          checks on a clock (schedule/cli.py), only on the person's yes
 
-Exit codes: 0 done; 2 usage; 3 stepped aside, because this install works with Command Center; 4 refused or not
-done, and the line says why.
+Exit codes: 0 done, or waiting for the person's word; 2 usage; 3 stepped aside, because this install works with
+Command Center; 4 refused or not done, and the line says why.
 """
 from __future__ import annotations
 
@@ -35,9 +37,10 @@ from owner import cli as owner_cli, local, shapes  # noqa: E402
 from owner.approvals import question_lines  # noqa: E402
 from owner.show import show_campaign  # noqa: E402
 from schedule import cli as schedule_cli  # noqa: E402
-from ufa.campaign.commands import doors  # noqa: E402
+from ufa.campaign.commands import count as count_script, doors, run as run_script  # noqa: E402
 from ufa.campaign.commands.dispatcher import target_of  # noqa: E402
-from ufa.core.contracts import records, tables  # noqa: E402
+from ufa.campaign.composition import joins  # noqa: E402
+from ufa.core.contracts import records, tables, validate  # noqa: E402
 from ufa.core.contracts.interfaces import Refusal  # noqa: E402
 
 TICK = Path(__file__).resolve().parent / "tick.py"
@@ -81,25 +84,68 @@ def command(engine, args, **what):
         origin={"door": "claude-nine"}, **what)
 
 
+def named_target(path):
+    """The thing a step is about, from the file the caller names (the run script's own rules)."""
+    target = run_script.read("--target-file", path)
+    broken = validate.problems(target, {"$ref": "common.json#/$defs/object_ref"}, "common.json", "target")
+    if broken:
+        raise records.ContractError("command", broken)
+    return target
+
+
 def carry_out(engine, args, asked):
     result = engine.dispatcher.submit(asked)
+    state, details = result["state"], result["details"]
+    if state in ("done", "unknown"):  # one yes opens one thing once, also for an action the engine's table marks with no yes
+        for approval_id in asked["approval_refs"]:
+            try:
+                engine.approvals.consume(args.client_id, approval_id, command=asked)
+            except shapes.Refusal:
+                pass  # it was used up already, or it was no current yes and opened nothing
+    waiting = [one for one in engine.approvals.pending(args.client_id, args.run_id)
+               if one["approval"]["approval_id"] == details.get("approval_id")]
     if asked["inputs"].get("working_mode") == "drive_it_myself" or asked["action"] == "campaign.open_workspace":
         engine.host.say_once(args.client_id, NO_APP)
     if asked["action"] == "campaign.open_workspace":
         show(engine, args)
     else:
         print(result["message"])
-    if result["state"] != "done" and result["recovery_action"]:
+    if args.command == "do" and details:
+        print("Details: " + records.canonical(details))
+    if state != "done" and result["recovery_action"] and not waiting:
         print(result["recovery_action"])
-    for waiting in engine.approvals.pending(args.client_id, args.run_id):
-        approval = waiting["approval"]
-        if approval["approval_id"] == result["details"].get("approval_id"):
-            print("\n".join(question_lines(args.client_id, approval["location_id"], args.run_id, approval["request"])))
-            print("Nothing happens until you say yes. Paste this line into a separate Terminal window:")
-            print(waiting["answer_command"])
+    for one in waiting:
+        approval = one["approval"]
+        print("\n".join(question_lines(args.client_id, approval["location_id"], args.run_id, approval["request"])))
+        print("Nothing happens until you say yes. Paste this line into a separate Terminal window:")
+        print(one["answer_command"])
+        if state == "waiting_on_owner":
+            print(f"After the yes, send this same command again with: --approval {approval['approval_id']}")
     if result.get("next_actions"):
         print("Next: " + "; ".join(offer["label"] for offer in result["next_actions"]) + ".")
-    return 0 if result["state"] == "done" else 4
+    return 0 if state in ("done", "waiting_on_owner") else 4
+
+
+def count(engine, args):
+    """The records of one file, each counted once by its own id through the engine's one counting."""
+    store, client, run_id = engine.store, args.client_id, args.run_id
+    campaign = store.get(client, "campaign", run_id)
+    if campaign is None:
+        raise Refusal("There is no such campaign.")
+    scope = {name: campaign[name] for name in records.SCOPE}
+    handed_over, counted, refused = count_script._load(args.file), 0, []
+    for place, record in enumerate(handed_over, 1):
+        before = len(store.find(client, "assignment_outcome", run_id=run_id))
+        try:
+            joins.count_record(engine.counting, store, args.kind, record, scope=scope)
+        except (Refusal, ValueError) as why:
+            refused.append(f"Record {place} was refused: {' '.join(str(why).split())[:300]}")
+            continue
+        counted += len(store.find(client, "assignment_outcome", run_id=run_id)) > before
+    print(f"{len(handed_over)} handed over: {counted} counted, {len(handed_over) - counted - len(refused)} added nothing new, "
+          f"{len(refused)} refused.")
+    print("\n".join(refused), end="\n" if refused else "")
+    return 4 if refused else 0
 
 
 def show(engine, args):
@@ -123,6 +169,8 @@ def _run(args):
         args.run_id = start(engine, args)
     elif args.command == "show" or (args.command == "say" and " ".join(args.words.lower().replace("'", "").split()) in SHOW):
         code = show(engine, args)
+    elif args.command == "count":
+        code = count(engine, args)
     elif args.command == "say":
         asked = command(engine, args, said=args.words)
         if asked is None:
@@ -130,8 +178,9 @@ def _run(args):
             return 2
         code = carry_out(engine, args, asked)
     else:
+        target = named_target(args.target_file) if args.target_file else target_of(args.action, args.run_id, args.inputs)
         code = carry_out(engine, args, command(
-            engine, args, action=args.action, inputs=args.inputs, target=target_of(args.action, args.run_id, args.inputs),
+            engine, args, action=args.action, inputs=args.inputs, target=target,
             seen_revision=args.seen_revision, approval_refs=args.approval))
     engine.host.say_once(args.client_id, NO_BOARD)
     for text in engine.host.unread(args.client_id):
@@ -161,8 +210,13 @@ def _parser():
     step = add("do")
     step.add_argument("--action", required=True)
     step.add_argument("--inputs", type=json.loads, default={})
+    step.add_argument("--target-file", default=None,
+                      help='a JSON file such as {"kind": "experiment", "id": "..."}: the thing the step is about, when it is not the campaign')
     step.add_argument("--approval", action="append", default=[], help="the id of a yes the person has given")
     step.add_argument("--seen-revision", type=int, default=None, help="the version the person was looking at")
+    handed = add("count")
+    handed.add_argument("--kind", required=True, choices=joins.KINDS)
+    handed.add_argument("--file", required=True, help="a JSON file: a list of records, or one record")
     add("show")
     add("trace", run=False, client=False)
     return parser
@@ -185,7 +239,7 @@ def main(argv=None):
     except shapes.SteppedAside as aside:
         print(aside.line)
         return 3
-    except (Refusal, shapes.Refusal, records.ContractError) as why:
+    except (Refusal, shapes.Refusal, records.ContractError, run_script.Said, count_script.Said) as why:
         print(f"refused: {why}", file=sys.stderr)
         return 4
 
