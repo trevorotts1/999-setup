@@ -11,14 +11,23 @@ import sys
 import unittest
 import time
 from pathlib import Path
+from unittest import mock
 
 import support as S
 
 NO_KEY = "ERROR: GOHIGHLEVEL_API_KEY is not set"
+# The system folders only: a caf, node or python this machine has must not decide the result. The child is started
+# with sys.executable, so it needs no python3 by name from elsewhere, and nothing here runs node.
+SYSTEM_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
+
+
+def child_env(home, env_more=None):
+    """The child's settings: the bare PATH, with the scratch home's own commands first."""
+    return S.clean_env(home, {"PATH": os.pathsep.join([f"{home}/.local/bin", *SYSTEM_PATH]), **(env_more or {})})
 
 
 def run(argv, *, home, env_more=None, stdin=None, timeout=300, cwd=None):
-    env = S.clean_env(home, env_more)
+    env = child_env(home, env_more)
     return subprocess.run(argv, env=env, cwd=str(cwd or S.ROOT), input=stdin, capture_output=True, text=True, timeout=timeout)
 
 
@@ -65,8 +74,13 @@ class FreshInstall(unittest.TestCase):
         cls.base = S.scratch("f57-install-")
         cls.home, cls.root, cls.data = cls.base / "home", cls.base / "claude-nine", cls.base / "data"
         cls.home.mkdir(); cls.root.mkdir(); cls.data.mkdir()
-        cls.install = run([sys.executable, "-I", "-B", str(S.STANDALONE / "pack.py"), "install",
-                           "--home", str(cls.home), "--config-root", str(cls.root)], home=cls.home, cwd=cls.base)
+        machine = cls.base / "machine"  # a working caf this machine already has: it must change nothing
+        machine.mkdir()
+        (machine / "caf").write_text("#!/bin/sh\nexit 0\n")
+        (machine / "caf").chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{machine}{os.pathsep}{os.environ.get('PATH', '')}"}):
+            cls.install = run([sys.executable, "-I", "-B", str(S.STANDALONE / "pack.py"), "install",
+                               "--home", str(cls.home), "--config-root", str(cls.root)], home=cls.home, cwd=cls.base)
         cls.skill = cls.root / "skills" / "ultimate-funnel-ai"
         cls.cli = cls.skill / "standalone" / "cli.py"
         cls.env = {"UFA_OWNER_DATA_DIR": str(cls.data)}
@@ -91,7 +105,7 @@ class FreshInstall(unittest.TestCase):
         self.assertTrue(caf.is_file() and os.access(caf, os.X_OK))
         target = (self.root / "skills" / "convert-and-flow-operator" / "tools" / "engine" / "caf").resolve()
         self.assertIn(str(target), caf.read_text(), "caf points at 999's own copy of Skill 44")
-        done = run([str(caf)], home=self.home, env_more={"PATH": "/usr/bin:/bin:/bin/bash"})
+        done = run([str(caf)], home=self.home)
         self.assertIn(NO_KEY, done.stdout + done.stderr, "caf starts 999's Skill 44; with no key it says so")
 
     def test_a7_show_my_campaign_and_the_yes_command_work_from_the_installed_copy(self):
@@ -144,7 +158,7 @@ class FreshInstall(unittest.TestCase):
 def _on_a_terminal(argv, home, env_more, answer=b"yes\n"):
     """Run a command with a pseudo-terminal as its input, the way the person's own Terminal window is."""
     master, slave = pty.openpty()
-    env = S.clean_env(home, env_more)
+    env = child_env(home, env_more)
     proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True,
                             start_new_session=True)
     os.close(slave)
