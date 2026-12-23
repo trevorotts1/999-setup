@@ -31,6 +31,64 @@
     "rule": "every pin must equal trevorotts1/openclaw-onboarding at the checked ref: skill helpers by version and tree hash, files helpers file by file; a stale pin or a vendored folder that drifted from its pin fails",
     "ci": ".github/workflows/helper-pin-guard.yml"
   },
+  "skillClosures": [
+    {
+      "skill": "ultimate-funnel-ai",
+      "paired": {
+        "registered": true,
+        "entryPoint": ".claude/skills/ultimate-funnel-ai/paired/paired_adapter.py",
+        "files": [
+          "SKILL.md",
+          "paired/command_schema.json",
+          "paired/paired_adapter.py",
+          "paired/registration.json"
+        ],
+        "localImports": [],
+        "helpers": [],
+        "python": "3.9+ standard library only",
+        "platforms": [
+          "macos",
+          "linux",
+          "windows"
+        ],
+        "needsScreen": false,
+        "externalPrerequisites": [
+          {
+            "name": "paired campaign service",
+            "kind": "service",
+            "foundBy": "the https address the operator names when pairing; never a path on this machine",
+            "protocol": "ufa-paired/1",
+            "version": "1.0.0",
+            "ifMissing": "pairing stops as unavailable or unsupported_version; nothing is written and no local engine takes over"
+          },
+          {
+            "name": "UFA_PAIRED_ENGINE_TOKEN",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the approved local credential store",
+            "ifMissing": "every request stops as unavailable before it is sent, and the message names this reference"
+          }
+        ]
+      },
+      "standalone": {
+        "registered": false,
+        "line": "This package holds the paired mode only. Standalone mode is not installed, and the skill never switches to it by itself.",
+        "helpersVendored": [
+          "66-kie-image",
+          "74-kie-live-adapter"
+        ],
+        "helpersMissing": [
+          "45-design-intelligence-library",
+          "48-facebook-ad-generator"
+        ]
+      },
+      "lifecycle": {
+        "decidedBy": "python3 installer-registration/bundle_adapter.py --install-plan --claude-root <config root>",
+        "upgrade": "the plan moves only a link to the newer release and leaves the tree it pointed at as it was; it preserves and reports a real copy, stale or customised. The operator may then replace a provably older copy with scripts/sync-nine-skills.sh --migrate, which backs it up first",
+        "rollback": "the plan never puts an older release over a newer one: remove the link itself (never its target) and run the previous release's installer, which links its own tree again; a migrated copy comes back from the backup that command names",
+        "ownershipTransfer": "the paired campaign service is the one writer. Moving a client to another writer needs, in this order: the first scheduler suspended, outstanding actions checked, the ledger reconciled, the new exclusive owner recorded. Never automatic, and never because the network failed"
+      }
+    }
+  ],
   "helpers": [
     {
       "id": "66",
