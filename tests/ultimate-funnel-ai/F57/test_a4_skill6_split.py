@@ -12,6 +12,8 @@ import support as S
 RECIPES = S.SKILL6 / "tools" / "playwright_recipes"
 SPLIT_TESTS = ("test_split_variant_native.py", "test_split_variant_allocation.py", "test_split_finish.py",
                "test_split_stats.py", "test_slow_screen.py")
+F57_BASE = "8262ed6b0b291932b53b55222e1ec2e82fe965ba"
+F57_HEAD = "8b7f67114e4d073bba9ae3839b15710b26411fe1"
 
 
 class SkillSixSplit(unittest.TestCase):
@@ -50,15 +52,24 @@ class SkillSixSplit(unittest.TestCase):
         with open(S.SKILL6 / "tests" / "test_ghl_split_variant.py", encoding="utf-8") as handle:
             compile(handle.read(), "test_ghl_split_variant.py", "exec")
 
+    def git_diff_paths(self, base, head):
+        done = subprocess.run(["git", "-C", str(S.ROOT), "diff", "--name-only", base + ".." + head],
+                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return set(done.stdout.splitlines())
+
     def test_a4_digests_and_pin_are_untouched_by_this_feature(self):
+        f57_diff = self.git_diff_paths(F57_BASE, F57_HEAD)
+        for untouched in ("CONTROL/bundle-digests.json", "CONTROL/release-pin.json"):
+            self.assertNotIn(untouched, f57_diff, "F57-A4: the digests and the pin are untouched in F57's own diff")
         digests = json.loads((S.ROOT / "CONTROL" / "bundle-digests.json").read_text())
         pin = json.loads((S.ROOT / "CONTROL" / "release-pin.json").read_text())
-        self.assertNotIn("48-facebook-ad-generator", digests["skills"], "the integrator mints the digests")
-        self.assertNotIn("48-facebook-ad-generator", pin["skills"], "the integrator re-mints the pin")
+        self.assertEqual(set(digests["skills"]), set(pin["skills"]), "the digests and the pin list the same skills")
         self.assertEqual(pin["skill_count"], len(pin["skills"]))
-        self.assertEqual(set(digests["skills"]), set(pin["skills"]))
-        self.assertNotIn("(25;", json.dumps({"pin": pin["skill_count"], "d": list(digests["skills"])})[:0] or "")
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
+        for name, row in pin["skills"].items():
+            self.assertEqual(row["digest"], "sha256:" + digests["skills"][name]["digest"], name)
+            self.assertEqual(row["version"], digests["skills"][name]["version"], name)
 
 
 if __name__ == "__main__":
