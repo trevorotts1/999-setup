@@ -35,7 +35,7 @@
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
   ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
   ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "904ae891c35d9ae149991868113b86e0684a8530b840bf235126bab811d669c6",
-  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "c5bc7dc83d682ce1f859f353e77f74a7296b5912f115268784a6f2b2929ae1ce",
+  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "0b2b68c307c1ac59be0adec5e7f757446ac1f4712b53d30b3aa9f220dc664c3e",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",
   ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "2618a288fa0a14e2cdbef1b827572e967203baa54cd0a61e028a43ef796b38a9",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/README.md": "da63e12df955786d4ccca62e78309afe18f6627e8707fe27deae0c5755e720af",

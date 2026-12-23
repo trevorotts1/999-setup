@@ -1,4 +1,5 @@
-"""FINALN1 part 2: the installed cli.py builds a page, plans and checks the page set, and builds the one-question quiz.
+"""FINALN1 part 2: the installed cli.py builds a page, plans and checks the page set, and builds the one-question
+quiz. It also shows where the decision, the split and the finish of a planned test stop.
 
 A scratch home, the real pack.py install, and every step under test typed as `cli.py do`, a process of its own.
 Real: the installed engine, host and store, Skill 71's write_intake.py, assemble_page.py and build_version_b.py, the
@@ -17,7 +18,9 @@ import sys
 import unittest
 from pathlib import Path
 
+import cli_support as C
 import support as S
+from test_a6_real_walk import _on_a_terminal
 from ufa.campaign.commands import doors
 
 SHARED = S.ROOT / "installer-registration" / "helpers" / "shared-utils"
@@ -115,8 +118,18 @@ class PagePlanAndBuild(unittest.TestCase):
         self.assertEqual(code, done.returncode, f"{args}\n{done.stdout[-3000:]}\n{done.stderr[-3000:]}")
         return done.stdout + done.stderr
 
-    def do(self, action, inputs, *, code=0):
-        return self.cli("do", "--client-id", S.CLIENT, "--run-id", S.RUN, "--action", action, "--inputs", json.dumps(inputs), code=code)
+    def do(self, action, inputs, *more, code=0):
+        return self.cli("do", "--client-id", S.CLIENT, "--run-id", S.RUN, "--action", action, "--inputs", json.dumps(inputs), *more, code=code)
+
+    def typed_yes(self, action, test):
+        """The person's yes for one step on one test, typed on a pseudo-terminal; its id."""
+        said = self.do("approval.ask", {"request": {
+            "kind": "traffic_routing", "action": action, "object": {"kind": "experiment", "id": test["experiment_id"], "revision": test["revision"]},
+            "plan": f"Carry out {action} for this test.", "audience": "Visitors of the page", "amount": None,
+            "expires_at": "2030-01-01T00:00:00Z", "undo": "The page goes back to one version."}})
+        code, shown = _on_a_terminal(C.yes_line(said), self.home, {"UFA_OWNER_DATA_DIR": str(self.data)})
+        self.assertEqual(0, code, shown)
+        return C.details(said)["approval_id"]
 
     def start(self):
         self.cli("start", "--client-id", S.CLIENT, "--run-id", S.RUN, "--location-id", S.LOCATION, "--location-name", "Example Company",
@@ -214,6 +227,61 @@ class PagePlanAndBuild(unittest.TestCase):
         [made] = self.kept("quiz")
         self.assertEqual(sorted([*tags, "default"]), sorted(made["body"]["result_links"]))
         self.assertEqual(("passed", 2), (made["body"]["look_receipt"]["status"], made["body"]["path_count"]))
+
+        test = self.kept("experiment")[0]
+        self.the_test_is_registered_and_its_decision_stops(test)
+        self.the_split_and_the_finish_stop(test)
+
+    def the_test_is_registered_and_its_decision_stops(self, test):
+        plan = {"page_key": test["route"]["page_key"], "baseline_revision": test["baseline"]["revision"],
+                "challenger_revision": test["challenger"]["revision"], "metric": test["outcome"]["metric"],
+                "min_gain_points": test["outcome"]["min_gain_points"], "outcome_window_days": test["outcome"]["window_days"],
+                **test["stopping_rule"], **{name: test[name] for name in ("version_b", "baseline_rate", "spend_limit", "quality")}}
+        about = self.base / "about-the-test.json"
+        about.write_text(json.dumps({"kind": "experiment", "id": test["experiment_id"]}), encoding="utf-8")
+        self.assertIn(f"Test {test['experiment_id']} is already registered", self.do("test.register", plan, "--target-file", str(about)))
+        # The engine files the decision under the test's id, and `pages.plan` puts a colon in it, which no workspace path
+        # may carry (to repair in onboarding). When it is repaired this fails, and the row "Decide a test" changes.
+        self.assertIn(":", test["experiment_id"])
+        self.assertIn("It stopped half way", self.do("test.decide", {"experiment_id": test["experiment_id"]}, code=4))
+        self.assertEqual([], self.kept("decision"))
+
+    def the_split_and_the_finish_stop(self, test):
+        """What PARITY.md says of both rows. When the engine keeps the funnel step this fails, and the rows change."""
+        name, page_key = test["experiment_id"], test["route"]["page_key"]
+        start, yes = {"experiment_id": name}, self.typed_yes("split.start", test)
+        self.assertIn("The split needs a connected domain first.", self.do("split.start", start, "--approval", yes, code=4))
+        # Version A as `page.install` leaves it, and a domain that is connected: only a live account gives these.
+        store = self.engine().store
+        [destination] = store.find(S.CLIENT, "destination")
+        scope = {part: destination[part] for part in S.records.SCOPE}
+        for page in destination["pages"]:
+            if page["page_key"] == page_key:
+                page["versions"][0]["page_id"] = "page-a"
+        store.put("destination", {**destination, "revision": destination["revision"] + 1})
+        store.put("skill06_current", S.records.new(
+            "stored_record", **scope, kind="skill06_current", record_id=f"{S.RUN}:{page_key}:A", revision=1,
+            body={"funnel_id": "funnel-a", "funnel_name": "Own Your Week", "page_id": "page-a", "seo": {
+                "title": "t", "description": "d", "keywords": ["k"], "author": "a", "canonical": "https://www.example.com/a"}}))
+
+        def with_a_domain(engine):
+            engine.access._domain_reader = lambda *asked: {"connected": "yes"}
+            return engine
+        code, said = C.do(self.data, "split.start", start, "--approval", yes, prepared=with_a_domain)
+        self.assertEqual(4, code, said)
+        self.assertIn("This page's own funnel step is not fully known, so nothing was changed.", said)
+        self.assertIn("store what is missing: page_name, step_id.", said)
+
+        about = ("--target-file", str(self.base / "about-the-test.json"))
+        said = self.do("split.finish", {"experiment_id": name, "keep": "B"}, "--approval", self.typed_yes("split.finish", test), code=4)
+        self.assertIn("Only a running test can be stopped; this test is planned.", said)
+        said = self.do("finish.end", {"experiment_id": name, "cohort_cutoff": "2026-12-22T14:00:00Z"}, *about, code=4)
+        self.assertIn("The test has not started yet, so there is no analysis cohort to cut off.", said)
+        said = self.do("finish.promote", {"experiment_id": name, "keep": "B", "decision_id": "decision-1", "release_id": "release-1",
+                                          "baseline_revision": test["baseline"]["revision"], "challenger_revision": test["challenger"]["revision"]},
+                       *about, code=4)
+        self.assertIn("The test has not started yet.", said)
+        self.assertEqual("planned", store.get(S.CLIENT, "experiment", name)["state"])
 
 
 class SharedDesignFiles(unittest.TestCase):

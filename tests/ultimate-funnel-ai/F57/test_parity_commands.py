@@ -15,7 +15,9 @@ import shutil
 import unittest
 from pathlib import Path
 
+import cli_support as C
 import support as S
+from standalone.wiring import BY_HAND_LINE
 from ufa.core.contracts import tables
 
 FIXTURE = Path(__file__).with_name("onboarding_live_commands.json")
@@ -29,21 +31,21 @@ MISSING_ON_BASE = (
 SAME_NEEDS = {
     "Start a campaign from one sentence": ("campaign.start",),
     "Pages by Skill 71 with design system 2 and the look": ("page.build", "page.check"),
-    "Two versions of every audience page, and Convert & Flow's own split test":
-        ("page.build_version_b", "convert_flow.split_step", "split.start", "split.finish"),
     "Ads by Skill 48 and one paid picture job": ("ads.propose", "ads.write", "picture.make"),
-    "Fields, tags and workflows through `caf`": ("records.write", "form.prerequisites"),
     "Propose and confirm audiences": ("audiences.propose", "audiences.decide"),
     "Match an ad to its page": ("ads.match_page",),
     "Plan Search ads": ("ads.plan_search",),
     "The chooser: one address that sends each visitor to the right page": ("chooser.build",),
-    "Decide a test": ("test.decide",),
     "Plan and check the page set": ("pages.plan", "pages.check_set"),
     "The one-question quiz": ("quiz.build", "quiz.install", "quiz.publish"),
 }
 # What every other row stands on. Only a row whose by-itself cell says "Not there" has none.
 OTHER_NEEDS = {
-    "Finish a campaign": ("finish.end", "finish.promote"),
+    "Two versions of every audience page, and Convert & Flow's own split test":
+        ("page.build_version_b", "test.register", "convert_flow.split_step", "split.start", "split.finish"),
+    "Fields, tags and workflows through `caf`": ("records.write", "form.prerequisites"),
+    "Decide a test": ("test.register", "test.decide"),
+    "Finish a campaign": ("split.finish", "finish.end", "finish.promote"),
     "Install the snapshot": ("snapshot.plan", "snapshot.install"),
     "Saying yes": ("approval.ask",),
     "Seeing the campaign": ("campaign.open_workspace",),
@@ -150,6 +152,15 @@ class ParityCommands(unittest.TestCase):
                 self.assertEqual([], [name for name in commands_in(alone, self.fixture["commands"]) if name not in self.live])
                 if thing in NAMED_IN_TABLE:
                     self.assertEqual([], [name for name in NEEDS[thing] if f"`{name}`" not in alone])
+
+    def test_the_writes_of_the_caf_row_are_refused_and_done_by_hand(self):
+        data = self.dir / "by-hand"
+        S.seed(S.engine(data))
+        for name in OTHER_NEEDS["Fields, tags and workflows through `caf`"]:
+            with self.subTest(command=name):
+                code, said = C.do(data, name, tables.actions()[name]["example"]["inputs"])
+                self.assertEqual(4, code, said)
+                self.assertIn(BY_HAND_LINE, said)
 
     def test_a4_guide_names_only_commands_the_installed_copy_has(self):
         guide = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")
