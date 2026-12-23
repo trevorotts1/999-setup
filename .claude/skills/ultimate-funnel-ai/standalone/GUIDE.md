@@ -42,6 +42,13 @@ python3 standalone/cli.py trace --client-id client-a
   is left: "The app is not turned on for you yet. I can do it here." The owner then drives by chat, one step at
   a time.
 - "show my campaign" prints the campaign and writes one plain page file under the install's data folder.
+- `do` prints a `Details:` line, one JSON object, when the step hands something on: the id of a plan, the brief a
+  page is made from, the question that is asked next.
+- A step that is about something other than the campaign or a page is told so with `--target-file`, a JSON file.
+  `finish.end` and `finish.promote` are about one test: `{"kind": "experiment", "id": "<the test's id>"}`, the same id
+  as in the inputs. `snapshot.plan` is about the account: `{"kind": "binding", "id": "binding-<location id>"}`, the
+  account `cli.py start` made. `snapshot.install` is about the plan: `{"kind": "binding", "id": "<plan_id>"}`, from the
+  `Details:` line of `snapshot.plan`.
 - A message that keeps something for the person (a finished report, a due check that found something) is said
   in the output of the next command.
 
@@ -53,6 +60,42 @@ never from a tool call or from a model, is tied to that one action, is used once
 back with `cli.py take-back --approval-id ID`. It guards against mistakes; it is not proof against a model
 that writes files. Fields, tags and workflows in Convert & Flow are set up by hand when claude-nine stands
 alone: Skill 44's write gate only reads a yes that comes from a service this machine cannot forge.
+
+Some things only the person may decide. When the engine answers that it waits for the owner, nothing is saved yet:
+`do` prints the exact words, the line to paste and the approval's id. After the yes, send the same command with the
+same inputs again and add `--approval ID` (leave out `--request-key`, or give a new one). Other words need a new yes.
+
+## Handing over records to be counted
+
+Nothing here reads sign-ups, payments, bookings or attendance out of Convert & Flow by itself. Put the records in a
+JSON file, one kind to a file, and hand it over:
+
+```bash
+python3 standalone/cli.py count --client-id client-a --run-id run-a --kind payment --file payments.json
+```
+
+The file is a list of records, or one record. Each record carries the id it has in the account it came from, and that
+id decides whether it is new:
+
+| `--kind` | The record's own id | What else it carries |
+| --- | --- | --- |
+| `sign_up` | `source_record_id` | `form_id`, `page_key`, `version`, `contact_id`, `channel`, `state`, `environment`, `occurred_at` |
+| `payment` | `event_id` | `source`, `event_type`, `transaction_id`, `contact_id`, `status`, `amount`, `environment`, `occurred_at` |
+| `booking` | `booking_record_id` | `event_id`, `contact_id`, `calendar_id`, `booking_source`, `occurred_at` |
+| `attendance` | `source_record_id` | `appointment_id`, `attendance_source`, `status`, `occurred_at` |
+
+One payment: `{"event_id": "event-1", "source": "stripe", "event_type": "payment", "transaction_id": "transaction-1",
+"contact_id": "contact-a", "status": "succeeded", "amount": {"amount_minor": 9700, "currency": "USD"},
+"environment": "live", "occurred_at": "2026-01-05T09:10:00Z"}`.
+
+The same record handed over twice counts once, so a file may be handed over again. The client and the campaign come
+from the command; a record that names another one is refused. A record without its own id is refused by that field's
+name, and the other records of the file are still counted. Never make up an id or a record.
+
+What the engine already holds decides what it can count. A payment needs nothing before it. A sign-up is taken only
+from a form that `form.build` made for this campaign, and that step waits for `form.prerequisites`, which is done by
+hand here; until then a sign-up is refused, and nothing is counted. A booking needs its event in the engine and an
+attendance needs its booking, and no command makes that event yet, here or on OpenClaw.
 
 ## Checks on a clock
 

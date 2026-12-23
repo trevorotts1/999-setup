@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "093d2a7003311cba0f1cfe5d8f80f259aca8100d",
+  "commit": "b81aeb5b9724508747f38b6bb7e06ac1b1b8969d",
   "parts": [
    "ufa",
    "kits",
@@ -18,7 +18,7 @@
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "f912ea6563bdec0679cdbbee31a88cd55fbe1332b41ff75b205da844417e4c8c",
   ".claude/skills/ultimate-funnel-ai/owner/README.md": "d08cc0854aa69df2310be334f31663b53263f64b9e0cefa274562e26481075f6",
   ".claude/skills/ultimate-funnel-ai/owner/__init__.py": "1b0764ed2a8ee4403e85bfa0e445a14d8d3b689858a8994f9b6ec39f128d2a2c",
-  ".claude/skills/ultimate-funnel-ai/owner/approvals.py": "11f7fc3cd7166f34c95227e71bcbaa9d74ef3f814f6eda22613f3f7637e24918",
+  ".claude/skills/ultimate-funnel-ai/owner/approvals.py": "ef40e6a9027c123904093d9996e07a233b41ea21919f92ca7456e8a8f6ffb19c",
   ".claude/skills/ultimate-funnel-ai/owner/cli.py": "e3610fe1e61d4f052d69a874a62690e0eea21e8588b90bbea8ebb4b6fbfe9feb",
   ".claude/skills/ultimate-funnel-ai/owner/local.py": "c0521b1b2bf8229813ef3c7360eab740f92a77573a25eb1cf2e04d6c3ae8bcb0",
   ".claude/skills/ultimate-funnel-ai/owner/shapes.py": "0231327550dd5de890d15812ae1976f0578497e065e38168b0c320c626224e89",
@@ -34,15 +34,15 @@
   ".claude/skills/ultimate-funnel-ai/schedule/runner.py": "09cde1b317ff2f7ae2e66802ed320041e74077ef195f97d2923b8f20a34f3da4",
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
   ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
-  ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "16a2f05444bb8319650ad747d11fec016b35aec9f0b278009b413810359f0695",
-  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "e174c276cb0760f75f0db154d99fe2fcfddb65308e5512a1920f6e286132c141",
+  ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "904ae891c35d9ae149991868113b86e0684a8530b840bf235126bab811d669c6",
+  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "4f620760cb804383388e2e9081b4a4912808105c450e3efc33a4eb2aaf3d11d8",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",
-  ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "90ffb058ffed24e7361fcdb47a25a086bf43aed1215b34d3723062a0c3d70a13",
+  ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "2618a288fa0a14e2cdbef1b827572e967203baa54cd0a61e028a43ef796b38a9",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/README.md": "da63e12df955786d4ccca62e78309afe18f6627e8707fe27deae0c5755e720af",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/event-dictionary.json": "1b7a97810b80aed639e31d7acbaf01c59c9f2ce9259c4c9065151ad514361b68",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/gtm-template.json": "6a886dad796372bfa4526ab1c68f92b85c7017a42e88b8342cb348b66836e192",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/pages/chooser/chooser.template.html": "f34ef0099830242992cbb1658b85072678f2a84b42d5d75258d46e69ebfe0bdd",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/access/access.py": "4e8ca8feb350680e1edeaedb33b33b85c962718b9cf7b6c9263d6e1c8bf70a1b",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/access/access.py": "0e008b4ad29d865423fa7fa1580845402e6d4f4ab284a619b88df69aa758bd59",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/access/providers.py": "9045fd0aa77ec468e6bc14f841fab18c7f3af162a18d551aed09966caef7712a",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/approvals/__init__.py": "7fe1a78f7c47acd0b0764f4ab20e77a8af20d18fed40f9ba7365982523542f45",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/approvals/adapter.py": "ef1650f32e6471ef4202da1ad0345d3096717637d160d38a340b43694ab02517",
@@ -90,28 +90,31 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill49/pictures.py": "2a16a549c1a7779bd9573a11d6872b4260661c28d21706444f9d5127e0bc54f3",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill49/steps.py": "5079a38c30f480e39b3bf70ccb87eb7054c861d0fdb7ccc3f30eff4344ace911",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/__init__.py": "6a2a0ad69495f5d8cafc27d69c9df2ef845e22c67d6c2d79b0b68ab7925c615a",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/adapter.py": "92acb9645271b61773f70c08ca8fd67f0a04e57c2f107de72d96a0e71fa27326",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/adapter.py": "04509131a08468ce58c735329a80309cd0c1207eaa7e60f0c05013d10a6406ac",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/asking.py": "bb9896c7a1d3e0fe694e3a8cf2fdfa066e26d03b576d20677f12899faff71235",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/pictures.py": "718c41ec271387ae6ce654f07eb6e7ce7cae85dd6e299bf51c4b8c63876c1c73",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/promise.py": "d8c87047b77a2f493dcaa4a379815231bf724456a40b518d5410d4e695aca5e1",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/question_block.py": "ea164a227a9d01f1c7dea1a190bc7474410fdb7da1cd105910ec60480ae6e1f8",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/skill71.py": "078833ce5f13494c6de52fc436779c3c2932a63f5d1f50aff57699dba072c9c8",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/skill71.py": "507b961831c311e3bea5cb38ffee66c4823f148ad9721e43a181617eadfe2fc9",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/admatch/__init__.py": "43b7b0653c131072dce640354407c6a4c9a633050ec84d17df0b38ba728c15d5",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/admatch/brief.py": "645347abad89b92e94805fcc759a674ddf3b3ac685f66d7777922737d34b7641",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/audiences/__init__.py": "7614ab37fd1738ae116caeb32483e6b44a56a51d5ceceb5d53080faf9476c7ea",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/audiences/suppression.py": "57e37598553bacfee46815d1c0dd22c0206d371fd5e868ab5683357b80ef77db",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/__init__.py": "795a1e00e4640e2c0becef8d684b6a707ab6b9ba3e5978790c95a0c8abefc3fe",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/connect.py": "baa40bfb57cc0a164077cb4b2b5e3ceae15c1edfb447608931ffd8d920aba537",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/count.py": "bd6795014364016f6530fe3684069d86b3e41ae68e1dbc30d4f898f35b89a8b9",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/dispatcher.py": "8cae91b018cb28c189b6207960a0467d10de9df6e6caac25b989034e35979812",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/doors.py": "fa5bfac854de0c08ab3020e903811a245ff73599329473848d6dcd83696b9b78",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/events.py": "d80b3e06f2efdc13933b02e7f4b0683d9cb88726b5849d81fee97540f64638df",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/own_actions.py": "49ce8e6c8b37a79e84cc274ac5f096736afc79b26f7f68b2dc7b7a9bb280c919",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/pending.py": "f71d5a2c53ed76c687be413a33bad5546bff34cc6aaee7d6fc5d4f6f80bd711e",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/recall.py": "4e327c7d153ad1809bec9841b00ca64f0eab612a9702d173bec3a8eca97d7b69",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/commands/run.py": "abc4772b29d35277a9b1f1d4dbe2cea88b2efd2f449bd1be46272ca9af750802",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/__init__.py": "8ea1ddb8f99bfa7a437105e926f8991954b5a8cd7fec22a7d280175fb0de92c9",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/engine.py": "79f7c205db7ac2937940f8f454259f1c032ad29b65b654aa7c8c902788ad137e",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/joins.py": "f3c31f05b28dc7847131838494deb530c710b425e59beaa6f6bffbda50f299fa",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/engine.py": "c194f671f7fc3b4a6513bfc5497787239324d9a5cc4187686bd670c917827d1d",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/joins.py": "25a63dc58de55c24d5a16cae3b7c40ed32b4842d0fc53a5b5c7a7c0d7d183295",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/looks.py": "92dfc0c45b875c719bfe87fc98ef405f21ca588c063818cd8b4afa2d4941a187",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/own_actions.py": "b25df8eed4e80e2c879983822352f2c7a2c16d9d931674803104a2899081992f",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/own_actions.py": "919b4538dbca3a23dbb81ef672d7651670a1c43374e21f9f5060a01a090cc848",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/composition/search_ads.py": "f7771fa32b34bf9133efff0737c4e478d078d2eed1c6681d7ff99841ac981873",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/creative_matrix/__init__.py": "fb76f41fbf2cef669696a065d8debc5e7bcaae45f1b400af186a5ecc05a68c85",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/creative_matrix/ad_tests.py": "a869baeef3d6ee34417fc0c77a696f6ce78528de1ad445708dc64a72d147971a",
@@ -133,7 +136,7 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/routes/rules.py": "c91f8af96238e1b472a8e2d21f068c3448e77e37130fac2927a0e0a60e930963",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/stages/reporter.py": "6c2560ef7e63e30b5ac8c324139e188f27f5a75bd8d58a560fe6578cc63ef021",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/workorders/post_card.py": "c9de6ebc45843da5008d5b7ebda0bc4f930314dcf4b2031a6ef30186561b3645",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/workorders/work_orders.py": "158510569b9360db11390ab85297537b95218e086b7d4f22113beab971e0ff1b",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/workorders/work_orders.py": "07060d070a27b28dd38d8620d971630fa99cb5682844cfc4729632d481dffd83",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/core/authority/__init__.py": "4a2e57869b9997f02ddaad2b4886777e56b0427d42ced768c9bb266231f37f34",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/core/authority/authority.py": "dd0ade05b25d431f742e1bab9b027617c5c002d59819e9036d15e690142b6948",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/core/contracts/INDEX.md": "3ca1a6b43736ca46813b84363722343ecc5b58925ca89b4003a94f7713dd8e4d",
@@ -232,7 +235,7 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/metrics/__init__.py": "00475541f6d03d30c8d450b5697f57c819c7a68cd3e6cb7de2ed43c311300abb",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/metrics/business.py": "a7362a65bba2a18fd58606eedbc22f3cd9e4666fcef9ca2444a582e129470b43",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/reconcile/__init__.py": "c61b5b90ee9f36f3528303c4f6f2bac3c9007d51ee5e2b71a58e6e07f7ec31f8",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/reconcile/reconciler.py": "ec3936ad3c374efcd97b6f12434daee747d8b1f8471c559752684881a94a6d77",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/reconcile/reconciler.py": "225eb2303da9c06c2522879035ccf155c4f3d4db79816769a64b632a29437a19",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/records/__init__.py": "4f365f9330c4d3ecd663b6d96d6609b0979050e8069aa23485a2d7daacc1a677",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/measurement/records/ledger.py": "8538a67644e139ba8e563069d28571302062ccaa4206575f236544ceebb881bb",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/operations/scheduler/__init__.py": "6ca842c3afcb3a3db953a257c239a676f5102d7a17a687550d5d5db4f63b4eb3",
@@ -318,11 +321,11 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "00de7f2e08a386590076fbce8116132f89b9a126343f9e55d42d8021c5ac98cd"
+   "tree": "fcaede5419c8abd4601e8784bdc01207914a4541d8139313fd1ebdf83947f4ec"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "a7483ce55f49ef58200f786768d84849feedafadf8b512ada36ca47a7f1a69af"
+   "tree": "64f6f7e8652181ae3c3bb47c3871fea45466b8fc6f2d50e8a195730e35655acd"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
@@ -330,11 +333,11 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "7e3ac31bd326f6f663b5ca5dfba5c108c67489725fd80249cc92f8b39d9a5e07"
+   "tree": "8367c6c9f7051330c156a7bb0e944d3070d17a2ffd3d16998982631ed0d61999"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
-   "tree": "0d60362df0cbd9a2bc3aa1e741d07e312a6827359d1e42c84f32694af9e9bd6f"
+   "tree": "d29b343c781d8b40e1b79c2ec9021a883918507f6650084d4b20df960790f763"
   },
   "signature-product-selection": {
    "path": ".claude/skills/signature-product-selection",
