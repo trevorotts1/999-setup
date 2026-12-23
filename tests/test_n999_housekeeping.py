@@ -414,13 +414,17 @@ class UltimateFunnelRegistration(unittest.TestCase):
 
     def test_a2_digests_and_release_pin_are_untouched(self):
         names = registry_names()
+        earlier = names[:-1]
         digests = load("CONTROL/bundle-digests.json")
         pin = load("CONTROL/release-pin.json")
-        self.assertEqual(set(digests["skills"]), set(names) - {UFA_SKILL},
-                         "bundle-digests.json is the integrator's and names the 23 earlier skills")
-        self.assertEqual(digests["distribution_order"]["order"], names[:-1])
-        self.assertEqual(pin["skill_count"], 23)
-        self.assertEqual(list(pin["skills"]), names[:-1])
+        minted = set(digests["skills"]) == set(names)
+        self.assertIn(set(digests["skills"]), (set(earlier), set(names)),
+                      "bundle-digests.json is the integrator's: the 23 earlier skills "
+                      "before the fold-in, or all 24 after the integrator's mint")
+        self.assertEqual(digests["distribution_order"]["order"],
+                         names if minted else earlier)
+        self.assertEqual(pin["skill_count"], 24 if minted else 23)
+        self.assertEqual(list(pin["skills"]), names if minted else earlier)
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
         for name, row in pin["skills"].items():
             self.assertEqual(row["digest"], "sha256:" + digests["skills"][name]["digest"], name)
