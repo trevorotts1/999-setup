@@ -83,7 +83,7 @@ def object_text(obj):
 
 def question_lines(client_id, location_id, run_id, request):
     """The one exact question, in plain words: what, which object, which location, how much, until when."""
-    return [
+    lines = [
         f"What will happen: {request['plan']}",
         f"Action: {request['action']}",
         f"Object: {object_text(request['object'])}",
@@ -93,6 +93,8 @@ def question_lines(client_id, location_id, run_id, request):
         f"The yes holds until: {request['expires_at']}",
         f"If this goes wrong: {request['undo']}",
     ]
+    # A character nobody can see could hide or change words on the terminal, so it is written out as its code.
+    return ["".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in line) for line in lines]
 
 
 def terminal_command(approval_id, fingerprint, data_dir=None):
