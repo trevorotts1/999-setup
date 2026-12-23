@@ -35,7 +35,7 @@
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
   ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
   ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "16a2f05444bb8319650ad747d11fec016b35aec9f0b278009b413810359f0695",
-  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "e174c276cb0760f75f0db154d99fe2fcfddb65308e5512a1920f6e286132c141",
+  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "6eeb95067f87859e3f04514c927f4664e9602d18af75f12d06f06b4c09f52ca6",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",
   ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "90ffb058ffed24e7361fcdb47a25a086bf43aed1215b34d3723062a0c3d70a13",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/README.md": "da63e12df955786d4ccca62e78309afe18f6627e8707fe27deae0c5755e720af",
@@ -318,23 +318,23 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "00de7f2e08a386590076fbce8116132f89b9a126343f9e55d42d8021c5ac98cd"
+   "tree": "69a64bcdc69ed8cb614112b2d6d6085c9b75b41fbc7cf1f610990802879946ad"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "a7483ce55f49ef58200f786768d84849feedafadf8b512ada36ca47a7f1a69af"
+   "tree": "64f6f7e8652181ae3c3bb47c3871fea45466b8fc6f2d50e8a195730e35655acd"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "e8a410789836ddcebad9a55e37f9fa3d10e1d30fa3e8a674c63087f9efc4c3f9"
+   "tree": "88837dfc64602e3f145dcc9e4eb86bba870eb501aca9cabf6eb7b7dd9eceba9e"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "7e3ac31bd326f6f663b5ca5dfba5c108c67489725fd80249cc92f8b39d9a5e07"
+   "tree": "8367c6c9f7051330c156a7bb0e944d3070d17a2ffd3d16998982631ed0d61999"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
-   "tree": "0d60362df0cbd9a2bc3aa1e741d07e312a6827359d1e42c84f32694af9e9bd6f"
+   "tree": "d29b343c781d8b40e1b79c2ec9021a883918507f6650084d4b20df960790f763"
   },
   "signature-product-selection": {
    "path": ".claude/skills/signature-product-selection",
@@ -374,7 +374,7 @@
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "28c47517578d7a67526b1bfab96c19a043940c17b43fa1bbec264b8453c6b028"
+   "tree": "d6ba2dcebc83507ff45dd59fb5c49ed8ad5d8b663e1df2d6d198010f36df34ba"
   }
  }
 }
