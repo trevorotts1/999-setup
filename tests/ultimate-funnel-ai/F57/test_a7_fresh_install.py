@@ -81,7 +81,7 @@ class FreshInstall(unittest.TestCase):
         self.assertFalse((self.root / "openclaw").exists())
         self.assertTrue((self.skill / "standalone" / "engine" / "86-ultimate-funnel-ai" / "ufa").is_dir())
         self.assertTrue((self.root / "skills" / "48-facebook-ad-generator" / "SKILL.md").is_file())
-        self.assertTrue((self.root / "skills" / "45-design-intelligence-library" / "scripts" / "diu_validator.py").is_file())
+        self.assertTrue((self.skill / "standalone" / "helpers" / "45-design-intelligence-library" / "scripts" / "diu_validator.py").is_file())
         self.assertTrue((self.root / "skills" / "ghl-install-pages").is_dir())
         self.assertTrue((self.root / "skills" / "convert-and-flow-operator" / "tools" / "engine" / "caf").is_file())
 
@@ -100,20 +100,23 @@ class FreshInstall(unittest.TestCase):
                        "--location-name", "Example Company", "--offer", "Evening class", "--timezone", "America/New_York",
                        "--currency", "USD"], home=self.home, env_more=self.env, cwd=self.base)
         self.assertEqual(0, started.returncode, started.stderr[-2000:])
+        self.assertIn("There is no board here. Say 'show my campaign' to see where things stand.", started.stdout,
+                      "said once, the first time anything is asked here")
         run_id = re.search(r"Its name here is (\S+)\.", started.stdout).group(1)
         drive = run([sys.executable, "-I", "-B", str(self.cli), "say", "--client-id", "client-a", "--run-id", run_id, "let me drive"],
                     home=self.home, env_more=self.env, cwd=self.base)
         self.assertEqual(0, drive.returncode, drive.stderr[-2000:])
         self.assertIn("The app is not turned on for you yet. I can do it here.", drive.stdout)
-        self.assertIn("There is no board here. Say 'show my campaign' to see where things stand.", drive.stdout)
+        self.assertNotIn("There is no board here", drive.stdout, "the board sentence was already said once")
         shown = run([sys.executable, "-I", "-B", str(self.cli), "say", "--client-id", "client-a", "--run-id", run_id,
                      "show my campaign"], home=self.home, env_more=self.env, cwd=self.base)
         self.assertEqual(0, shown.returncode, shown.stderr[-2000:])
         self.assertIn("Evening class", shown.stdout)
-        page = re.search(r"Page file: (\S+)", shown.stdout).group(1)
-        self.assertTrue(Path(page).is_file())
-        self.assertTrue(str(Path(page)).startswith(str(self.data)))
+        page = re.search(r"Page file: (.+)", shown.stdout).group(1).strip()
+        self.assertTrue(Path(page).is_file(), shown.stdout[-800:])
+        self.assertTrue(str(Path(page)).startswith(str(self.data)), "the page sits under the install's own data folder")
         self.assertNotIn("There is no board here", shown.stdout, "the board sentence is said once, not again")
+        self.assertNotIn("The app is not turned on for you yet", shown.stdout)
 
         request = {"kind": "publish", "action": "page.publish", "object": {"kind": "page", "id": f"{run_id}:solo:A", "revision": 1},
                    "plan": "Publish the page for solo owners.", "audience": "Solo owners who clicked the ad", "amount": None,

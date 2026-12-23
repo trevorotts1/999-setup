@@ -42,7 +42,7 @@ class PackManifest(unittest.TestCase):
             self.assertEqual(canon.file_digest(S.ROOT / path), digest, path)
         self.assertEqual(len(files), sum(1 for p in files if (S.ROOT / p).is_file()))
         self.assertRegex(self.manifest["engine"]["commit"], r"^[0-9a-f]{40}$")
-        self.assertEqual(10, len(self.manifest["needs"]))
+        self.assertEqual(15, len(self.manifest["needs"]))
         for need in self.manifest["needs"].values():
             self.assertRegex(need["tree"], r"^[0-9a-f]{64}$")
 

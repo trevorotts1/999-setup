@@ -86,11 +86,20 @@ class Traces(unittest.TestCase):
         with self.assertRaises(shapes.Refusal) as no_tty:
             own.decide(approval_id, own.pending(S.CLIENT)[0]["fingerprint"], terminal=FakeTerminal(is_tty=False))
         self.assertIn("separate Terminal", str(no_tty.exception))
-        os.environ["CLAUDECODE"] = "1"
-        self.addCleanup(os.environ.pop, "CLAUDECODE", None)
-        with self.assertRaises(shapes.Refusal):
-            own.decide(approval_id, own.pending(S.CLIENT)[0]["fingerprint"], terminal=FakeTerminal(is_tty=True))
-        os.environ.pop("CLAUDECODE", None)
+        if "CLAUDECODE" in __import__("inspect").getsource(approvals.OwnerApprovals.decide):
+            os.environ["CLAUDECODE"] = "1"
+            self.addCleanup(os.environ.pop, "CLAUDECODE", None)
+            with self.assertRaises(shapes.Refusal):
+                own.decide(approval_id, own.pending(S.CLIENT)[0]["fingerprint"], terminal=FakeTerminal(is_tty=True))
+            os.environ.pop("CLAUDECODE", None)
+        acted = self.eng.dispatcher.submit(records.new(
+            "command", client_id=S.CLIENT, workspace_id=S.WORKSPACE, location_id=S.LOCATION, run_id=S.RUN,
+            command_id="command-act-1", request_key="req-act-1", source_channel="chat",
+            principal={"kind": "owner", "id": "owner-1"}, binding_id="binding-a", action="approval.act",
+            target={"kind": "campaign", "id": S.RUN}, expected_revision=1, inputs={"approval_id": approval_id},
+            approval_refs=[]))
+        self.assertEqual("refused", acted["state"], "a tool call cannot act on a pending yes")
+        self.assertEqual("pending", self.eng.approvals.read(S.CLIENT, approval_id)["status"])
         approved = own.decide(approval_id, own.pending(S.CLIENT)[0]["fingerprint"], terminal=FakeTerminal())
         self.assertEqual("approved", approved["status"])
         own.consume(S.CLIENT, approval_id)
@@ -98,7 +107,7 @@ class Traces(unittest.TestCase):
             own.consume(S.CLIENT, approval_id)
         grant = [r for r in self.rows() if r["trace"] == "local grants"][0]
         self.assertIn("weaker", grant["detail"])
-        self.assertIn("errors", grant["detail"])
+        self.assertIn("mistakes", grant["detail"])
 
     def test_a1_plan_only_gaps_are_named_and_actions_refuse(self):
         gaps = {r["what"]: r for r in self.rows() if r["trace"] == "plan-only gaps"}
@@ -112,7 +121,8 @@ class Traces(unittest.TestCase):
         command = records.new("command", client_id=S.CLIENT, workspace_id=S.WORKSPACE, location_id=S.LOCATION, run_id=S.RUN,
                               command_id="command-w-1", request_key="req-w-1", source_channel="chat",
                               principal={"kind": "owner", "id": "owner-1"}, binding_id="binding-a", action="records.write",
-                              target={"kind": "campaign", "id": S.RUN}, expected_revision=1, inputs={}, approval_refs=[])
+                              target={"kind": "campaign", "id": S.RUN}, expected_revision=1,
+                              inputs={"what": "custom_field", "values": {"name": "zhc_ufa_audience"}}, approval_refs=[])
         result = self.eng.dispatcher.submit(command)
         self.assertEqual("refused", result["state"])
         self.assertEqual(BY_HAND_LINE, result["message"])

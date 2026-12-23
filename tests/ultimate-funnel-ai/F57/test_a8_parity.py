@@ -6,6 +6,7 @@ import support as S
 
 PARITY = (S.STANDALONE / "PARITY.md").read_text(encoding="utf-8")
 GUIDE = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")
+FLAT = " ".join(GUIDE.split())
 WORDS = ("Same", "Different", "Not there")
 THINGS = {
     "start a campaign": "Start a campaign",
@@ -51,7 +52,7 @@ class Parity(unittest.TestCase):
     def test_a8_standalone_column_is_honest_where_it_differs(self):
         by = {cells[0]: cells for cells in rows()}
         self.assertTrue(by["The board"][3].startswith("Not there"))
-        self.assertTrue(by["The app"][3].startswith("Not there"))
+        self.assertTrue(by["The app (phase two)"][3].startswith("Not there"))
         yes = [cells for cells in rows() if cells[0] == "Saying yes"][0][3]
         self.assertTrue(yes.startswith("Different"))
         self.assertIn("weaker", yes)
@@ -65,11 +66,10 @@ class Parity(unittest.TestCase):
         for pattern in forbidden:
             self.assertIsNone(re.search(pattern, GUIDE, re.I), pattern)
         # Every mention of the board in the guide is about its absence.
-        for number, line in enumerate(GUIDE.splitlines(), 1):
-            low = line.lower()
+        for sentence in (part.strip() for part in re.split(r"(?<=[.!?])\s+", FLAT)):
+            low = sentence.lower()
             if "board" in low:
-                self.assertTrue(any(w in low for w in ("no board", "never", "not there", "board, the app and the gaps")),
-                                f"GUIDE.md:{number}: {line}")
+                self.assertTrue(any(w in low for w in ("no board", "never", "not there")), sentence)
         manifest = (S.STANDALONE / "PARITY.md").read_text()
         self.assertIn("a test fails when the skill's own text promises more than this table", manifest)
 

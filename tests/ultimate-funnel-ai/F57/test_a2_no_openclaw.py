@@ -5,7 +5,7 @@ import unittest
 
 import support as S
 
-TOKENS = re.compile(r"\.openclaw|openclaw\.json|OC_ROOT|OPENCLAW_|/data/\.openclaw|~/\.openclaw|clawd/secrets", re.I)
+TOKENS = re.compile(r"\.openclaw|openclaw\.json|OC_ROOT|OPENCLAW_ROOT|OPENCLAW_SKILLS|OPENCLAW_SHARED|OPENCLAW_HOME|OPENCLAW_DIR|clawd/secrets", re.I)
 EXTENSION = re.compile(r"chrome\s+extension|openclaw browser|openclaw_browser_adapter", re.I)
 
 

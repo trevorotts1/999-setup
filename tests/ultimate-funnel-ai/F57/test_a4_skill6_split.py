@@ -47,7 +47,7 @@ class SkillSixSplit(unittest.TestCase):
                                       capture_output=True, text=True, timeout=300)
                 self.assertEqual(0, done.returncode, done.stderr[-2000:])
                 self.assertIn("OK", done.stderr.splitlines()[-1] if done.stderr.splitlines() else done.stdout[-200:])
-        with open(RECIPES / "test_ghl_split_variant.py", encoding="utf-8") as handle:
+        with open(S.SKILL6 / "tests" / "test_ghl_split_variant.py", encoding="utf-8") as handle:
             compile(handle.read(), "test_ghl_split_variant.py", "exec")
 
     def test_a4_digests_and_pin_are_untouched_by_this_feature(self):

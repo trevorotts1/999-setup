@@ -114,5 +114,6 @@ def runtime_sources():
     """Every Python file the cross-client tests scan: the pack's own and Skill 48's, never tests or fixtures."""
     files = sorted(STANDALONE.glob("*.py")) + sorted((SKILL / "owner").glob("*.py")) + sorted((SKILL / "schedule").glob("*.py"))
     files += [path for path in sorted(SKILL48.rglob("*")) if path.is_file() and path.suffix in (".py", ".sh", "") and "tests" not in path.parts]
-    files += sorted(p for p in ENGINE.rglob("*") if p.is_file() and p.suffix == ".py" and "tests" not in p.parts)
+    frozen = {"contract_tests.py", "stand_ins.py"}  # F01's own contract tests name the host type "openclaw"
+    files += sorted(p for p in ENGINE.rglob("*") if p.is_file() and p.suffix == ".py" and "tests" not in p.parts and p.name not in frozen)
     return [path for path in files if path.is_file()]
