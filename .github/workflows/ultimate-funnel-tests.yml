@@ -1,0 +1,60 @@
+name: ultimate-funnel-tests
+
+# Runs every feature folder under tests/ultimate-funnel-ai/ with the standard
+# library, one process per folder. A new folder needs no change here.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.claude/skills/**'
+      - 'installer-registration/**'
+      - 'CONTROL/**'
+      - 'tests/ultimate-funnel-ai/**'
+      - '.github/workflows/ultimate-funnel-tests.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.claude/skills/**'
+      - 'installer-registration/**'
+      - 'CONTROL/**'
+      - 'tests/ultimate-funnel-ai/**'
+      - '.github/workflows/ultimate-funnel-tests.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ultimate-funnel:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          # From 3.12 on, unittest fails a folder in which it finds no test.
+          python-version: '3.12'
+      - name: Every folder under tests/ultimate-funnel-ai (standard library, empty home)
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/empty-home"
+          mkdir -p "$HOME"
+          shopt -s nullglob
+          folders=(tests/ultimate-funnel-ai/*/)
+          if [ "${#folders[@]}" -eq 0 ]; then
+            echo "::error::no test folder under tests/ultimate-funnel-ai"
+            exit 1
+          fi
+          rc=0
+          for folder in "${folders[@]}"; do
+            echo "::group::$folder"
+            python3 -I -B -m unittest discover -s "$folder" -p 'test_*.py' -v || rc=1
+            echo "::endgroup::"
+          done
+          exit "$rc"
