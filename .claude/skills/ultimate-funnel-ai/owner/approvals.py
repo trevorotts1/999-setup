@@ -182,6 +182,11 @@ class OwnerApprovals:
     def _effective(self, approval):
         """The approval as it stands now: revoked, expired and already-used are never approved."""
         out = copy.deepcopy(approval)
+        if out["status"] == "approved":
+            # A yes with no record of the person's answer is not a yes.
+            marker = local.read_json(self.decide_dir / out["approval_id"])
+            if not isinstance(marker, dict) or marker.get("decided_at") != out["decided_at"]:
+                out.update(status="pending", decided_by=None, decided_at=None, decided_in=None)
         status = out["status"]
         expired = out["request"]["expires_at"] <= self._at()
         if status == "approved":
@@ -321,7 +326,9 @@ class OwnerApprovals:
         if view["status"] != "pending":
             raise shapes.Refusal(f"this request is {view['status']}, not waiting for a yes; nothing was written")
         terminal = terminal if terminal is not None else (self.terminal or RealTerminal())
-        if not getattr(terminal, "is_tty", False):
+        # A program inside a claude-nine session can open a pseudo-terminal, so is_tty alone is not enough.
+        if (os.environ.get("CLAUDECODE") or os.environ.get("CLAUDE_CODE_ENTRYPOINT")
+                or not getattr(terminal, "is_tty", False)):
             raise shapes.Refusal(
                 "a yes is accepted only from the person's own terminal: no terminal here, so nothing was "
                 "written. Paste the line into a separate Terminal window, outside the claude-nine session.")

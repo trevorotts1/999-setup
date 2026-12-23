@@ -16,7 +16,9 @@ same local record:
   It also writes the same facts to one plain page file under the install's own data folder,
   with no script and nothing loaded from outside. A missing count reads `not counted`, never 0.
 
-It is weaker than a signed-in owner in Command Center, and the parity table says so.
+It is weaker than a signed-in owner in Command Center, and the parity table says so. In claude-nine
+by itself the yes is a guard against mistakes and is not proof against a model that writes files;
+Command Center is the strong door.
 
 ## Commands
 

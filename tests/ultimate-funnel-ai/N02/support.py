@@ -6,6 +6,7 @@ made-up ones the frozen examples use (client-a, location-a, run-a, Example Compa
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -20,6 +21,12 @@ for entry in (str(SKILL_PARENT), str(SKILL6_TOOLS)):
         sys.path.insert(0, entry)
 
 from owner import approvals, local, shapes, show  # noqa: E402
+
+# A claude-nine session sets these in every shell it opens. They are cleared here, so the suite answers
+# the same inside and outside a session; the test that is about them sets them itself.
+SESSION_VARS = ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")
+for name in SESSION_VARS:
+    os.environ.pop(name, None)
 
 CLIENT = "client-a"
 LOCATION = "location-a"
