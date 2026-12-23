@@ -285,10 +285,17 @@ class HttpTransport:
         import urllib.error
         import urllib.request
 
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            """A followed redirect would carry the credential to another address; a 3xx stays an HTTPError."""
+
+            def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+                return None
+
+        opener = urllib.request.build_opener(_NoRedirect)
         data = request.body.encode("utf-8") if isinstance(request.body, str) else request.body
         req = urllib.request.Request(request.url, data=data, headers=dict(request.headers), method=request.method)
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as answer:
+            with opener.open(req, timeout=request.timeout) as answer:
                 body = answer.read()
                 headers = dict(answer.headers.items()) if getattr(answer, "headers", None) else {}
                 return HttpResponse(int(answer.status), headers, body.decode("utf-8", "replace"))
