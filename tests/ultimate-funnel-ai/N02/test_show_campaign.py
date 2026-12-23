@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -249,6 +250,18 @@ class TestA5PageFile(ShowBase):
         for piece in same_facts:
             self.assertIn(piece, result["text"], piece)
             self.assertIn(piece, result["html"], piece)
+
+    def test_the_default_page_file_lands_in_the_installs_own_data_folder(self):
+        from unittest import mock
+        home = self.tmp / "home"
+        with mock.patch.dict(os.environ, {"HOME": str(home)}, clear=True):
+            with mock.patch.object(sys, "platform", "darwin"):
+                result = show.show_campaign(self.records, CLIENT, RUN, now=self.now)
+        expected = home / "Library" / "Application Support" / "BlackCEO" / "999" / "ultimate-funnel-ai" / \
+            "campaign-view-run-a.html"
+        self.assertEqual(Path(result["page_file"]), expected)
+        self.assertTrue(expected.is_file())
+        self.assertEqual(expected.stat().st_size, len(result["html"].encode("utf-8")))
 
     def test_page_file_holds_no_secret(self):
         secret_note = "SECRETVALUE-12345"

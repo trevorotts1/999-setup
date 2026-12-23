@@ -473,6 +473,20 @@ class TestA3UsedOnceExpiresRevokedAndCopied(Base):
             own_page.copy_for_publish_gate(CLIENT, RUN, approved["approval_id"], ["page-1"])
         self.assertEqual(own_page.read(CLIENT, approved["approval_id"])["status"], "superseded")
 
+    def test_the_frozen_approvals_interface_is_implemented_for_f03(self):
+        own, approved = self.approved()
+        self.assertEqual(own.module, "approvals")
+        self.assertTrue(callable(own.read))
+        self.assertTrue(callable(own.copy_for_publish_gate))
+        shape = own.read(CLIENT, approved["approval_id"])
+        shapes.check_approval(shape)
+        self.assertEqual(set(shape), set(shapes.APPROVAL_KEYS))
+        self.assertEqual(shape["status"], "approved")
+        self.assertIsNone(own.read(CLIENT, "appr-does-not-exist"))
+        self.assertIsNone(own.read("client-b", approved["approval_id"]))
+        with self.assertRaises(shapes.NoClient):
+            own.read("", approved["approval_id"])
+
     def test_shapes_are_the_frozen_ones(self):
         self.assertEqual(set(shapes.APPROVAL_REQUEST_KEYS),
                          {"kind", "action", "object", "plan", "audience", "amount", "expires_at", "undo"})
