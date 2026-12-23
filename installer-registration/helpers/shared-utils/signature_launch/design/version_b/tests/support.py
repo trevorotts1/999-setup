@@ -28,7 +28,28 @@ if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 from ufa.core.contracts import contract_tests, records  # noqa: E402
 
-Fixture = d13.Fixture
+FONT_FAMILIES = {"display": "Fraunces", "body": "Public Sans", "accent": "DM Sans"}
+FONT_FALLBACKS = {  # D13FU3: each role's fall-back stack, as the font map schema records it
+    "display": ["Fraunces", "Georgia", "Times New Roman", "serif"],
+    "body": ["Public Sans", "Verdana", "sans-serif"],
+    "accent": ["DM Sans", "Trebuchet MS", "sans-serif"],
+}
+FONT_MAP = {
+    "fonts": dict(FONT_FAMILIES),
+    "families": {role: {"family": name, "fallback_stack": list(FONT_FALLBACKS[role]), "css2_request":
+                        "https://fonts.googleapis.com/css2?family=%s&display=swap" % name.replace(" ", "+")}
+                 for role, name in FONT_FAMILIES.items()},
+}
+
+
+class Fixture(d13.Fixture):
+    """The D13 run fixture, plus this suite's own run font map (D13FU2-A5)."""
+
+    def build(self):
+        super().build()
+        self.write("font-action-plan/font-map.json", FONT_MAP)
+
+
 REASON = "The second angle speaks to time, not money."
 NUMBER = "registration"
 APPROVED_B0 = [

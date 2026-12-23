@@ -321,7 +321,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "fcaede5419c8abd4601e8784bdc01207914a4541d8139313fd1ebdf83947f4ec"
+   "tree": "545d40db2a2f440fbb5d7b73f69883bbb3913737bed8688591bff759ae9ad48b"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -329,7 +329,7 @@
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "e8a410789836ddcebad9a55e37f9fa3d10e1d30fa3e8a674c63087f9efc4c3f9"
+   "tree": "88837dfc64602e3f145dcc9e4eb86bba870eb501aca9cabf6eb7b7dd9eceba9e"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
@@ -377,7 +377,7 @@
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "28c47517578d7a67526b1bfab96c19a043940c17b43fa1bbec264b8453c6b028"
+   "tree": "d6ba2dcebc83507ff45dd59fb5c49ed8ad5d8b663e1df2d6d198010f36df34ba"
   }
  }
 }
