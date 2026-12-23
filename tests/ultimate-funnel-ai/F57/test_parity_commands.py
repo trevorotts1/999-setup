@@ -38,11 +38,11 @@ SAME_NEEDS = {
     "Plan Search ads": ("ads.plan_search",),
     "The chooser: one address that sends each visitor to the right page": ("chooser.build",),
     "Decide a test": ("test.decide",),
+    "Plan and check the page set": ("pages.plan", "pages.check_set"),
+    "The one-question quiz": ("quiz.build", "quiz.install", "quiz.publish"),
 }
 # What every other row stands on. Only a row whose by-itself cell says "Not there" has none.
 OTHER_NEEDS = {
-    "Plan and check the page set": ("pages.plan", "pages.check_set"),
-    "The one-question quiz": ("quiz.build", "quiz.install", "quiz.publish"),
     "Finish a campaign": ("finish.end", "finish.promote"),
     "Install the snapshot": ("snapshot.plan", "snapshot.install"),
     "Saying yes": ("approval.ask",),
