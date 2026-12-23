@@ -63,8 +63,10 @@ Exit codes: `0` done; `2` usage; `3` stepped aside (paired mode); `4` refused, n
 - `ask`, `decide`, `revoke`, `consume`, `check`, `pending` for the local flow.
 
 `owner.show_campaign(records, client_id, run_id, ...)` takes any reader with F04's read calls
-(`find`, `get`, `events`). `owner.FileRecords` reads the local `stored/records.json` and
-`stored/events.json` used by the standalone view until F57 wires the engine store.
+(`find`, `get`, `events`). In claude-nine by itself, `standalone/cli.py show` passes the engine's
+own store, `store.sqlite3` in the data folder (F57). `owner.FileRecords` reads the two plain
+files `stored/records.json` and `stored/events.json` under the same data folder, which
+`owner/cli.py show` reads; the engine does not write them.
 
 ## Where the files live
 
