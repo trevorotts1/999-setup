@@ -69,6 +69,24 @@ BRAND = {
     },
 }
 WARM_BRAND = dict(BRAND, page_design_rules=["A warm community feeling for a small circle."])
+FONT_FAMILIES = {"display": "Playfair Display", "body": "Source Sans 3", "accent": "Jost"}
+FONT_MAP = {
+    "fonts": dict(FONT_FAMILIES),
+    "families": {role: {"family": name, "css2_request":
+                        "https://fonts.googleapis.com/css2?family=%s&display=swap" % name.replace(" ", "+")}
+                 for role, name in FONT_FAMILIES.items()},
+}
+# D13FU3: the same map in the shape the font map schema shows, each family with its fall-back stack.
+FALLBACK_STACKS = {
+    "display": ["Playfair Display", "Georgia", "Times New Roman", "serif"],
+    "body": ["Source Sans 3", "Verdana", "Geneva", "sans-serif"],
+    "accent": ["Jost", "Trebuchet MS", "sans-serif"],
+}
+STACKED_FONT_MAP = {
+    "fonts": dict(FONT_MAP["fonts"]),
+    "families": {role: dict(FONT_MAP["families"][role], fallback_stack=list(FALLBACK_STACKS[role]))
+                 for role in ("display", "body", "accent")},
+}
 SPEC = {}
 for _form in ("standard", "long-form"):
     SPEC[_form] = json.loads((SKILL / "references" / "copy-specs" / ("%s-v6.json" % _form))
@@ -238,6 +256,7 @@ class Fixture:
                 manuscript += ["**[CTA BUTTON: %s]**" % button["label"],
                                "[CTA MICROCOPY: %s]" % button["reassurance"]]
         self.write("copy/internal-manuscript.md", "\n\n".join(manuscript) + "\n")
+        self.write("font-action-plan/font-map.json", FONT_MAP)
         self.write("image-map-upload/image-map.json",
                    {"images": self.map_entries,
                     "brand_assets": [self.logo_entry()]})
@@ -662,6 +681,215 @@ class MissingThingsStopTheBuild(CleanBuild):
         self.assertIn("section 6", message)
 
 
+# ---- D13FU2: the assembled page loads its fonts from the run's font map ---------------------------
+class PageFontsFromTheRun(CleanBuild):
+    def brand_with_missing_fonts(self, policy="derive-document", missing=("display", "body", "accent")):
+        brand = copy.deepcopy(BRAND)
+        brand["fonts"] = {role: ("CLIENT_MUST_SUPPLY" if role in missing else BRAND["fonts"][role])
+                          for role in ("display", "body", "accent")}
+        brand["font_policy"] = {"when_brand_fonts_missing": policy}
+        return brand
+
+    def font_map_lines(self):
+        return ['@import url("%s");' % FONT_MAP["families"][role]["css2_request"]
+                for role in ("display", "body", "accent")]
+
+    def edit_font_map(self, fixture, change):
+        path = fixture.root / "font-action-plan" / "font-map.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        change(doc)
+        path.write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_d13fu2_a6_the_style_part_starts_with_the_font_map_import_lines(self):
+        fixture = self.make()
+        built = fixture.built()
+        style = built["parts"][0]
+        lines = self.font_map_lines()
+        self.assertEqual("style", style["kind"])
+        self.assertTrue(style["html"].startswith("<style>\n" + "\n".join(lines) + "\n"))
+        page = built["files"][assemble.PASTE_FILE]
+        style_body = page.split("<style>\n", 1)[1]
+        self.assertEqual(style_body.splitlines()[:len(lines)], lines)
+        self.assertLess(page.index("@import url("), page.index(":root"))
+
+    def test_d13fu2_a6_a_brand_with_no_fonts_under_derive_document_carries_the_font_map_families(self):
+        fixture = self.make(brand=self.brand_with_missing_fonts())
+        style = fixture.built()["parts"][0]["html"]
+        for role in ("display", "body", "accent"):
+            self.assertIn('--sl-font-%s: "%s";' % (role, FONT_FAMILIES[role]), style)
+        self.assertNotIn("CLIENT_MUST_SUPPLY", style)
+
+    def test_d13fu2_a3_only_the_missing_role_is_taken_from_the_font_map(self):
+        fixture = self.make(brand=self.brand_with_missing_fonts(missing=("accent",)))
+        style = fixture.built()["parts"][0]["html"]
+        self.assertIn('--sl-font-display: "%s";' % BRAND["fonts"]["display"], style)
+        self.assertIn('--sl-font-body: "%s";' % BRAND["fonts"]["body"], style)
+        self.assertIn('--sl-font-accent: "%s";' % FONT_FAMILIES["accent"], style)
+
+    def test_d13fu2_a3_without_derive_document_a_missing_font_is_not_taken_and_the_role_is_named(self):
+        fixture = self.make(brand=self.brand_with_missing_fonts(policy="require-client"))
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        message = str(caught.exception)
+        self.assertIn("display", message)
+        self.assertIn("font", message)
+
+    def test_d13fu2_a6_a_missing_font_map_stops_the_build_naming_the_file(self):
+        fixture = self.make()
+        (fixture.root / "font-action-plan" / "font-map.json").unlink()
+        before = sorted(str(p.relative_to(fixture.root)) for p in fixture.root.rglob("*"))
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        message = str(caught.exception)
+        self.assertIn("font map", message)
+        self.assertIn("font-action-plan", message)
+        self.assertIn("font-map.json", message)
+        self.assertEqual(sorted(str(p.relative_to(fixture.root)) for p in fixture.root.rglob("*")), before)
+
+    def test_d13fu2_a6_a_role_with_no_font_stops_the_build_naming_the_role(self):
+        fixture = self.make(brand=self.brand_with_missing_fonts())
+        self.edit_font_map(fixture, lambda doc: doc["fonts"].pop("accent"))
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        self.assertIn("accent", str(caught.exception))
+
+    def test_d13fu2_a2_a_font_request_outside_google_fonts_css2_stops_the_build_naming_the_role(self):
+        fixture = self.make()
+        self.edit_font_map(fixture, lambda doc: doc["families"]["body"].update(
+            css2_request="https://example.test/font.css"))
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        message = str(caught.exception)
+        self.assertIn("body", message)
+        self.assertIn("css2_request", message)
+
+
+# ---- D13FU3: every page font carries its fall-back family from the run's font map ----------------
+class PageFontFallbacks(CleanBuild):
+    def stacked(self, **options):
+        fixture = self.make(**options)
+        fixture.write("font-action-plan/font-map.json", STACKED_FONT_MAP)
+        return fixture
+
+    def brand_missing_all(self):
+        brand = copy.deepcopy(BRAND)
+        brand["fonts"] = {role: "CLIENT_MUST_SUPPLY" for role in ("display", "body", "accent")}
+        brand["font_policy"] = {"when_brand_fonts_missing": "derive-document"}
+        return brand
+
+    def edit_map(self, fixture, change):
+        path = fixture.root / "font-action-plan" / "font-map.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        change(doc)
+        path.write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_d13fu3_a1_page_css_writes_each_font_variable_with_its_roles_fallback_stack(self):
+        fixture = self.stacked()
+        reads, real = [], assemble._read_json
+
+        def counted(path, what):
+            reads.append(what)
+            return real(path, what)
+
+        with mock.patch.object(assemble, "_read_json", counted):
+            style = fixture.built()["parts"][0]["html"]
+        self.assertIn('--sl-font-display: "Fixture Serif", "Playfair Display", Georgia, "Times New Roman", serif;',
+                      style)
+        self.assertIn('--sl-font-body: "Fixture Sans", "Source Sans 3", Verdana, Geneva, sans-serif;', style)
+        self.assertIn('--sl-font-accent: "Fixture Script", Jost, "Trebuchet MS", sans-serif;', style)
+        self.assertEqual(1, sum("font map" in what for what in reads), reads)
+
+    def test_d13fu3_a2_no_font_family_rule_reads_a_variable_without_a_fallback_family(self):
+        for missing in (False, True):
+            with self.subTest(missing_brand_fonts=missing):
+                page = self.stacked(brand=self.brand_missing_all() if missing else None
+                                    ).built()["files"][assemble.PAGE_FILE]
+                self.assertEqual(0, len(re.findall(r"font-family:\s*var\(--sl-font-[a-z]+\)\s*;", page)))
+                rules = re.findall(r"font-family:\s*var\((?:--sl-font-[a-z]+)[^;]*\);", page)
+                self.assertEqual(21, len(rules))
+                first = FONT_FAMILIES["display"] if missing else BRAND["fonts"]["display"]
+                self.assertIn('font-family: var(--sl-font-display, "%s", ' % first, page)
+
+    def test_d13fu3_a4_a_font_map_without_a_fallback_stack_writes_the_family_alone(self):
+        style = self.make().built()["parts"][0]["html"]  # the fixture map carries no fallback_stack
+        for role, family in BRAND["fonts"].items():
+            self.assertIn('--sl-font-%s: "%s";' % (role, family), style)
+
+    def test_d13fu3_a4_the_family_is_written_once_when_the_stack_already_carries_it(self):
+        style = self.stacked(brand=self.brand_missing_all()).built()["parts"][0]["html"]
+        self.assertIn('--sl-font-display: "Playfair Display", Georgia, "Times New Roman", serif;', style)
+        self.assertIn('--sl-font-body: "Source Sans 3", Verdana, Geneva, sans-serif;', style)
+        self.assertIn('--sl-font-accent: "Jost", "Trebuchet MS", sans-serif;', style)
+        for role in ("display", "body", "accent"):
+            value = re.search(r"--sl-font-%s: ([^;]+);" % role, style).group(1)
+            self.assertEqual(1, value.count('"%s"' % FONT_FAMILIES[role]), value)
+
+    def test_d13fu3_a4_a_family_named_later_in_the_stack_is_not_repeated(self):
+        resolution = assemble.tokens.resolve_tokens(BRAND, foundation=True)
+        css = assemble.tokens.page_css(resolution, {
+            "display": ["Georgia", "Fixture Serif", "serif"],
+            "body": ["Verdana", "sans-serif"],
+            "accent": ["Trebuchet MS", "sans-serif"],
+        })
+        self.assertIn('--sl-font-display: "Fixture Serif", Georgia, serif;', css)
+        self.assertIn('--sl-font-body: "Fixture Sans", Verdana, sans-serif;', css)
+        self.assertIn('--sl-font-accent: "Fixture Script", "Trebuchet MS", sans-serif;', css)
+
+    def test_d13fu3_a4_a_font_map_value_cannot_break_out_of_the_style_part(self):
+        bad_stacks = [
+            'Georgia; } </style><script>alert(1)</script>',
+            'Evil"Font',
+            'Back\\slash',
+            "Two\nLines",
+            "Semi;colon",
+        ]
+        for bad in bad_stacks:
+            with self.subTest(bad=bad):
+                fixture = self.stacked()
+                self.edit_map(fixture, lambda doc, bad=bad:
+                              doc["families"]["display"].update(fallback_stack=[bad]))
+                with self.assertRaises(assemble.BuildError) as caught:
+                    fixture.built()
+                message = str(caught.exception)
+                self.assertIn("display", message)
+                self.assertIn("fallback_stack", message)
+
+    def test_d13fu3_a4_a_font_map_family_name_cannot_break_out_of_the_style_part(self):
+        fixture = self.stacked(brand=self.brand_missing_all())
+        self.edit_map(fixture, lambda doc: doc.update(
+            fonts={"display": "Bad</style>Face", "body": "Source Sans 3", "accent": "Jost"}))
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        message = str(caught.exception)
+        self.assertIn("display", message)
+        self.assertIn("style", message)
+
+    def test_d13fu3_a4_a_font_request_cannot_break_out_of_the_style_part(self):
+        for bad in ('https://fonts.googleapis.com/css2?family=X"); } </style><script>',
+                    "https://fonts.googleapis.com/css2?family=X'&display=swap",
+                    'https://fonts.googleapis.com/css2?family=X\\&display=swap'):
+            with self.subTest(bad=bad):
+                fixture = self.stacked()
+                self.edit_map(fixture, lambda doc, bad=bad: doc["families"]["body"].update(css2_request=bad))
+                with self.assertRaises(assemble.BuildError) as caught:
+                    fixture.built()
+                message = str(caught.exception)
+                self.assertIn("body", message)
+                self.assertIn("css2_request", message)
+
+    def test_d13fu3_a4_a_malformed_fallback_stack_stops_the_build_naming_the_role(self):
+        for bad in ("Georgia, serif", {"first": "Georgia"}, [1], ["Georgia", ""], 7):
+            with self.subTest(bad=bad):
+                fixture = self.stacked()
+                self.edit_map(fixture, lambda doc, bad=bad:
+                              doc["families"]["accent"].update(fallback_stack=bad))
+                with self.assertRaises(assemble.BuildError) as caught:
+                    fixture.built()
+                message = str(caught.exception)
+                self.assertIn("accent", message)
+                self.assertIn("fallback_stack", message)
+
+
 # ---- D13-A5 --------------------------------------------------------------------------------------
 class FragmentSkill6Accepts(CleanBuild):
     def test_a5_paste_ready_is_a_fragment_with_media_addresses_and_no_card_field(self):
@@ -705,6 +933,40 @@ class FragmentSkill6Accepts(CleanBuild):
             fixture.built()
         self.assertIn("Convert & Flow media address", str(caught.exception))
         self.assertIn("IMG-001", str(caught.exception))
+
+    # D13FU1-A2 / D13FU1-A3: the media-address rule starts at /msgsndr/ and requires https.
+    MEDIA_ADDRESSES = {
+        "https://storage.googleapis.com/msgsndr/fixture-location/media/IMG-001.png": True,
+        "//storage.googleapis.com/msgsndr/loc123/media/hero.png": True,
+        "https://storage.googleapis.com/other-bucket/msgsndr/a.png": False,
+        "https://storage.googleapis.com/other/x.png": False,
+        "http://storage.googleapis.com/msgsndr/loc123/media/hero.png": False,
+        "https://storage.googleapis.com/msgsndr": False,
+        "https://images.leadconnectorhq.com/media/hero.png": True,
+        "//images.leadconnectorhq.com/x.png": True,
+        "https://media.example.test/fixture/IMG-001.png": False,
+        "https://evil.example/msgsndr/a.png": False,
+        "data:image/png;base64,AAAA": False,
+        "": False,
+    }
+
+    def test_d13fu1_a2_the_assembler_and_skill_6_apply_one_media_address_rule(self):
+        for address, expected in self.MEDIA_ADDRESSES.items():
+            self.assertEqual(assemble._is_ghl_media_url(address),
+                             ghl_rest_canvas.is_ghl_media_url(address), address)
+            self.assertEqual(assemble._is_ghl_media_url(address), expected, address)
+
+    def test_d13fu1_a3_a_msgsndr_path_below_another_gcs_bucket_stops_the_build_by_name(self):
+        fixture = self.make()
+        map_path = fixture.root / "image-map-upload" / "image-map.json"
+        data = json.loads(map_path.read_text(encoding="utf-8"))
+        entry = data["images"][0]
+        entry["ghl_media_url"] = "https://storage.googleapis.com/other-bucket/msgsndr/a.png"
+        map_path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(assemble.BuildError) as caught:
+            fixture.built()
+        self.assertIn("Convert & Flow media address", str(caught.exception))
+        self.assertIn(entry["id"], str(caught.exception))
 
 
 # ---- D13-A6 --------------------------------------------------------------------------------------

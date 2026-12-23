@@ -545,5 +545,21 @@ class StandaloneRegistration(unittest.TestCase):
         self.assertNotIn("openclaw", json.dumps(manifest).lower())
         self.assertTrue(os.path.isdir(os.path.join(ROOT, "tests", "ultimate-funnel-ai", "F57")))
 
+
+class HelperPins(unittest.TestCase):
+    def test_every_vendored_helper_equals_its_pin(self):
+        spec = importlib.util.spec_from_file_location(
+            "helper_deps", os.path.join(ROOT, "installer-registration", "helper-deps.py"))
+        deps = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(deps)
+        helpers = load("installer-registration/helper-dependencies.json")["helpers"]
+        self.assertEqual({row[1] for row in deps.HELPER_SPECS}, {h["name"] for h in helpers})
+        for helper in helpers:
+            with self.subTest(helper=helper["name"]):
+                folder = os.path.join(ROOT, "installer-registration", "helpers", helper["name"])
+                self.assertEqual(helper["treeSha256"], deps.tree_hash(folder),
+                                 "run installer-registration/helper-deps.py repin and commit the manifest")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
