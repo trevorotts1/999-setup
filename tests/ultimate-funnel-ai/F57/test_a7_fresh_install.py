@@ -36,7 +36,7 @@ class RegistrationFiles(unittest.TestCase):
         self.assertEqual(25, len(comps["components"]))
         self.assertIn("(25;", comps["generatedBy"])
         self.assertEqual(list(comps["components"]), names)
-        self.assertEqual("2.0.18", comps["components"]["48-facebook-ad-generator"][0]["version"])
+        self.assertEqual("v2.0.18", comps["components"]["48-facebook-ad-generator"][0]["version"])
         pieces = comps["components"]["ultimate-funnel-ai"][0]["standalone"]["pieces"]
         self.assertEqual({"N01", "N02", "N03"}, set(pieces))
         for piece in pieces.values():

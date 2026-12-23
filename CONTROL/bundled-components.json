@@ -263,7 +263,7 @@
     ],
     "48-facebook-ad-generator": [
       {
-        "version": "2.0.18",
+        "version": "v2.0.18",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/48-facebook-ad-generator",
