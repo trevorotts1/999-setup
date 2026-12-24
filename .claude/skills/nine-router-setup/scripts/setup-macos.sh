@@ -698,10 +698,11 @@ cron_privacy_check() {
 #                          changes: the installed copy is only reported UPDATER_STALE
 #                          (exit 5 under --check; APPLY delivered, so it exits 0).
 #
-# Unlike link_one_skill: NO backup dir, NO moving or deleting anything (the one
-# exception is unlinking a stale symlink itself under --repair-links, which never
-# touches its target, and removing the one temp file a --refresh-updater run
-# itself created when its rename fails - that file never existed before). A real
+# Unlike link_one_skill: NO backup dir, NO moving or deleting anything (the
+# exceptions: unlinking a stale symlink itself under --repair-links, which never
+# touches its target; unlinking the second signature-presentation link, below; and
+# removing the one temp file a --refresh-updater run itself created when its
+# rename fails - that file never existed before). A real
 # skill dir is refreshed file by file in place.
 # nine-router-setup itself is excluded from the sync: it is the installer, and
 # replacing it is exactly what must not happen on these boxes. It is NEVER
@@ -758,6 +759,8 @@ so_print_paths() {
     "    <skills root>/<bundled skill>/** - add or refresh files; existing skills roots only" \
     "    skills roots considered: \$CLAUDE_CONFIG_DIR/skills, ~/.claude/skills, ~/.claude-nine/skills," \
     "      ~/.codex/skills, ~/.agents/skills (each only if it already exists; never created)" \
+    "    <skills root>/51-signature-presentation - removed when it is a link and signature-presentation is in place;" \
+    "      it is a second copy of that plugin. A real folder and the link's target are never touched" \
     "[skills-only] WILL NOT touch:" \
     "    9Router: ~/.9router (settings, database), the router process, its port, providers, combos, keys" \
     "    claude-nine: ~/.local/bin/claude-nine, claude-codex, claude-code-lib.sh, get-9router-key.sh," \
@@ -1249,6 +1252,17 @@ $d
       t_new=$((t_new + SO_NEW)); t_chg=$((t_chg + SO_CHG)); t_same=$((t_same + SO_SAME)); t_skip=$((t_skip + SO_SKP)); t_stale=$((t_stale + SO_STALE)); t_mode=$((t_mode + SO_MODE)); t_fail=$((t_fail + SO_FAIL))
       printf '  %-5s %s: %d new, %d changed, %d unchanged, %d skipped, %d stale, %d mode drift\n' "$verb" "$s" "$SO_NEW" "$SO_CHG" "$SO_SAME" "$SO_SKP" "$SO_STALE" "$SO_MODE"
     done < <(bundled_skills | grep -v -x nine-router-setup || true)
+
+    # One plugin copy per host: this link is the signature-presentation plugin under a second folder name.
+    if [ -L "$d/51-signature-presentation" ] && [ -f "$d/signature-presentation/.claude-plugin/plugin.json" ]; then
+      if [ "$check" = 1 ]; then
+        printf '  WOULD UNLINK %s: second copy of the signature-presentation plugin; its target is left untouched\n' "$d/51-signature-presentation"
+      elif rm -f "$d/51-signature-presentation"; then
+        printf '  UNLINKED %s: second copy of the signature-presentation plugin; its target was left untouched\n' "$d/51-signature-presentation"
+      else
+        printf '  ERROR could not unlink %s\n' "$d/51-signature-presentation"; t_fail=$((t_fail + 1))
+      fi
+    fi
 
     # nine-router-setup is excluded from the sync (it is the installer) but is
     # NEVER silently excluded from the report: an installed copy that differs
