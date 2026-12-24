@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "37c02ecb8a92840e94ab1b4a39c0a9c61e974ea8",
+  "commit": "408f9c5e9fdad2e89cf46b7ceba0faee2bd7a995",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.1"
+  "version": "1.0.2"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "f912ea6563bdec0679cdbbee31a88cd55fbe1332b41ff75b205da844417e4c8c",
