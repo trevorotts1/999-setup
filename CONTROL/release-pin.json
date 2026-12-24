@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-24-569a736",
-  "tested_at": "2026-12-24T14:01:07Z",
-  "tested_commit": "569a736e0ff0c4016192189a4959bbd2efddad5a",
+  "pin_id": "n999-2026-12-24-f5319fa",
+  "tested_at": "2026-12-24T13:06:52Z",
+  "tested_commit": "f5319faf65272df2005238907547422804cd081f",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -11,7 +11,7 @@
   "skills": {
     "nine-router-setup": {
       "version": "1.29.0",
-      "digest": "sha256:8b44d77ae5de1ebb5e270ca3e09c7bfb5fc9997e3d27a6fdfef976154fbdd627"
+      "digest": "sha256:346db482147e2cce2f5646c4e54a97188d0ca1f21c4792611810548e503e6f4b"
     },
     "spec-protocol": {
       "version": "2.0.0",
@@ -47,11 +47,11 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.235",
-      "digest": "sha256:442edb2afa97cfc652da285a76338e16a1763963d6f28473ffbb43329d0de02d"
+      "digest": "sha256:cb1f249b805a1d5cdee2f76a7de83c931c90f1543d5bac3dad8463254103df9e"
     },
     "drama-studio": {
       "version": "2.7.49",
-      "digest": "sha256:4edb9fbf9868d2258a83dc132ce574cc21a4ecd15c1c6ce45a852c5a9042738d"
+      "digest": "sha256:a973d84d60e2807db15cc1b041116a30816e380d7f91cd63d463a02d6416c937"
     },
     "council-of-wise-elders": {
       "version": "1.0.80",
