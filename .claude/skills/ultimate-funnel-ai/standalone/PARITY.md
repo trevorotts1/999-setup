@@ -31,7 +31,7 @@ This is the honest picture; a test fails when the skill's own text promises more
 | The app (phase two) | Same: once Funnel Studio is turned on for the company, its campaign commands go to the app. Until then the work is done in chat | Different: once Funnel Studio is turned on for the company, claude-nine opens it, hands it a page to build and says what it finished, through Command Center (`studio/README.md`). Until then the work is done in chat | Not there: claude-nine reaches Funnel Studio only through Command Center, and there is none here. It says the app is not turned on and does the work in chat |
 
 The claude-nine by itself column is true of the installed copy: its engine is the F60 composition, brought
-by `pack.py engine`, and it answers the same 74 live commands as OpenClaw
+by `pack.py engine`, and it answers the same 75 live commands as OpenClaw
 (`tests/ultimate-funnel-ai/F57/test_parity_commands.py`). Every row that still differs says how in plain
 words.
 

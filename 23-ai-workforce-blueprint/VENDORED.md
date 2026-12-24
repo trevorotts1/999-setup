@@ -4,11 +4,11 @@ Only the department registry is vendored; this 999 package does not ship the
 rest of `23-ai-workforce-blueprint`.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `ufa/build` of onboarding, not yet on its main (`revendor_department_map` in `scripts/pins-follow.py`)
-- Source commit: `408f9c5e9fdad2e89cf46b7ceba0faee2bd7a995`
-- Git blob: `6c7043e0c3731b0a0356623b2516dac2af0735ae`
-- SHA-256: `e9701b90094c71eaab9c5c070989d9f0de71302b2df4945b6e05c80197a6d8cf`
-- Divergence: none; the map is byte-identical to onboarding at the source commit above.
+- Source ref: `origin/main` of onboarding (`scripts/pins-follow.py --bump`)
+- Source commit: `e0e3e312bd7d3e739e21afbc78d001e1d1bf84ee`
+- Git blob: `567206e6df3bf40bd656ace2d5d04b4f2966a274`
+- SHA-256: `400558a4d3fab3d03a966bacbffea7fbb16c2b99c6fb3ee80a04aa3a21169678`
+- Divergence: none; the map is byte-identical to onboarding main at the source commit above.
 - Entries: 81 (skill numbers 01 through 86; the archived skills are no longer
   shipped, as in the source), including `signature-downsell`,
   `signature-thank-you` and `black-friday-launcher`

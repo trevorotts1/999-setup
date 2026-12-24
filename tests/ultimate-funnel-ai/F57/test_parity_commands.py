@@ -111,8 +111,8 @@ class ParityCommands(unittest.TestCase):
     def test_a2_the_live_command_list_equals_the_onboarding_composition(self):
         manifest = json.loads((S.STANDALONE / "pack-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["engine"]["commit"], self.fixture["commit"])
-        self.assertEqual(74, self.fixture["count"])
-        self.assertEqual(74, len(self.fixture["commands"]))
+        self.assertEqual(75, self.fixture["count"])
+        self.assertEqual(75, len(self.fixture["commands"]))
         self.assertEqual(self.fixture["commands"], self.live)
 
     def test_a2_the_twenty_missing_names_are_all_live(self):
@@ -123,8 +123,8 @@ class ParityCommands(unittest.TestCase):
     def test_a2_every_table_action_and_the_composition_commands_are_live(self):
         table = sorted(tables.actions())
         self.assertEqual(table, sorted(name for name in self.live if name in tables.actions()))
-        self.assertEqual(74, len(self.live))
-        self.assertEqual(74 - len(table), len([name for name in self.live if name not in tables.actions()]))
+        self.assertEqual(75, len(self.live))
+        self.assertEqual(75 - len(table), len([name for name in self.live if name not in tables.actions()]))
         self.assertEqual(self.live, sorted(set(self.live)))
 
     def test_a3_the_engine_copy_holds_the_composition_and_not_the_other_host(self):
