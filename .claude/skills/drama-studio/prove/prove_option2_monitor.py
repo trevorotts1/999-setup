@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # prove_option2_monitor.py — the runnable proof for the Drama Studio Option-2 monitor (U14).
 #
-# It exercises the REAL studio_check.py in throwaway state folders under /tmp and, for every
+# Nothing starts the monitor by itself any more (R-POP-1): the first check proves that and runs
+# test_ds_u01.py, the unit test for the removed pop-up, so the workflow that lists this file runs it.
+#
+# It exercises the REAL studio_check.py in throwaway state folders and, for every
 # check, ALSO runs a planted-bad copy carrying exactly that one defect. A check only counts
 # when the real run passes AND the planted-bad run is caught; a plant that stays green is
 # vacuous and the prover exits 2.
@@ -58,8 +61,7 @@ def child_env(**kw):
     for k in ("CLAUDE_PLUGIN_ROOT", "DRAMA_STUDIO_SKILL_ROOT", "DRAMA_STUDIO_FAKE",
               "DRAMA_STUDIO_FAKE_LINE", "DRAMA_STUDIO_FAKE_DELAY", "DRAMA_STUDIO_FAKE_ERROR",
               "DRAMA_STUDIO_FAKE_CALLS", "DRAMA_STUDIO_FAKE_PAIR", "DRAMA_STUDIO_FAKE_OPTION",
-              "DRAMA_STUDIO_URL", "DRAMA_STUDIO_DESKTOP_CMD", "DRAMA_STUDIO_OPTION",
-              "DRAMA_STUDIO_SKILL_LOCAL_PERMS"):
+              "DRAMA_STUDIO_URL", "DRAMA_STUDIO_OPTION", "DRAMA_STUDIO_SKILL_LOCAL_PERMS"):
         e.pop(k, None)
     e["DRAMA_STUDIO_FAKE"] = "1"
     # a planted-bad copy lives outside the skill folder: point the root at the real one so the
@@ -128,42 +130,28 @@ def fallback_words(out):
 
 
 # ---------------------------------------------------------------- checks
-def monitor_entries(path):
-    """The monitors array at `path`, or a reason it is not a valid U14 watcher file."""
-    try:
-        data = json.loads(read(path))
-    except Exception as exc:
-        return None, "not JSON: %s" % exc
-    if not isinstance(data, list) or not data:
-        return None, "not a non-empty array"
-    for entry in data:
-        if not isinstance(entry, dict):
-            return None, "an entry is not an object"
-        for key in ("name", "command", "description"):
-            if not entry.get(key):
-                return None, "an entry is missing %s" % key
-        if "studio_check.py" not in entry["command"] or "--watch" not in entry["command"]:
-            return None, "an entry does not run studio_check.py --watch"
-        if entry.get("when", "always") != "always":
-            return None, "an entry is not armed at session start"
-    return data, ""
+def starts_by_itself(skill):
+    """The one file a session arms a watcher from."""
+    return os.path.exists(os.path.join(skill, "monitors", "monitors.json"))
 
 
-def check_monitor_manifest():
-    """U14 (delivery): monitors/monitors.json is the armed Option-2 watcher line."""
-    path = os.path.join(SKILL, "monitors", "monitors.json")
-    entries, why = monitor_entries(path)
-    real_ok = entries is not None
+def check_nothing_starts():
+    """R-POP-1: no monitors.json ships, and the pop-up's own unit test passes for this skill."""
+    test = os.path.join(SKILL, "prove", "test_ds_u01.py")
+    p = subprocess.run([PY, test], capture_output=True, text=True, timeout=600)
+    if p.returncode:
+        print(p.stdout + p.stderr)
+    real_ok = not starts_by_itself(SKILL) and p.returncode == 0
 
-    bad = os.path.join(TMP, "monitors-bad.json")
-    with open(bad, "w", encoding="utf-8") as fh:
-        json.dump([{"name": "drama-studio-option2"}], fh)      # no command, no description
-    bad_entries, _ = monitor_entries(bad)
-    planted_caught = bad_entries is None
+    bad = os.path.join(TMP, "armed-skill")
+    os.makedirs(os.path.join(bad, "monitors"))
+    with open(os.path.join(bad, "monitors", "monitors.json"), "w", encoding="utf-8") as fh:
+        fh.write("[]")
+    planted_caught = starts_by_itself(bad)
 
-    return say(real_ok and planted_caught, "monitor-manifest",
-               "%s=%s | planted missing-command caught=%s"
-               % (os.path.relpath(path, SKILL), real_ok, planted_caught))
+    return say(real_ok and planted_caught, "nothing-starts-by-itself",
+               "no monitors.json and test_ds_u01.py exit %d=%s | planted monitors.json caught=%s"
+               % (p.returncode, real_ok, planted_caught))
 
 
 def check_option_handling():
@@ -304,8 +292,8 @@ def check_skill_local_only():
     stray = walk_names(SKILL, SETTINGS_NAME)
     no_stray = stray == []
 
-    named = [rel for rel in ("studio_check.py", "studio.py", "monitors/monitors.json")
-             if "settings.json" in code_lines(read(os.path.join(SKILL, *rel.split("/"))))]
+    named = [rel for rel in ("studio_check.py", "studio.py")
+             if "settings.json" in code_lines(read(os.path.join(SKILL, rel)))]
     scripts_clean = named == []
 
     # planted controls: a stripped allowed-tools line, a planted settings file, and a real
@@ -336,7 +324,7 @@ def check_skill_local_only():
 
 
 CHECKS = [
-    check_monitor_manifest,
+    check_nothing_starts,
     check_option_handling,
     check_watch_dedup,
     check_claimed_state,
@@ -369,7 +357,7 @@ def main(argv):
         if not os.path.isfile(p):
             print("PROVER cannot run: missing %s" % p, file=sys.stderr)
             return 3
-    TMP = tempfile.mkdtemp(prefix="%s-%s-" % (BOX, UNIT), dir="/tmp")
+    TMP = tempfile.mkdtemp(prefix="%s-%s-" % (BOX, UNIT))
     PLANTED = os.path.join(TMP, "planted")
     os.makedirs(PLANTED, exist_ok=True)
     print("prover skill: %s" % SKILL)
