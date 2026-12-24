@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-24-3282737",
-  "tested_at": "2026-12-24T09:50:05Z",
-  "tested_commit": "3282737cf7c2bf185788a0866db70fb1e0ceaf91",
+  "pin_id": "n999-2026-12-24-5adc6f3",
+  "tested_at": "2026-12-24T09:51:45Z",
+  "tested_commit": "5adc6f3ba48d9b44d275c710728034681e3b3920",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.235",
-      "digest": "sha256:118d847282f743f2454ba8847659b814c7007cbed57bf6c47959b5bca6244b8b"
+      "digest": "sha256:bda7ddbab2cf1ce68684e0945de0040be274fd357ff594b05bdc3e930ff77326"
     },
     "drama-studio": {
       "version": "2.7.49",
