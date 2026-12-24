@@ -2,8 +2,10 @@
 import os
 import shutil
 import sqlite3
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import support as S
 from standalone.nine_host import ClaudeNineHost
@@ -70,6 +72,22 @@ class HostDetails(unittest.TestCase):
         self.assertEqual("deepseek-chain", chosen.model_connection("writer")["model"])
         self.assertIsNone(host.model_connection("no-such-role"))
         self.assertEqual("sonnet", ClaudeNineHost(self.dir, settings={}).model_connection("writer")["model"])
+
+    def test_a9_a_child_finds_the_packages_the_installer_put_in_its_own_folder(self):
+        """A Pillow stand-in that is only there, by default and where OC_PYDEPS_DIR says."""
+        host = ClaudeNineHost(self.dir / "data", settings=S.settings())
+        home = {"HOME": str(self.dir), "USERPROFILE": str(self.dir), "OC_PYDEPS_DIR": ""}
+        default = self.dir / ".claude" / "pydeps" / "py{}.{}".format(*sys.version_info[:2])
+        named = self.dir / "named"
+        for folder, machine in ((default, home), (named, {**home, "OC_PYDEPS_DIR": str(named)})):
+            with self.subTest(folder.name), mock.patch.dict(os.environ, machine):
+                path = [sys.executable, "-c", "import os; print(os.environ['PYTHONPATH'])"]
+                self.assertEqual(str(S.ENGINE), host.run_child(path)["output"].strip())
+                folder.mkdir(parents=True)
+                (folder / "PIL.py").write_text("")
+                child = host.run_child([sys.executable, "-c", "import PIL; print(PIL.__file__)"])
+                self.assertEqual(str(folder / "PIL.py"), child["output"].strip(), child["error_output"])
+                self.assertEqual(os.pathsep.join([str(S.ENGINE), str(folder)]), host.run_child(path)["output"].strip())
 
     def test_a9_it_names_no_openclaw_path(self):
         source = (S.STANDALONE / "nine_host.py").read_text()

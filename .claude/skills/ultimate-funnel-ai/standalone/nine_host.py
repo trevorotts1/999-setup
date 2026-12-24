@@ -145,7 +145,10 @@ class ClaudeNineHost:
         pictures = self.skill_folder(74)
         env["KIE_LIVE_ADAPTER_PATH"] = os.path.join(pictures, "scripts", "kie_live_adapter.py") if pictures else ""
         # The shared Version B builder reads the engine's contracts, and looks for them only beside itself.
-        env["PYTHONPATH"] = str(ENGINE)
+        # setup-macos.sh and setup-windows.ps1 put Pillow in a folder of its own, which a child finds only when told.
+        packages = os.environ.get("OC_PYDEPS_DIR") or os.path.join(
+            os.path.expanduser("~"), ".claude", "pydeps", "py%d.%d" % sys.version_info[:2])
+        env["PYTHONPATH"] = os.pathsep.join([str(ENGINE), *([packages] if os.path.isdir(packages) else [])])
         env.update(environment or {})
         env.update(given)
         try:
