@@ -24,3 +24,7 @@ signature-order-form
 signature-upsell
 email-engine
 signature-presentation
+ultimate-funnel-ai
+# Last in the list: the standalone pack's pieces, shipped with ultimate-funnel-ai (F57):
+# caf (N01), the person's yes and show my campaign (N02), scheduled checks (N03).
+48-facebook-ad-generator

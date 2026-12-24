@@ -18,6 +18,11 @@
  * already used by these components, not client brand data.
  */
 
+/* The web copies' <picture> wrapper has no box, so each section's rules for its photo still place the photo. */
+picture:has(> img[data-image-slot]) {
+  display: contents;
+}
+
 /* ---------- Branded interest popup (doc 16 section 1, doc 07 section 4) */
 
 .sl-popup-overlay {
@@ -67,6 +72,10 @@
   color: inherit;
 }
 
+.sl-popup-form {
+  font-size: 1.125rem;
+}
+
 .sl-popup-form .sl-field {
   margin-bottom: var(--sl-space-md, 1rem);
 }
@@ -105,7 +114,7 @@
   border: 0;
   border-radius: var(--sl-radius-md, 8px);
   background: var(--sl-color-accent, inherit);
-  color: var(--sl-color-logo-white, inherit);
+  color: var(--sl-color-on-accent, var(--sl-color-logo-white, inherit));
   font: inherit;
   font-weight: 700;
   cursor: pointer;
