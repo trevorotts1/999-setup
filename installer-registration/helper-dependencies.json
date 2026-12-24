@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-24T05:10:25Z",
+  "generatedAt": "2026-12-24T05:55:49Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -204,14 +204,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.14",
+      "version": "v2.1.15",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 22,
-      "sizeBytes": 341606,
-      "treeSha256": "4e016bfc443306d6bd5e6df3a5d6a91a520d3aa3e57bd01808c0b10d9cccc70e",
-      "skillMdSha256": "811bd2734ac8ff89b12e8b9ed47361e319d9d0a5ff1f8d960f58a0371b77bb07"
+      "sizeBytes": 341933,
+      "treeSha256": "3490c57292e73f3723197c26e87b56e3b131a384ed62b243646524f1979777a3",
+      "skillMdSha256": "953d0e9ff962b003185238f8dab342856ab560ab38bb64e28906bbe0af9b802b"
     },
     {
       "id": "68",
