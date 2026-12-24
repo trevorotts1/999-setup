@@ -4,6 +4,161 @@
       "path": ".claude/skills/signature-presentation/SKILL.md",
       "line_sha256": "eca5424f2730ef4029685c59d54b88a50c8426ed990ad062d90d1e421065c4df",
       "reason": "version stamp bumped v2.1.13 -> v2.1.15 by pins-follow presentation resync to onboarding 44163bfa2; line replaced, not lost SOP content"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "1a10e583bf3ffcb7f0af34e73eeb8bd567f82586e1fe51a407054d406c5ab816",
+      "reason": "version stamp v2.1.15 -> v2.1.16 by onboarding integrator re-derive 9be94ed9e (Skill 51 goes to v2.1.16, scripts/batch-prep.sh), folded by 999 integrator ef4d9cbc; stamp line replaced, not lost SOP content (same form as existing v2.1.13 -> v2.1.15 exception)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "5e6f137c9d6b332780335e97811661bb23e9011a7e0cf4cd6c08bf267170d2fa",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Heading replaced by 'one silent start hook, never a gate'."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "ff9b8c9d1c1281d1cc70f26ea823c14fc6d37f0415fd514b708530700cce5507",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "5b54a81ea141224f661066736fa36b6bad6ab4269b83f5084215ebdcf452ee0d",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "9484e69593b3981f595343a8c6945d3ea3ee5199211796245bc91013530b0cd9",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "9622511d21c618edeeaa8bf2da13f7d0f2a0b43aba433cb446a7181d88815a43",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "4596dbae403dee137f8ef5c3f995046be9bfd462293ada94a74d9cda0db58757",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "b705ce7cb21c91114bd322a5632a18361ebba60921da6bfb6826befbe5b8cd70",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "b2cef11cc58fd79563c7fdecdcee635d5349ca8c946969864f3aa37115b1864f",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "eb28d66e05dc2b5ab72d1c8f8298f8a6a685fef57f7c8acc0e35eccc37911102",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "6ea41f8d77b4d57e02c50a5e4f3db5b000f9f2743ec0ddf614faa131837f215d",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "f84671f1e88731efbf2a3615f1dd9f1395d2e521c75d15bb83e853822166ca35",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Missing-context setup instruction superseded by silent-when-unbound (U1a-D1)."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "39c72e5a203b55a372dd433abd6d4a402961201d5cdf2cb5cbd48f86ff6f733b",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Missing-context setup instruction superseded by silent-when-unbound (U1a-D1)."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "7353ad50601f3f809bbace3b25c838b0a134e268193f1bf83e4a95fe3857efa7",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "e68750d1eb51436683ee73c1c1616d221013906fe0963a169e7a98867e5ef12a",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "a924f8f680bb005c434cd80e4699c1ed7661d9df20e38406750372dad2ffc9d4",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "21d32fc14c3c0f36c16e50328f77155869dae4675574b54d022c44ef230e9d05",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "6ee91fd02376af9d584942752112fb2fe16b195c586a58990a0e7a21165a4d95",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "1108aec86f896338281fa489f1f20d2ac9def7afebac97ef963bb14061070292",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "150fbf2b6493426402debe0b5752e1c7cf78b3dd93767ebd7d8c93909d373ccf",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "ca5e576b1b4afb169e3a51b21e1c27fea7986228b670905b1a0dd7c2e70d8ab5",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "679d0bd637672fea4412f77cb9acb6eaa3b6430a2d6c2976039992369f4b1cd6",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "9452973f99efd9f20a0d2cbb7bbf5d06b2e061ef565dac9eb0544237a38c87dd",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "af833c651d1c9614468cd55faf90445ceee8198bc60fc81c5841fe52a1e7926d",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Stop clause condensed into the not-registered paragraph in the U28b rewrite; handler code unchanged."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "8e54ea817d123c4b80154f3569129da1035881ef76e537735a00086313678ad8",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "463fd813ca03d4343a5a2324afe23fc33e62bf1f0b3c04a0a91500a913e3c64c",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "f7915314e3d5f5b409fefbf0ebbe73109d3859eabbec397f4f721ad7e37f804c",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Stop clause condensed into the not-registered paragraph in the U28b rewrite; handler code unchanged."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "1d2fe825ef0a31cdfd5b66b40f8fda1c615878b8c01009fe4f47948746595801",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Doctor line retained with '(SessionStart only)' added."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "3c7dd7a628e226652e24f15d62f8909b7d060fd76f76e8bb3850eb995176d5e0",
+      "reason": "Host hooks block replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers SKILL.md Host hooks lines 232-274), implementing U1a c4e1b282d silent SessionStart-only hook (QC PASS; U1a-D1 flags old four-event/setup-instruction text stale) per Presentation-Dept.spec.md R39/AT39 lines 422-423: only SessionStart registered, silent when no run is bound, one skill folder per host; PreToolUse/PostToolUse/Stop handlers remain for explicit use, not registered by default; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73 Doctor line retained with '(SessionStart only)' added."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
+      "line_sha256": "9510d8963289d55a5a46e289d5e54888889d3d8e34d5126807588febf6e68a5c",
+      "reason": "claude-nine door path replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers adapters/claude-nine/SKILL.md lines 10-15) per Presentation-Dept.spec.md R39 lines 422-423 one skill folder per host: 51-signature-presentation -> signature-presentation, the surviving folder; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
+      "line_sha256": "445abc3a089646da8b0f1a2426e438104549fffee71fffb96ba95b00d2c5e4af",
+      "reason": "adapter parenthetical re-wrapped and extended on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers adapters/claude-nine/SKILL.md lines 10-15): old sentence retained verbatim plus 'One skill folder per host carries the plugin file: signature-presentation.' per Presentation-Dept.spec.md R39 lines 422-423; absent as a standalone line in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
     }
   ]
 }
