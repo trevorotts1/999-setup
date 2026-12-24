@@ -378,7 +378,9 @@ def test_start_through_the_front_door_installs_the_net_and_starts_the_twin(tmp_p
         assert "--runner-json" in args
         runner_json = json.loads(args[args.index("--runner-json") + 1])
         assert runner_json[1].endswith("runner_999.py") and "--run-dir" in runner_json
-        record = json.loads((box.run / "watchdog-net.json").read_text(encoding="utf-8"))
+        record_path = box.run / "watchdog-net.json"
+        wait_until(lambda: record_path.is_file(), 20, "watchdog-net.json was not written")
+        record = json.loads(record_path.read_text(encoding="utf-8"))
         assert record["platform"] == "mac" and record["installed"] is True
         wait_until(lambda: alive(read_pid(box.run / watchdog.TWIN_PID_FILE)), 20, "the twin did not start")
         box.wait(lambda: box.state() == "done")
