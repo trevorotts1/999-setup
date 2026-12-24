@@ -4,14 +4,6 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
-## v2.9.244 - 2026-12-24 - version bump for onboarding 6cb2c2368 content (Skill 75 Drama Studio U17 questionnaire)
-
-- Version files aligned to onboarding main for the pins sync; content changes are the synced core `choice_card/intake_card/questionnaire.py`, `mini-app/ui/questions.json` and `SKILL.md` from onboarding.
-
-## v2.9.243 - 2026-12-24 - version bump for onboarding 678d0a8b2 content (Skill 75 core sync, references and pace file)
-
-- Version files aligned to onboarding main for the pins sync; content changes are the synced core, pace file (speed-limits.json) and references from onboarding.
-
 ## v2.9.235 - 2026-12-14 - version bump for onboarding 44163bfa2 content (Skill 75 core sync, runbook per-shot video key)
 
 - Version files aligned to onboarding main for the pins sync; content changes are the synced core, stage runbook and install notes from onboarding.
