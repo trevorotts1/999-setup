@@ -61,7 +61,7 @@ back with `cli.py take-back --approval-id ID`. It guards against mistakes; it is
 that writes files. Fields, tags and workflows in Convert & Flow are set up by hand when claude-nine stands
 alone: Skill 44's write gate only reads a yes that comes from a service this machine cannot forge.
 
-Some things only the person may decide: `offer.answer`, `audiences.decide`, `test.give_numbers` and `recipe.keep`.
+Some things only the person may decide: `offer.answer`, `audiences.decide`, `ads.choose`, `test.give_numbers` and `recipe.keep`.
 The engine answers that it waits for the owner, and nothing is saved yet: `do` prints the exact words, whole, also when
 they are long (up to 2,500 characters), the line to paste and the approval's id. After the yes, send the same command with the
 same inputs again and add `--approval ID` (leave out `--request-key`, or give a new one). Other words need a new yes.
@@ -69,8 +69,9 @@ One decision at a time: each saved answer makes a new version of the offer, and 
 
 ## A test, from its split to its end
 
-`pages.plan` plans one test for each group. Install version A with `page.install`; the person publishes the page by hand
-in Convert & Flow, and `destination.save` records it as published. Then `split.start`, on the person's yes, puts version B
+`pages.plan` plans one test for each group. Install version A with `page.install`. On the person's yes `page.publish`
+gives the exact clicks; the person makes them in Convert & Flow, `page.publish` is sent again and reads the page live, and
+`destination.save` records it as published. Then `split.start`, on the person's yes, puts version B
 beside it and splits the visitors evenly. Nothing here reads the visits: the person reads the two lines of the Stats tab,
 and `test.give_numbers` keeps them on their yes. `finish.end` closes the test to new visitors, `test.decide` gives the
 answer, and `finish.promote` finishes a test that keeps version A, first with the steps the person does by hand and then,
