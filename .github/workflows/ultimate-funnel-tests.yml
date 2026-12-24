@@ -1,7 +1,7 @@
 name: ultimate-funnel-tests
 
-# Runs every feature folder under tests/ultimate-funnel-ai/ with the standard
-# library, one process per folder. A new folder needs no change here.
+# Runs every feature folder under tests/ultimate-funnel-ai/ with unittest, one
+# process per folder. The only package is Pillow: Skill 71's page checks read pictures. A new folder needs no change here.
 
 on:
   workflow_dispatch:
@@ -42,7 +42,8 @@ jobs:
         with:
           # From 3.12 on, unittest fails a folder in which it finds no test.
           python-version: '3.12'
-      - name: Every folder under tests/ultimate-funnel-ai (standard library, empty home)
+      - run: python3 -m pip install --quiet pillow==10.4.0
+      - name: Every folder under tests/ultimate-funnel-ai (empty home)
         run: |
           set -euo pipefail
           export HOME="$RUNNER_TEMP/empty-home"

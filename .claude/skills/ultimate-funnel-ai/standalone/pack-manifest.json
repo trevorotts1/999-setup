@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "bb68700bd0efcdecb63672bbfce40747d5c0b22d",
+  "commit": "9fe0efcf39a6828c3d776dcc1c82de9b9b4a7d6c",
   "parts": [
    "ufa",
    "kits",
@@ -35,7 +35,7 @@
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
   ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
   ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "d0268eeed758916c7ce71301501dd47f042fab6f0f6363fe929bb40e3a8f99e4",
-  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "be99ab90a7c8bcb9f573a0c9d4a31199e474caad9308e1730291fc97b203fc6d",
+  ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "8e6ceabe4921d6c887882972546374992ce1b78d02e102a4c4037d2a631959e0",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",
   ".claude/skills/ultimate-funnel-ai/standalone/cli.py": "2618a288fa0a14e2cdbef1b827572e967203baa54cd0a61e028a43ef796b38a9",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/kits/gtm/README.md": "da63e12df955786d4ccca62e78309afe18f6627e8707fe27deae0c5755e720af",
@@ -333,7 +333,7 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "8367c6c9f7051330c156a7bb0e944d3070d17a2ffd3d16998982631ed0d61999"
+   "tree": "7559b3f6511b394522b8f8957b9423566ab2e1f0d3ad466dd76bd8d1fd1a485d"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
