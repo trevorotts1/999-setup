@@ -22,6 +22,9 @@
 #                     ProgramArguments), then the install of a running 9Router process, then the first of
 #                     ~/.npm-global, /opt/homebrew, /usr/local, /usr/lib, ~/.local/share/999/npm, then `npm root -g`.
 #                     Any other DIR that is not a 9Router package is an error (exit 2).
+#   NR_GUARDS_ROOT=DIR (environment variable)  same as --root DIR, same checks. --root wins when both are given; empty = not
+#                     set. Use it instead of --root with --upgrade: at every start 9Router kill -9's each process whose
+#                     command line holds "node" and "/9router", and a --root path puts both on this script's own command line.
 #   --upgrade [VER]   npm-install 9router@VER (default latest) into the same prefix first, then re-apply
 #   --no-restart      do not kickstart the launchd job after a change
 #
@@ -87,14 +90,16 @@ ALL=(dupfix codex-terminal nextserver cachecontrol glm53-thinking deepseek-effor
      ollama-done opencode-poll opencode-toolargs ping-keepalive upstream-shape usage-stream ergo-caps)
 
 # agent-pull-fix: R13 (UP_FROM/UP_TO: version recorded before and after --upgrade)
-CHECK=0; RESTART=1; ROOT=""; UPGRADE=0; VER="latest"; SEL=(); UP_FROM=""; UP_TO=""; UP_ROUTED=""
+CHECK=0; RESTART=1; ROOT="${NR_GUARDS_ROOT:-}"; ROOT_OPT="--root"; UPGRADE=0; VER="latest"; SEL=(); UP_FROM=""; UP_TO=""; UP_ROUTED=""
+[ -z "$ROOT" ] || ROOT_OPT="NR_GUARDS_ROOT"   # ROOT_OPT: which of the two named the root, for the error texts
+unset NR_GUARDS_ROOT                          # read once, here: no guard, key helper or probe inherits it
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
     --no-restart) RESTART=0 ;;
-    --root) ROOT="${2:-}"; shift ;;
+    --root) [ -z "${2:-}" ] || { ROOT="$2"; ROOT_OPT="--root"; }; shift ;;
     --upgrade) UPGRADE=1; case "${2:-}" in ""|--*) ;; *) VER="$2"; shift ;; esac ;;
-    -h|--help) sed -n 2,39p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,45p "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) SEL+=("$1") ;;
   esac; shift
@@ -176,14 +181,14 @@ autodetect_pkg() {
   return 1
 }
 if [ -n "$ROOT" ]; then
-  want="$ROOT"; [ -d "$want" ] || { echo "--root $want does not exist" >&2; exit 2; }
+  want="$ROOT"; [ -d "$want" ] || { echo "$ROOT_OPT $want does not exist" >&2; exit 2; }
   ROOT="$(find_pkg "$want" || true)"
   if [ -z "$ROOT" ]; then
     # Only the 9Router DATA folder (~/.9router) falls back to auto-detect; any other folder that is not the
     # package is an error, so a mistyped scratch-copy root can never patch the live install.
     wantp="$(cd "$want" && pwd -P)"; datap="$(cd "$HOME/.9router" 2>/dev/null && pwd -P || echo "$HOME/.9router")"
-    [ "$wantp" = "$datap" ] || { echo "no 9Router package at/under $want (use --root DIR)" >&2; exit 2; }
-    echo "[guards] --root $want is the 9Router data folder, not the package; auto-detecting" >&2
+    [ "$wantp" = "$datap" ] || { echo "no 9Router package at/under $want (use $ROOT_OPT DIR)" >&2; exit 2; }
+    echo "[guards] $ROOT_OPT $want is the 9Router data folder, not the package; auto-detecting" >&2
   fi
 fi
 [ -n "$ROOT" ] || ROOT="$(autodetect_pkg || true)"
@@ -234,8 +239,9 @@ fi
 # Run one guard with the node resolved above APPENDED to PATH. Guards find node by absolute Homebrew path or by
 # PATH only, so under a narrow PATH they would otherwise fail with their own "no node binary resolvable".
 # Appended, not prepended: anything the guard already resolved (node, python3) still resolves the same way.
-# NINEROUTER_NO_RESTART: a guard must not restart the router itself when --no-restart was given.
-run_guard() { NINEROUTER_NO_RESTART="$((1 - RESTART))" PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
+# NINEROUTER_NO_RESTART=1, always: a guard never restarts the router during a run, because the starting router kills every guard
+# still running (see NR_GUARDS_ROOT above). This script restarts it once, after the last guard, unless --no-restart was given.
+run_guard() { NINEROUTER_NO_RESTART=1 PATH="$PATH:$(dirname "$NODE")" "$BIN_DIR/9router-$1-guard.sh" "$ROOT"; }
 NPM="$(dirname "$NODE")/npm"; [ -x "$NPM" ] || NPM="$(command -v npm 2>/dev/null || true)"
 [ -z "${NINEROUTER_NPM:-}" ] || NPM="$NINEROUTER_NPM"   # test seam: point at a fake/scratch npm
 
@@ -249,6 +255,26 @@ prefix_of_root() {
   nm="$(dirname "$nm")"
   [ "$(basename "$nm")" = lib ] && nm="$(dirname "$nm")"
   printf '%s\n' "$nm"
+}
+
+# stdin = the routed probe's reply -> its last 300 characters on one line, for the log. Control characters are dropped and
+# everything key-like is masked BEFORE the cut, so a key can never be cut into a half that is not recognised. A run of 16+
+# characters counts as a secret unless each of its pieces reads as words (model ids, paths and error names stay readable).
+# shortcut: a bare secret under 16 characters with no known prefix or label is not recognised; add its shape here if one turns up.
+reply_tail() {
+  /usr/bin/python3 -I -c '
+import re, sys
+s = sys.stdin.buffer.read().decode("utf-8", "replace")
+s = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", s)
+s = "".join(c if c.isprintable() else " " if c.isspace() else "" for c in s)
+M, VAL = "[masked]", r"[^\s\\\x22\x27,;]+"
+s = re.sub(r"(?i)\b(bearer[\s:=\\\x22\x27]+)" + VAL, r"\1" + M, s)
+s = re.sub(r"(?i)((?:api[-_ ]?key|authorization|token|secret|password)[\\\x22\x27]*\s*[:=]\s*[\\\x22\x27]*(?:(?:basic|bearer)\s+)?)" + VAL, r"\1" + M, s)
+s = re.sub(r"(?i)\b(?:sk|pk|rk|pit|hf|gh\w|github_pat|glpat|xox\w)[-_]" + VAL, M, s)
+words = re.compile(r"(?a)\d{0,3}[A-Za-z]{0,2}\d{0,8}|\d{0,3}(?:[A-Z]{1,15}|[A-Z]{0,6}[a-z]{2,15}(?:[A-Z]{1,6}[a-z]{2,15}){0,4})\d{0,4}")
+s = re.sub(r"(?a)[\w.+/=~-]{16,}", lambda m: m[0] if all(words.fullmatch(p) for p in re.split(r"[-_.+/=~]", m[0])) else M, s)
+sys.stdout.buffer.write((s.strip()[-300:] or "(empty)").encode("utf-8"))
+'
 }
 
 # Reinstall the recorded previous version, re-apply the guards, re-prove them. Always exits: 3 = rolled back and
@@ -269,10 +295,9 @@ rollback_upgrade() {
     echo "[guards] rollback re-apply $g: rc=$rb_rc" >&2
     [ "$rb_rc" -eq 0 ] || printf '%s\n' "$rb_out" | tail -8 | sed 's/^/    /' >&2
   done
-  if [ "$RESTART" = 1 ] && "$LAUNCHCTL" print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
-    "$LAUNCHCTL" kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "[guards] kickstart of $LABEL failed" >&2
-  fi
-  rb_chk="$(bash "$SELF" --check --root "$ROOT" "${SEL[@]}" 2>&1)"; rb_chk_rc=$?
+  # Checked and reported BEFORE the restart: the check reads files on disk only, and the starting router may kill this
+  # script (see NR_GUARDS_ROOT above), so the verdict must already be in the log.
+  rb_chk="$(NR_GUARDS_ROOT="$ROOT" bash "$SELF" --check "${SEL[@]}" 2>&1)"; rb_chk_rc=$?
   printf '%s\n' "$rb_chk" | sed 's/^/    [rollback check] /' >&2
   if [ "$rb_chk_rc" -eq 0 ]; then
     echo "[guards] rollback OK: 9router@$UP_FROM reinstalled, patches re-proven present" >&2
@@ -280,13 +305,16 @@ rollback_upgrade() {
     echo "[guards] ROLLBACK INCOMPLETE: 9router@$UP_FROM reinstalled but patches are NOT proven present (check rc=$rb_chk_rc, output above)" >&2
     up_rb=0
   fi
+  if [ "$RESTART" = 1 ] && "$LAUNCHCTL" print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+    "$LAUNCHCTL" kickstart -k "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "[guards] kickstart of $LABEL failed" >&2
+  fi
   [ "$up_rb" = 1 ] && exit 3
   exit 4
 }
 
 if [ "$UPGRADE" = 1 ] && [ "$CHECK" = 0 ]; then
   [ -x "$NPM" ] || { echo "npm not found for --upgrade" >&2; exit 2; }
-  PREFIX="$(prefix_of_root)" || { echo "cannot derive npm prefix from --root $ROOT (expected <prefix>/lib/node_modules/9router or <prefix>/node_modules/9router)" >&2; exit 2; }
+  PREFIX="$(prefix_of_root)" || { echo "cannot derive npm prefix from $ROOT_OPT $ROOT (expected <prefix>/lib/node_modules/9router or <prefix>/node_modules/9router)" >&2; exit 2; }
   # agent-pull-fix: R13 — record the installed version before touching anything.
   UP_FROM="$(pkg_version)"
   # Version the install must land on. Only an exact version or a plain dist-tag is accepted: a semver range makes
@@ -511,7 +539,8 @@ if toks:
         up_fail="routed claude-nine request (binary not found)"
       else
         # Bound the probe: claude-nine execs the CLI, and perl's alarm survives exec, so a hung
-        # request is killed (macOS has no timeout(1)). Output is inspected here and never echoed.
+        # request is killed (macOS has no timeout(1)). A passing reply is never echoed; a failed one reaches the
+        # log only as its exit code and the masked end of the reply (reply_tail).
         up_out="$(perl -e 'alarm shift; exec @ARGV' "${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}" \
                    "$up_cli" -p "Reply with exactly: routing works" 2>&1)"
         up_rc=$?
@@ -519,6 +548,10 @@ if toks:
           up_fail="routed claude-nine request (timed out after ${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}s)"
         elif [ "$up_rc" -ne 0 ] || ! printf '%s' "$up_out" | grep -q "routing works"; then
           up_fail="routed claude-nine request (no expected reply)"
+        fi
+        if [ -n "$up_fail" ]; then
+          up_out="$(printf '%s' "$up_out" | reply_tail)" || up_out="(not shown: it could not be masked)"
+          echo "[guards] routed probe failed: exit code $up_rc, end of its reply: $up_out" >&2
         fi
         up_out=""
       fi
