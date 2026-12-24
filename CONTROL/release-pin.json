@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-24-ac06ca6",
-  "tested_at": "2026-12-24T09:32:21Z",
-  "tested_commit": "ac06ca631c13f5cabf6f5fcb95b383edc92499ee",
+  "pin_id": "n999-2026-12-24-76370d7",
+  "tested_at": "2026-12-24T09:41:14Z",
+  "tested_commit": "76370d7086fd3ebd96240723c35b52ce2065f6c5",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
