@@ -333,7 +333,7 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "3c3aa01040557181348a6561b64a1e9262c64ed9d8d1ecebbb81f05dffb5faa7"
+   "tree": "57d94620b0049a2361912c0fa9512f8d349a0949669293bbce10bfb787bee3c9"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
