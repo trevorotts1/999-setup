@@ -390,8 +390,6 @@ def test_at49_models_confirms_the_ds_rule_and_the_strong_writer_on_the_live_list
     assert report["openrouter_is_second"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="writer_client._router_or_flash takes the first flash model that is "
-                   "not ds/, so an Ollama one listed earlier wins. Fix it in onboarding and re-make this copy.")
 def test_at49_openrouter_is_second_even_when_an_ollama_model_is_listed_first(box, monkeypatch):
     """The operator Mac's real list has this order, so its second writer is Ollama Cloud today (P7)."""
     monkeypatch.setitem(LIVE, "router", ["ollama/deepseek-v4.1-flash:1214", *LIVE["router"]])

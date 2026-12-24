@@ -47,13 +47,18 @@ with no session open. Its address comes from `PRESENTATION_DECISION_BASE_URL` (o
 `PRESENTATION_PAGE_BASE`). A computer with no desktop shows no notice; the card and the
 next `--status` do.
 
+While the builder is running, `--status` shows the question but no page link. The link
+arrives in the notice the builder sends when the question opens, and nowhere else, so
+keep that notice. When the builder is not running, `--status` sends the notice itself
+and shows the link.
+
 ## Who does the writing
 
 - **claude-nine:** the local router at `ANTHROPIC_BASE_URL`. The builder asks it for a
   DeepSeek Direct model first and an OpenRouter model second. No key is looked for.
   `presentation-999 --models` shows the picks from the router's live list, for free.
-  Known gap: when the router lists an Ollama flash model before the OpenRouter ones, the
-  builder picks that one second. `openrouter_is_second` is then `false`.
+  The second pick is an OpenRouter model even when the router lists an Ollama flash
+  model first. `openrouter_is_second` says whether that held.
 - **Plain Claude Code:** `DEEPSEEK_API_KEY` first, then `OPENROUTER_API_KEY`. Each one is
   taken from the session (put it in the `env` part of `~/.claude/settings.json`), or from
   the person's own `API docs.md`. With neither, the build still starts and asks one
