@@ -13,6 +13,9 @@ description: >
   standalone writer when the connection is lost. Installed in 999 this skill
   has two ways to work: Paired with OpenClaw, and By itself (no OpenClaw)
   through standalone/GUIDE.md and standalone/cli.py.
+  Also use when the person says
+  "open my funnel app", "let me drive", "have the app build that page" or
+  "what did the app finish?".
 metadata:
   version: "1.0.0"
   priority: HIGH
@@ -63,6 +66,7 @@ local writer, and the paired folder never becomes a fallback when the connection
 | `paired/paired_adapter.py` | The adapter: pairing, status/reopen, command submission, event submission, CLI. |
 | `paired/command_schema.json` | The one shared command and event schema, wire paths, version pin and origin rule. |
 | `paired/registration.json` | Installation and registration metadata for Skill 86 paired mode. |
+| `studio/README.md` | The Funnel Studio app. When the person says "open my funnel app", "let me drive", "have the app build that page" or "what did the app finish?", read this file first and follow it: it makes one call for that sentence through `studio/door.py`. |
 | `tests/ultimate-funnel-ai/F56/` | Offline tests against a stand-in engine behind the address. |
 | `standalone/` | claude-nine by itself: `GUIDE.md`, `PARITY.md`, `cli.py`, the pack and its manifest. |
 | `owner/` | The person's yes and "show my campaign" (N02). |
