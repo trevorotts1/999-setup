@@ -2,8 +2,11 @@
 import os
 import shutil
 import sqlite3
+import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import support as S
 from standalone.nine_host import ClaudeNineHost
@@ -104,6 +107,22 @@ class HostDetails(unittest.TestCase):
         self.assertEqual(S.SENTINEL, host.setting("GOHIGHLEVEL_API_KEY"))
         self.assertNotIn(S.SENTINEL, child["output"])
         self.assertIn("[hidden]", child["output"])
+
+    def test_a_child_finds_pillow_in_the_installers_own_folder(self):
+        show = [sys.executable, "-c", "import PIL; print(PIL.__file__)"]
+        folder = Path(tempfile.mkdtemp(prefix="f57-pillow-")).resolve()
+        self.addCleanup(shutil.rmtree, folder, True)
+        host = ClaudeNineHost(folder, settings={})
+        for name, environment in (("home/.claude/pydeps/py%d.%d" % sys.version_info[:2], {"HOME": str(folder / "home")}),
+                                  ("named", {"OC_PYDEPS_DIR": str(folder / "named")})):
+            stand_in = folder / name / "PIL" / "__init__.py"
+            stand_in.parent.mkdir(parents=True)
+            stand_in.write_text("", encoding="utf-8")
+            with mock.patch.dict(os.environ, environment):
+                if "HOME" in environment:
+                    os.environ.pop("OC_PYDEPS_DIR", None)
+                child = host.run_child(show)
+            self.assertEqual(str(stand_in), child["output"].strip(), child["error_output"])
 
 
 if __name__ == "__main__":
