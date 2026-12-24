@@ -23,7 +23,8 @@ MODES
 THE NEW RUNNER (host/FRONT-DOOR.md says how a session uses these). Each needs
 --run-dir, except --models. A folder outside this project is fine.
   --start       start the builder in the background on a run folder, or carry on
-                with one that was started anywhere else; prints the status
+                with one that was started anywhere else; prints the status. The first
+                start sets up the watchdog twin and this computer's reboot timer.
   --status      progress, open questions and the newest error, as JSON
   --decide      save the person's answer: --id ID --unit UNIT --choice LETTER
   --models      which writing models the local router would use (free, read only)
@@ -170,10 +171,19 @@ def _start(project, run, api_docs) -> int:
     try:
         child_env = host.runner_env(project, run, api_docs)
         which = child_env["PRESENTATION_HOST"]
+        wrapper = importlib.import_module("watchdog_first_run").RUNNER_ENTRY
+
+        def spawn(argv, **more):
+            # The vendored door names the runner as [python, -m, runner.doors.claude, ...];
+            # the 999 wrapper runs the same builder and adds the watchdog keeper (U9b).
+            forwarded = (list(argv[3:]) if list(argv[1:3]) == ["-m", "runner.doors.claude"]
+                         else list(argv[1:]))
+            return subprocess.Popen([sys.executable, str(wrapper), *forwarded, "--host", which], **more)
+
         # start_runner names the folder and the router; the door also needs the host.
         child = door.start_runner(
             run, host=which, settings_path=host.settings_file(child_env), env=child_env,
-            spawn=lambda argv, **more: subprocess.Popen(argv + ["--host", which], **more))
+            spawn=spawn)
     except (door.DoorError, RuntimeError) as exc:
         return _die(str(exc), 1)
     switch = _runner("engine_switch")
