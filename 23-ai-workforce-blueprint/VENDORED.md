@@ -5,7 +5,7 @@ rest of `23-ai-workforce-blueprint`.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `ufa/build` of onboarding, not yet on its main (`revendor_department_map` in `scripts/pins-follow.py`)
-- Source commit: `9c315b7cdf3ac2dfd3197144f420f22607af1e11`
+- Source commit: `61559f1c3e9bb0c3df435603078139bde6dce22b`
 - Git blob: `6c7043e0c3731b0a0356623b2516dac2af0735ae`
 - SHA-256: `e9701b90094c71eaab9c5c070989d9f0de71302b2df4945b6e05c80197a6d8cf`
 - Divergence: none; the map is byte-identical to onboarding at the source commit above.
