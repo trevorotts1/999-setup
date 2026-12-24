@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-24T05:43:51Z",
+  "generatedAt": "2026-12-24T17:29:13Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:111c159eb0e4",
+      "version": "sha256:4f632e466cb0",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 279,
-      "sizeBytes": 2471437,
-      "treeSha256": "111c159eb0e434cb3188994401596a82931140fa7acaa44bee26e0870ef5d11b",
+      "sizeBytes": 2483907,
+      "treeSha256": "4f632e466cb0d4c768c35974c32e6d3cc93fe4e129e410bd1582e26ca875119a",
       "skillMdSha256": null,
       "files": [
         {
@@ -336,7 +336,7 @@
         {
           "path": "client_intake/palette_help.py",
           "sourcePath": "shared-utils/client_intake/palette_help.py",
-          "sha256": "87d32705039e6f1e6bead34ac05e80a43f1a326bc774abbb0d7e05f88117e6ba"
+          "sha256": "0302a718a68dbf2aa3c3a0b273e67d32894e2e719ab53f03737cf1dd4062b4b9"
         },
         {
           "path": "client_intake/question-bank.json",
@@ -361,7 +361,7 @@
         {
           "path": "client_intake/tests/test_client_intake.py",
           "sourcePath": "shared-utils/client_intake/tests/test_client_intake.py",
-          "sha256": "68f33e79b2c6311db5e1e68d52837ca8949fa6483a5f6933cf5ac3e3dac2a493"
+          "sha256": "13f63e7c307cd9f834001c6e533f291c6bc66f216b89575c52bcf944c654a42a"
         },
         {
           "path": "client_intake/tests/test_consumers_49.py",
@@ -481,7 +481,7 @@
         {
           "path": "signature_launch/design/assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/assemble.py",
-          "sha256": "1f6e2293a26572e0a7fcca6609f5c5d0283435b8a37e04f1de2ab8ce76cabfcd"
+          "sha256": "92b6cb3bd49e92dd27da6195379c8703eddf6f328d2ab76d2a9e50ce914c5ecc"
         },
         {
           "path": "signature_launch/design/blocks/BLOCK-IDS.json",
@@ -551,12 +551,12 @@
         {
           "path": "signature_launch/design/blocks/offer/blocks.json",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/blocks.json",
-          "sha256": "d607f486b40f712f046a30cba0aa0ffb24add7a83723735c3ea71d6fee584394"
+          "sha256": "e40f1b40d49c334831d655ca428628bac1daf4e6db5d4188e97f8e322fff31d7"
         },
         {
           "path": "signature_launch/design/blocks/offer/offer.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/offer.css",
-          "sha256": "10729d07b4b93632139c6a94a9542a34e7969e0bb4453617e8b0204d62acb14e"
+          "sha256": "d74e3364fc80f7810f2c2c88aef05d6f88e838c62c54d2e46cb8ea51cdb7bc42"
         },
         {
           "path": "signature_launch/design/blocks/offer/offer.py",
@@ -651,7 +651,7 @@
         {
           "path": "signature_launch/design/blocks/offer/tests/test_offer.py",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/tests/test_offer.py",
-          "sha256": "f109285a5778b3fcc8fd4f2e4d8e077d7c0daaa0aa27398a4fa42f9470da4bfd"
+          "sha256": "0fb57cf7d016bf8d3d4d137d6eb2187bc9b2a0ae139aec01a4536aa2067aebd9"
         },
         {
           "path": "signature_launch/design/blocks/opening/__init__.py",
@@ -751,12 +751,12 @@
         {
           "path": "signature_launch/design/blocks/story/blocks.json",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/blocks.json",
-          "sha256": "65558ed9fb3825b22f29883e2f61a3ac4cbebdb7cd3ac13e860defac8ee46cdc"
+          "sha256": "8b13b850c6d3f1d1d126761669322d5c6c7492e467375b03284fa16bd5044709"
         },
         {
           "path": "signature_launch/design/blocks/story/story.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/story.css",
-          "sha256": "eaa2d55c17ea8c75391c6214eacd12edb281ed204b9d51bf98a50623cccaf8a5"
+          "sha256": "def712e6de9158945105c4abb0932cd71960282c0d902b40f22a56f88366052c"
         },
         {
           "path": "signature_launch/design/blocks/story/story.py",
@@ -926,7 +926,7 @@
         {
           "path": "signature_launch/design/image_slots.py",
           "sourcePath": "shared-utils/signature_launch/design/image_slots.py",
-          "sha256": "b68a7b8e6c4c632bb5b6306089e1f022ce6236a00c6bfb1f74a9568de32ce402"
+          "sha256": "ca2f0078e1b778cfce79dbb0ec6bd0d8672e98cd93f15934a90efb8e4f53e7bd"
         },
         {
           "path": "signature_launch/design/interest_popup/README.md",
@@ -1436,7 +1436,7 @@
         {
           "path": "signature_launch/limiters.py",
           "sourcePath": "shared-utils/signature_launch/limiters.py",
-          "sha256": "58d036eeec58720ea2bb50a122b80583bdba42fb3ebc9048a3ff8ee36247a591"
+          "sha256": "03d0b8fff6b2436ae7ae580b93e1c3148109fc7fcf541db5d09957ecd33b7f7c"
         },
         {
           "path": "signature_launch/limiters_test.py",
@@ -1556,7 +1556,7 @@
         {
           "path": "signature_launch/tests/test_image_slots_tokens.py",
           "sourcePath": "shared-utils/signature_launch/tests/test_image_slots_tokens.py",
-          "sha256": "1cbc8fb7f9b83e932b8360b00d5b6d14722145ea4b5ecf48d9e8f45efdd1d014"
+          "sha256": "c44b5e5da3978d61a119e72453d07857abc95b2021babe6e57affcbfe3176057"
         },
         {
           "path": "signature_launch/tests/test_launch_events.py",

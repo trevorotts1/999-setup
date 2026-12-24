@@ -26,7 +26,7 @@ that differs is kept, never overwritten. Run the commands below from the install
 
 ## One campaign, by chat
 
-Every one of the composition's 74 commands is live here: the same list OpenClaw answers, checked by
+Every one of the composition's 75 commands is live here: the same list OpenClaw answers, checked by
 `tests/ultimate-funnel-ai/F57/test_parity_commands.py`.
 
 ```bash
