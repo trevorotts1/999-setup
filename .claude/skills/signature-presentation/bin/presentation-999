@@ -17,7 +17,16 @@ MODES
                 missing, naming each missing tool exactly as the canon does
   --interview   run the department's intake driver in this chat; forwards
                 --next / --answer ID TEXT / --complete / --signature ...
-  --build       run the vendored bin/presentation door (passes args through)
+  --build       run the vendored bin/presentation door (passes args through).
+                With PRESENTATION_ENGINE=new it does what --start does
+
+THE NEW RUNNER (host/FRONT-DOOR.md says how a session uses these). Each needs
+--run-dir, except --models. A folder outside this project is fine.
+  --start       start the builder in the background on a run folder, or carry on
+                with one that was started anywhere else; prints the status
+  --status      progress, open questions and the newest error, as JSON
+  --decide      save the person's answer: --id ID --unit UNIT --choice LETTER
+  --models      which writing models the local router would use (free, read only)
 
 GLOBAL OPTIONS (any position)
   --project-dir DIR   the user's chosen project folder (default: current dir)
@@ -27,8 +36,8 @@ GLOBAL OPTIONS (any position)
   --api-docs FILE     the user's own API docs.md (default: search project dir,
                       <project>/docs, ~/Downloads, ~)
 
-EXIT CODES: 0 ok / plan, 1 dependency gate failed, 2 usage or path error,
-3+ propagated from the driver or the door.
+EXIT CODES: 0 ok / plan, 1 dependency gate failed or the builder did not start,
+2 usage or path error, 3+ propagated from the driver or the door.
 """
 from __future__ import annotations
 
@@ -37,6 +46,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
@@ -44,7 +54,9 @@ if str(HOST_DIR) not in sys.path:
     sys.path.insert(0, str(HOST_DIR))
 host = importlib.import_module("999_paths")
 
-MODES = ("--plan", "--deps", "--interview", "--build")
+RUNNER_MODES = ("--start", "--status", "--decide", "--models")
+MODES = ("--plan", "--deps", "--interview", "--build") + RUNNER_MODES
+START_WAIT_SECONDS = 20
 GLOBALS = ("--project-dir", "--run-dir", "--owner-msg-id", "--api-docs")
 USAGE = __doc__
 
@@ -98,6 +110,125 @@ def _run_dir_for(opts, project, create):
         host.ensure_run_dir(run)
     return run
 
+# --- the new runner (U28a) --------------------------------------------------
+
+def _runner(name):
+    """One module of the vendored runner package, scripts/runner/."""
+    scripts = str(host.dept_scripts())
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    return importlib.import_module("runner." + name)
+
+def _question(decision, door, link):
+    """One open question: words to print, and the host question box filled in."""
+    choices = [c for c in decision.get("choices") or [] if isinstance(c, dict)]
+    choices.sort(key=lambda c: c.get("key") != decision.get("recommended"))
+    box = None
+    if 2 <= len(choices) <= 4:  # the box takes two to four options
+        box = {"questions": [{
+            "question": decision.get("question"), "header": "Your deck", "multiSelect": False,
+            "options": [{"label": f"{c.get('key')}. {c.get('label')}",
+                         "description": "Recommended" if c.get("key") == decision.get("recommended")
+                         else "Another choice"} for c in choices]}]}
+    return {"id": decision.get("id"), "unit": decision.get("unit"),
+            "print": door.decision_text(decision, link=link), door.QUESTION_BOX_TOOL: box}
+
+def _newest_error(run):
+    """The newest message a person should see: {t, message}. Never the code or the detail."""
+    try:
+        lines = (run / "errors.log").read_text(encoding="utf-8").splitlines()
+        row = json.loads(lines[-1])
+        return {"t": row.get("t"), "message": row.get("message")}
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+def _status(run):
+    door = _runner("doors.claude")
+    running = _runner("watchdog").runner_alive(run)
+    state = json.loads((run / "RUN.json").read_text(encoding="utf-8")).get("state")
+    page = os.environ.get("PRESENTATION_DECISION_BASE_URL") or os.environ.get(
+        "PRESENTATION_PAGE_BASE") or ""
+    # A running builder sends its own notices. With none running, this sends them.
+    links = {} if running else {(n["id"], n["unit"]): n["link"]
+                                for n in door.notify_open_decisions(run, base_url=page)}
+    progress = door.progress_line(run) or "Building now."
+    if not running and state not in ("done", "stopped_by_you"):
+        progress = ("The builder is not running right now. Start it again and it goes on "
+                    "from the same spot. Finished work is kept.")
+    return {"state": state, "running": running, "progress": progress,
+            "questions": [_question(d, door, links.get((d.get("id"), d.get("unit")), "")
+                                    if page else "")
+                          for d in _runner("decisions").Decisions(run).current(open_only=True)],
+            "newest_error": _newest_error(run)}
+
+def _start(project, run, api_docs) -> int:
+    """Start the builder in the background, or say that it is already running."""
+    if _runner("watchdog").runner_alive(run):
+        print(json.dumps(_status(run), indent=2))
+        return 0
+    door = _runner("doors.claude")
+    try:
+        child_env = host.runner_env(project, run, api_docs)
+        which = child_env["PRESENTATION_HOST"]
+        # start_runner names the folder and the router; the door also needs the host.
+        child = door.start_runner(
+            run, host=which, settings_path=host.settings_file(child_env), env=child_env,
+            spawn=lambda argv, **more: subprocess.Popen(argv + ["--host", which], **more))
+    except (door.DoorError, RuntimeError) as exc:
+        return _die(str(exc), 1)
+    switch = _runner("engine_switch")
+    (run / switch.PID_FILE).write_text(f"{child.pid}\n", encoding="utf-8")  # the other doors look here
+    give_up = time.monotonic() + START_WAIT_SECONDS
+    while child.poll() is None and not _runner("watchdog").runner_alive(run):
+        if time.monotonic() > give_up:
+            return _die("the builder is slow to start. Look again in a minute with --status", 1)
+        time.sleep(0.1)
+    print(json.dumps(_status(run), indent=2))
+    return 0 if child.poll() in (None, 0) else 1
+
+def _decide(run, forwarded) -> int:
+    given = dict(zip(forwarded[::2], forwarded[1::2]))
+    if len(forwarded) != 6 or set(given) != {"--id", "--unit", "--choice"}:
+        return _die("--decide needs --id ID --unit UNIT --choice LETTER")
+    door, decisions = _runner("doors.claude"), _runner("decisions")
+    try:
+        saved = door.answer_from_terminal(run, given["--id"], given["--unit"], given["--choice"])
+    except decisions.AlreadyAnswered as late:
+        print(late)
+        return 0
+    except ValueError:
+        return _die("that does not answer an open question. Look at --status and try again")
+    print(f"Saved your answer: {saved['answer']}.")
+    return 0
+
+def _runner_mode(mode, opts, forwarded) -> int:
+    if mode == "--models":
+        door = _runner("doors.claude")
+        try:
+            address = door.router_address(settings_path=host.settings_file())
+            report = door.router_report(address)
+            # P7: OpenRouter is second. The router names its OpenRouter models "openrouter/...".
+            report["openrouter_is_second"] = report["next_id"].startswith("openrouter/")
+            print(json.dumps(report, indent=2))
+        except door.DoorError as exc:
+            return _die(str(exc), 1)
+        return 0
+    if not opts["--run-dir"]:
+        return _die(f"{mode} needs --run-dir, the folder of the run")
+    run = Path(opts["--run-dir"]).expanduser().resolve()
+    if not (run / "RUN.json").is_file():
+        return _die("that folder is not a run yet. Finish the questions first")
+    if mode == "--status":
+        print(json.dumps(_status(run), indent=2))
+        return 0
+    if mode == "--decide":
+        return _decide(run, forwarded)
+    # The person's keys are found from this project, even when the run was started at another
+    # door and sits outside it. Then the run's own parent folder holds the workspace link.
+    project = host.project_dir(opts["--project-dir"])
+    docs = host.find_api_docs(project, opts["--api-docs"])
+    return _start(project if host.under(run, project) else run.parent, run, docs and str(docs))
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -112,9 +243,18 @@ def main(argv=None) -> int:
         return _die(str(exc))
     mode, forwarded = _take_mode(rest)
     if mode is None:
-        return _die("choose one of --plan, --deps, --interview, --build")
+        return _die("choose one of " + ", ".join(MODES))
     if any(token in MODES for token in forwarded) and mode != "--build":
         return _die("only one mode may be selected")
+    if mode == "--build" and _runner("engine_switch").engine() == "new":
+        mode = "--start"
+    if mode in RUNNER_MODES:
+        try:
+            return _runner_mode(mode, opts, forwarded)
+        except ModuleNotFoundError as exc:
+            if exc.name != "fcntl":  # the run lock; Windows does not have it
+                raise
+            return _die("the new builder needs a Mac or a Linux computer. Use --build here", 1)
 
     project = host.project_dir(opts["--project-dir"])
     if not project.is_dir():
@@ -161,6 +301,10 @@ def main(argv=None) -> int:
     args = list(forwarded)
     if "--run-dir" not in args and not any(a.startswith("--run-dir=") for a in args):
         args = ["--run-dir", str(run)] + args
+    # Name this tree's engine: the workspace link points outside the shim, so the
+    # vendored resolver refuses to find it by itself.
+    if not any(a.split("=", 1)[0] == "--scripts-dir" for a in args):
+        args = ["--scripts-dir", str(host.dept_scripts())] + args
     print(f"presentation-999: vendored dept {host.skill_root()}; run {run}; "
           f"notify file-queue {Path(run) / 'working' / 'outbox.jsonl'}",
           file=sys.stderr, flush=True)
