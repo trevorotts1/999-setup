@@ -533,6 +533,41 @@ link_skills_into_root() {
   return "$failures"
 }
 
+# install_standalone_pack <skills-dir> — the standalone ultimate-funnel-ai pack
+# and the caf helper, from the skill folder just linked into a config root.
+# pack.py checks every file against pack-manifest.json before anything is
+# copied (a digest that does not match stops setup here with pack.py's own
+# message), copies the pack and the helper skills beside it, and runs the caf
+# helper's own installer. Exit 3 from pack.py (a differing copy of the person's
+# own was kept, never overwritten) is reported and setup goes on. A box with no
+# ultimate-funnel-ai skill in that folder skips this step. Sets
+# STANDALONE_PACK_STATUS for the completion report. Sourced by the installer
+# tests and called directly with a scratch skills path.
+install_standalone_pack() {
+  local skills="$1"
+  local pack="$skills/ultimate-funnel-ai/standalone/pack.py"
+  local out rc
+  if [ ! -f "$pack" ]; then
+    STANDALONE_PACK_STATUS="SKIPPED - no ultimate-funnel-ai skill in $skills"
+    log "standalone pack: $STANDALONE_PACK_STATUS"
+    return 0
+  fi
+  set +e
+  out="$(python3 -I -B "$pack" install 2>&1)"
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+    fail "the standalone ultimate-funnel-ai pack was not installed (pack.py exit $rc): $out"
+  fi
+  printf '%s\n' "$out" | sed 's/^/[standalone-pack] /' >&2
+  if [ "$rc" -eq 3 ]; then
+    STANDALONE_PACK_STATUS="OK (installed from $skills; a differing copy of your own was kept)"
+  else
+    STANDALONE_PACK_STATUS="OK (installed from $skills; caf ready)"
+  fi
+  log "standalone pack: $STANDALONE_PACK_STATUS"
+}
+
 # Fix #52: the claude-nine launcher sources claude-code-lib.sh from its own
 # directory, refuses to start without $HOME/.claude-nine/settings.json, and
 # that settings file names get-9router-key.sh as its apiKeyHelper. Install
@@ -1959,6 +1994,12 @@ main() {
   else
     SKILL_LINK_STATUS="OK"
   fi
+  # 11a. Standalone ultimate-funnel-ai pack + caf helper, from the skill folder
+  #      just linked into $CLAUDE_SKILLS_ROOT. pack.py checks every digest before
+  #      copying anything; a mismatch stops setup here with pack.py's own message.
+  #      A differing copy of the person's own is kept and setup goes on; a box
+  #      without this skill folder skips the step.
+  install_standalone_pack "$CLAUDE_SKILLS_ROOT/skills"
   SKILL_MISSING=""
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -2311,6 +2352,7 @@ Claude Code: OK
 Personal skill in normal claude: $SKILL_VISIBLE
 Personal skill in claude-nine: $NINE_SKILL_VISIBLE
 Bundled skill links: $SKILL_LINK_STATUS
+Standalone ultimate-funnel-ai pack (caf): $STANDALONE_PACK_STATUS
 Codex skill links: $CODEX_LINK_STATUS
 Auto-compaction: settings 500k tokens — $AUTO_COMPACT_STATUS; claude-nine compacts at 200k (launcher env, below the 256K fallback lane)
 Auto-compaction per root:
