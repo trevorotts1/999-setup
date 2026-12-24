@@ -110,7 +110,12 @@ PROBE = '''def run_probe():
                       "playwright_direct": {"available": True}, "cua": {"driverPresent": False}, "computer_peekaboo": {"likely": False}},
             "operationCapabilities": {"schema": "skill6-operation-capabilities/1", "transports": {"browser": {"routes": ["playwright_direct"]}}}}
 '''
-SESSION = "import contextlib\n_live_browser_session = contextlib.nullcontext\n"
+# Skill 6's own verifier, and so its own publish gate; only the browser session it opens is played.
+SESSION = '''import contextlib
+from pathlib import Path
+exec(compile(Path(__file__).with_name("real_ghl_verify.py").read_text(encoding="utf-8"), "ghl_verify.py", "exec"))
+_live_browser_session = contextlib.nullcontext
+'''
 # Skill 6's own readers of the account's two public lists, on rows this walk plays.
 LISTS = '''import json
 from functools import partial
@@ -130,16 +135,22 @@ list_funnels = partial(real.list_funnels, pit="played", opener=account)
 list_pages = partial(real.list_pages, pit="played", opener=account)
 '''
 # The browser that reads a draft back shows exactly the code the account was given for that page; the engine's own read-back judges it.
-BROWSER = '''import shlex, sys
+BROWSER = '''import hashlib, shlex, sys
 from pathlib import Path
 from account import asked
 from real_ghl_builder import strip_non_visible_html
-def render_check(url, marker, run_dir, step):
-    served = Path(run_dir) / "render/served.html"
-    served.write_text("".join(one["code"] for one in asked() if one["code"] and "/page-builder/" + url.split("/preview/")[1] in one["inputs"]["start_url"]), encoding="utf-8")
-    return {"ok": marker in strip_non_visible_html(served.read_text(encoding="utf-8")), "http": 200, "render_errors": [], "dom_path": str(served)}
+def render_check(url, marker, run_dir, step, timeout):
+    dom = "".join(one["code"] for one in asked() if one["code"] and "/page-builder/" + url.split("/preview/")[1] in one["inputs"]["start_url"])
+    shown = marker in strip_non_visible_html(dom)
+    said = {"ok": shown, "marker_in_rendered_dom": shown, "http": 200, "render_errors": []}
+    for kind, content in (("dom", dom), ("png", "PNG"), ("console", "nothing")):  # the three files Skill 6's gate reads again
+        kept = Path(run_dir) / "render" / f"served.{kind}"
+        kept.write_text(content, encoding="utf-8")
+        said.update({f"{kind}_path": str(kept), f"{kind}_sha256": hashlib.sha256(kept.read_bytes()).hexdigest()})
+    return said
 def browser_cmd(*argv):
-    return shlex.join([sys.executable, "-c", "import sys; open(sys.argv[1], 'wb').write(b'PNG')", argv[-1]])
+    shot = "import sys; sys.argv[1] == 'screenshot' and open(sys.argv[2], 'wb').write(b'PNG')"
+    return " ".join([shlex.join([sys.executable, "-c", shot]), *argv])
 '''
 SKILL6 = {"account.py": ACCOUNT, "capability_probe.py": PROBE, "ghl_verify.py": SESSION, "ghl_builder.py": BROWSER, "ghl_funnels_read.py": LISTS,
           "playwright_recipes/host.py": JOBS}
@@ -209,7 +220,7 @@ class PagePlanAndBuild(unittest.TestCase):
                 raise AssertionError(f"{name} no longer ends in its main block")
             path.write_text(text.replace(AT_THE_END, played + AT_THE_END), encoding="utf-8")
         cls.tools = cls.skills / "ghl-install-pages/tools"
-        for name in ("ghl_builder.py", "ghl_funnels_read.py"):  # the real one stays beside the played one, which uses it
+        for name in ("ghl_builder.py", "ghl_funnels_read.py", "ghl_verify.py"):  # the real one stays beside the played one, which uses it
             shutil.copy(cls.tools / name, cls.tools / f"real_{name}")
         for name, played in SKILL6.items():
             (cls.tools / name).write_text(played, encoding="utf-8")
@@ -391,8 +402,17 @@ class PagePlanAndBuild(unittest.TestCase):
         self.assertEqual(("funnel-1", "page-1", False), (draft["funnel_id"], draft["page_id"], draft["published"]))
         self.assertEqual([{"step_id": "step-1", "page_name": "Solo founders"}], [one["body"] for one in self.kept("funnel_step")])
 
-        # the person publishes the page by hand in Convert & Flow, and that is recorded
+        # the person gets the clicks, publishes the page by hand in Convert & Flow, and the engine records it once it reads back live
+        solo = {"page_key": page_key, "version": "A", "revision": plan["baseline_revision"], "page_id": "page-1"}
+        yes = "--approval", self.say_yes(self.do("approval.ask", {"request": {
+            "kind": "publish", "action": "page.publish", "object": {"kind": "page", "id": f"{S.RUN}:{page_key}:A", "revision": plan["baseline_revision"]},
+            "plan": "Publish the page for solo founders.", "audience": "Solo founders", "amount": None,
+            "expires_at": "2030-01-01T00:00:00Z", "undo": "The page goes back to a draft."}}))
+        self.live.write_text("<html><body>Nothing is here yet.</body></html>", encoding="utf-8")
+        self.assertIn("/page-builder/page-1 and click Publish at the top right", self.do("page.publish", solo, *yes, code=4))
+        self.assertEqual([], self.kept("skill06_publish"))
         self.show_visitors("page-1")
+        self.assertEqual("https://www.example.com/solo", C.details(self.do("page.publish", solo, *yes))["address"])
         [destination] = self.kept("destination")
         self.do("destination.save", {
             **{field: destination[field] for field in ("destination_id", "promise_id", "target", "approved_tags", "default_page_key")},

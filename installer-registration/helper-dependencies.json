@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-24T05:55:49Z",
+  "generatedAt": "2026-12-24T05:43:51Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:667341030be5",
+      "version": "sha256:111c159eb0e4",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 279,
-      "sizeBytes": 2470979,
-      "treeSha256": "667341030be5bed8897890b243d18892ae038ecf06d5e5642fc70689f19aef8e",
+      "sizeBytes": 2471437,
+      "treeSha256": "111c159eb0e434cb3188994401596a82931140fa7acaa44bee26e0870ef5d11b",
       "skillMdSha256": null,
       "files": [
         {
@@ -556,7 +556,7 @@
         {
           "path": "signature_launch/design/blocks/offer/offer.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/offer.css",
-          "sha256": "1cd09a29d3fbf85ab14904c863e09bd4fa91f6216e0980621636e56892037496"
+          "sha256": "10729d07b4b93632139c6a94a9542a34e7969e0bb4453617e8b0204d62acb14e"
         },
         {
           "path": "signature_launch/design/blocks/offer/offer.py",
@@ -916,7 +916,7 @@
         {
           "path": "signature_launch/design/design.css",
           "sourcePath": "shared-utils/signature_launch/design/design.css",
-          "sha256": "ab176727a92913d7e20d8fb9cbab630189800fcdd9db729e03e2a6f5f8a9b1f6"
+          "sha256": "9221e863d04c4011a7e52ec3c16a48e335a9dc15655c75cbe4806cbb46ef338e"
         },
         {
           "path": "signature_launch/design/foundation.json",
@@ -1086,7 +1086,7 @@
         {
           "path": "signature_launch/design/tests/test_assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
-          "sha256": "07f518f27c2ffaf6dabfe3385ccbe738ba5e9ee4479cce081f255bf7332f8738"
+          "sha256": "fce8b9f04190f2988521e4f472f63d1bd8a0426125990fa2600c01ddb6ee679c"
         },
         {
           "path": "signature_launch/design/tokens/README.md",
