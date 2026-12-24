@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-17T02:42:15Z",
+  "generatedAt": "2026-12-24T05:10:25Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -31,6 +31,155 @@
     "rule": "every pin must equal trevorotts1/openclaw-onboarding at the checked ref: skill helpers by version and tree hash, files helpers file by file; a stale pin or a vendored folder that drifted from its pin fails",
     "ci": ".github/workflows/helper-pin-guard.yml"
   },
+  "skillClosures": [
+    {
+      "skill": "ultimate-funnel-ai",
+      "paired": {
+        "registered": true,
+        "entryPoint": ".claude/skills/ultimate-funnel-ai/paired/paired_adapter.py",
+        "files": [
+          "SKILL.md",
+          "paired/command_schema.json",
+          "paired/paired_adapter.py",
+          "paired/registration.json"
+        ],
+        "localImports": [],
+        "helpers": [],
+        "python": "3.9+ standard library only",
+        "platforms": [
+          "macos",
+          "linux",
+          "windows"
+        ],
+        "needsScreen": false,
+        "externalPrerequisites": [
+          {
+            "name": "paired campaign service",
+            "kind": "service",
+            "foundBy": "the https address the operator names when pairing; never a path on this machine",
+            "protocol": "ufa-paired/1",
+            "version": "1.0.0",
+            "ifMissing": "pairing stops as unavailable or unsupported_version; nothing is written and no local engine takes over"
+          },
+          {
+            "name": "UFA_PAIRED_ENGINE_TOKEN",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the approved local credential store",
+            "ifMissing": "every request stops as unavailable before it is sent, and the message names this reference"
+          }
+        ]
+      },
+      "standalone": {
+        "registered": true,
+        "entryPoint": ".claude/skills/ultimate-funnel-ai/standalone/cli.py",
+        "installer": ".claude/skills/ultimate-funnel-ai/standalone/pack.py",
+        "pack": ".claude/skills/ultimate-funnel-ai/standalone/pack-manifest.json",
+        "engine": {
+          "source": "onboarding 86-ultimate-funnel-ai",
+          "commit": "065240b43dba0a8ea6af3b20a1681fc307a67cd9",
+          "path": ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai"
+        },
+        "files": [
+          "standalone/cli.py",
+          "standalone/wiring.py",
+          "standalone/nine_host.py",
+          "standalone/trace.py",
+          "standalone/tick.py",
+          "standalone/pack.py",
+          "standalone/pack-manifest.json",
+          "standalone/PARITY.md",
+          "standalone/GUIDE.md",
+          "owner/cli.py",
+          "owner/approvals.py",
+          "schedule/cli.py"
+        ],
+        "localImports": [
+          "ufa",
+          "owner",
+          "schedule",
+          "standalone"
+        ],
+        "helpersVendored": [
+          "45-design-intelligence-library",
+          "48-facebook-ad-generator",
+          "66-kie-image",
+          "74-kie-live-adapter"
+        ],
+        "helpersMissing": [],
+        "helpersInstalledBeside": [
+          "07-kie-setup",
+          "46-kie-callback-relay",
+          "ghl-install-pages",
+          "shared-utils"
+        ],
+        "pieces": {
+          "N01": {
+            "name": "caf helper",
+            "path": "installer-registration/caf/install_caf.py",
+            "package": ".claude/skills/convert-and-flow-operator/tools/engine/caf"
+          },
+          "N02": {
+            "name": "the person's yes and show my campaign",
+            "path": ".claude/skills/ultimate-funnel-ai/owner/cli.py",
+            "commands": [
+              "yes",
+              "take-back",
+              "show"
+            ]
+          },
+          "N03": {
+            "name": "scheduled checks on the person's yes",
+            "path": ".claude/skills/ultimate-funnel-ai/schedule/cli.py",
+            "tick": ".claude/skills/ultimate-funnel-ai/standalone/tick.py"
+          }
+        },
+        "python": "3.9+ standard library only",
+        "platforms": [
+          "macos",
+          "linux",
+          "windows"
+        ],
+        "needsScreen": false,
+        "externalPrerequisites": [
+          {
+            "name": "python3",
+            "kind": "binary",
+            "foundBy": "PATH",
+            "ifMissing": "nothing of the pack runs"
+          },
+          {
+            "name": "9Router",
+            "kind": "service",
+            "foundBy": "http://127.0.0.1:20128/v1 on this machine",
+            "ifMissing": "engine steps run with no model; a worker session is unavailable and says so"
+          },
+          {
+            "name": "GOHIGHLEVEL_API_KEY",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the process settings or the file $SECRETS_ENV names",
+            "ifMissing": "a live Convert & Flow step refuses and names the setting"
+          },
+          {
+            "name": "KIE_API_KEY",
+            "kind": "credential reference (the name only)",
+            "foundBy": "the process settings or the file $SECRETS_ENV names",
+            "ifMissing": "no picture is ordered; the engine says so"
+          }
+        ],
+        "lifecycle": {
+          "upgrade": "run standalone/pack.py install again only after pack.py check passes; a skill already there that differs is kept",
+          "rollback": "the data folder is the install's own and is never touched by pack.py; restore the previous release and run its installer",
+          "ownershipTransfer": "the same rule as paired mode: suspend the first scheduler, drain the queue, reconcile and record the new owner by hand"
+        }
+      },
+      "lifecycle": {
+        "decidedBy": "python3 installer-registration/bundle_adapter.py --install-plan --claude-root <config root>",
+        "upgrade": "the plan moves only a link to the newer release and leaves the tree it pointed at as it was; it preserves and reports a real copy, stale or customised. The operator may then replace a provably older copy with scripts/sync-nine-skills.sh --migrate, which backs it up first",
+        "rollback": "the plan never puts an older release over a newer one: remove the link itself (never its target) and run the previous release's installer, which links its own tree again; a migrated copy comes back from the backup that command names",
+        "ownershipTransfer": "the paired campaign service is the one writer. Moving a client to another writer needs, in this order: the first scheduler suspended, outstanding actions checked, the ledger reconciled, the new exclusive owner recorded. Never automatic, and never because the network failed"
+      }
+    }
+  ],
   "helpers": [
     {
       "id": "66",
@@ -39,14 +188,14 @@
       "role": "KIE image model selection, prompt constraints, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.2.17",
+      "version": "v2.2.18",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/66-kie-image",
       "installPath": "skills/66-kie-image",
       "fileCount": 22,
-      "sizeBytes": 371562,
-      "treeSha256": "c6c0358e3d6fa2b148fac8610f0c186c0135d1f131e7afdd01eb4a6868e5686b",
-      "skillMdSha256": "385e80d8e6f29d22d6b453a2ddc9002924fdfa33bcddafa38b85bb859395ce33"
+      "sizeBytes": 384754,
+      "treeSha256": "d4ee762a77fd0a070cb54519c5f67ba2e8831809f3fb3639e1ded69e87356a21",
+      "skillMdSha256": "bc7a8512f26b2d86410187aa5b8c570f2a24787946fe01342803682e04d7f2e4"
     },
     {
       "id": "67",
@@ -55,14 +204,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.12",
+      "version": "v2.1.14",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 22,
-      "sizeBytes": 330806,
-      "treeSha256": "f8c967e9665fa66e25813871024f32cd9c6441b19dc056ffe6d65867acebf46b",
-      "skillMdSha256": "a614d1c23e9b4395a59540db50a593e799c1a52fef8f48cac4b1184ca206499e"
+      "sizeBytes": 341606,
+      "treeSha256": "4e016bfc443306d6bd5e6df3a5d6a91a520d3aa3e57bd01808c0b10d9cccc70e",
+      "skillMdSha256": "811bd2734ac8ff89b12e8b9ed47361e319d9d0a5ff1f8d960f58a0371b77bb07"
     },
     {
       "id": "68",
@@ -71,14 +220,14 @@
       "role": "KIE/Suno audio request contract, model selection, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.3.9",
+      "version": "v2.3.10",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/68-kie-audio",
       "installPath": "skills/68-kie-audio",
       "fileCount": 21,
-      "sizeBytes": 256304,
-      "treeSha256": "1c69cbf324e8b3dd874eb6b46f9bdbde0ac7ca1c21c955cf3c55da2fc9a999a4",
-      "skillMdSha256": "b8c9f76960271ded44a43c54ad2937d73826df1c7d19fe7e1c5bb5f137c5f3f8"
+      "sizeBytes": 262821,
+      "treeSha256": "47d0386d15dc61e0348d0f06cfcde3f67e6c08b5e867f7506722e283df0580ad",
+      "skillMdSha256": "f4ce3000c885bcd51bfc546943c48ecafa7f9a9824e1052b565a9be986954d1f"
     },
     {
       "id": "74",
@@ -87,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.25",
+      "version": "v1.1.27",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
-      "fileCount": 42,
-      "sizeBytes": 878043,
-      "treeSha256": "30dbbe8381fc813d68ea3e673cceacc2e69b114f4b9285520e264007778eab5f",
-      "skillMdSha256": "db41c9a6d5d53d43be0139ec89193a9693c98adde2fc238a0b0b066ac05f28fb"
+      "fileCount": 43,
+      "sizeBytes": 898249,
+      "treeSha256": "9788d599173e846337d5afe34aeafcee6e5e8b4c4b719a1e94c7cef51380e318",
+      "skillMdSha256": "2607e7fdb0130c28eaedda8f6114954c84b94455e2c635a081ae26e427a6f04c"
     },
     {
       "id": "46",
@@ -135,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:263b89e34707",
+      "version": "sha256:667341030be5",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 156,
-      "sizeBytes": 1644943,
-      "treeSha256": "263b89e3470709874a75bc7918f053b974f65b59f905100d08c7b43a1a42dd2f",
+      "fileCount": 279,
+      "sizeBytes": 2470979,
+      "treeSha256": "667341030be5bed8897890b243d18892ae038ecf06d5e5642fc70689f19aef8e",
       "skillMdSha256": null,
       "files": [
         {
@@ -200,6 +349,11 @@
           "sha256": "ea023ed3e347d43e0c8175141cfd0e4213b0b7129ee67dede89a4b01dc43bb2a"
         },
         {
+          "path": "client_intake/tests/test_billing_cadence.py",
+          "sourcePath": "shared-utils/client_intake/tests/test_billing_cadence.py",
+          "sha256": "bce751c371ce881695d54e141f2a4b7d865469ac596afdd69c66c55a0804f740"
+        },
+        {
           "path": "client_intake/tests/test_brand_record.py",
           "sourcePath": "shared-utils/client_intake/tests/test_brand_record.py",
           "sha256": "e003962d9437ecae44a13f21e6438a170595eb54b3c8442ec7e1a0d3ba22ad88"
@@ -245,6 +399,11 @@
           "sha256": "4ddb75950263b7a3a302a65deea4b7919089c4df4e98a4b79b0a9a590f6dcc4c"
         },
         {
+          "path": "kie_counter.py",
+          "sourcePath": "shared-utils/kie_counter.py",
+          "sha256": "e5e54f8cba9f1f23b3370849d95b444a6f2a4edb757fc882ec1db090ce955b49"
+        },
+        {
           "path": "kie_prompt_enforcer.py",
           "sourcePath": "shared-utils/kie_prompt_enforcer.py",
           "sha256": "acf352a14f124ecb23adf52b43f84f751f4b1f45339cc27b1ca5d16b5196d51d"
@@ -285,6 +444,386 @@
           "sha256": "738295077557dfb8d4c2e584f539319fd50ef6a916190b2dfefd9bdac3fe25bd"
         },
         {
+          "path": "signature_launch/design/art_direction/README.md",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/README.md",
+          "sha256": "228f0d4b05058c9d59a0991ceb38c38d72081b8ff24b8fb1de5c31213f6be319"
+        },
+        {
+          "path": "signature_launch/design/art_direction/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/__init__.py",
+          "sha256": "ddb7dc2642a1cf8a487514e92683060b5ba61f78c8ccfdffccace99d6701b861"
+        },
+        {
+          "path": "signature_launch/design/art_direction/art_direction.py",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/art_direction.py",
+          "sha256": "39d8f2fbf3a68c81d43e33e4fed71243b7ed77d02271c042ff4b2f8e24fa48de"
+        },
+        {
+          "path": "signature_launch/design/art_direction/directions.json",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/directions.json",
+          "sha256": "84261bb4eaa0f53b691f51715aa3ede10a58ef29d3939402d05d1ea835af13e1"
+        },
+        {
+          "path": "signature_launch/design/art_direction/public-fonts.json",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/public-fonts.json",
+          "sha256": "25b800168449b9cf5b7e14c46816f2e648de703a60ccbe497593a1b8fea713dc"
+        },
+        {
+          "path": "signature_launch/design/art_direction/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/art_direction/tests/test_art_direction.py",
+          "sourcePath": "shared-utils/signature_launch/design/art_direction/tests/test_art_direction.py",
+          "sha256": "3c1bc127f2212c63f10aff4f020b54d75a90ef288bbed263b7e0281f408e9a07"
+        },
+        {
+          "path": "signature_launch/design/assemble.py",
+          "sourcePath": "shared-utils/signature_launch/design/assemble.py",
+          "sha256": "1f6e2293a26572e0a7fcca6609f5c5d0283435b8a37e04f1de2ab8ce76cabfcd"
+        },
+        {
+          "path": "signature_launch/design/blocks/BLOCK-IDS.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/BLOCK-IDS.json",
+          "sha256": "f065e5ae64e5fb17a2b39cb95c5e9e1ca03bc800d766dd231976ca3ec0b591d1"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/blocks.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/blocks.json",
+          "sha256": "a78f00ba205d623dc3932d144cfd807520e2cf8db4f74b9dd60c28975d78a7ff"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/close.css",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/close.css",
+          "sha256": "174fcdf18ca61dc4961825857afe421b787a0438a87481c0c14a677186220970"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/close.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/close.py",
+          "sha256": "7312f3708032a003fcace6d6b640b582db338b262c39ba2a53754481bbd13a10"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/closing-checkout-panel.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/closing-checkout-panel.html",
+          "sha256": "ea77ab719bd432a4121661549522f98c2c36471da429d13ab4ff5b1c44428a7a"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/closing-levels-panel.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/closing-levels-panel.html",
+          "sha256": "e36b0107174d4254dc5a346b3d4d508f5cd9fa995a4c01a5a820559d08c17405"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/closing-registration-strip.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/closing-registration-strip.html",
+          "sha256": "bdb6cf066c863d5aa515393e97617cbe43dea92baafceb7c12c0fc8d808d3015"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/footer.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/footer.html",
+          "sha256": "b070205d3980f9ad6534f0834890abf57bf4428f137fcccd7e06d44d72bf5459"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/letter-bright-photo.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/letter-bright-photo.html",
+          "sha256": "7eedaf7ae9ca537fc209d1fc0b92b3a720745afecb3c949ad4c16bfe8c139bb6"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/letter-dark-photo.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/letter-dark-photo.html",
+          "sha256": "fb5ed70ce4c1f7fe341cf11fbb3607bca6e62bcec9701d033face0f817657c24"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/letter-portrait-break.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/letter-portrait-break.html",
+          "sha256": "0911151a07e2b8011a1912ac95dcbfcfc175a5cbccb6e136e6406efcd23f66e7"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/templates/proof-strip.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/templates/proof-strip.html",
+          "sha256": "d268a53980b9c6c427422936cc0fed2c5d20411e35c275ac95ce2a38a1941908"
+        },
+        {
+          "path": "signature_launch/design/blocks/close/tests/test_close.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/close/tests/test_close.py",
+          "sha256": "80cbb0754c7b541d3065c9f6ccc2fd98e56cede968b0aebaa6dfa1e363148c6e"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/blocks.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/blocks.json",
+          "sha256": "d607f486b40f712f046a30cba0aa0ffb24add7a83723735c3ea71d6fee584394"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/offer.css",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/offer.css",
+          "sha256": "1cd09a29d3fbf85ab14904c863e09bd4fa91f6216e0980621636e56892037496"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/offer.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/offer.py",
+          "sha256": "2748123a8dfa9d793332366d77aee28d0a92a53689ddc625f5603030246c2338"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/benefit-angled-cut.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/benefit-angled-cut.html",
+          "sha256": "06686619aca4dd81b99c65d83707089a7543543c7e435f90ad4fba2b6ae2371b"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/benefit-arch.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/benefit-arch.html",
+          "sha256": "06686619aca4dd81b99c65d83707089a7543543c7e435f90ad4fba2b6ae2371b"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/benefit-caption.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/benefit-caption.html",
+          "sha256": "f6c957043fde3bbe8afe7ea85646d38fd77d821f988a331d6647efdb9a4b7d86"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/benefit-overlap-card.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/benefit-overlap-card.html",
+          "sha256": "54fdffe4b5f64bd86ae573fb8299fdaaf618f0e95055bac352abcccc8298115e"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/part-end.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/part-end.html",
+          "sha256": "5bf063c78e06543c7157c513d97488896904006e448c104f55ea8d1e8ed94506"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/part-entry.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/part-entry.html",
+          "sha256": "d602c3131c910a1bc053bb98268d75b5eaa19dfad8846d0e539e4a127f3c6d57"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/part-head.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/part-head.html",
+          "sha256": "9bbc85aa3cc0602b9e4e30712301e9bae2a6fc19295e38c6b1fc9d14f0466cc1"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/steps-numbered-rows.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/steps-numbered-rows.html",
+          "sha256": "429b40e4f761d37947009cd6a1c40ba962b78bc318606de414a935aaa7c1552a"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/steps-rail.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/steps-rail.html",
+          "sha256": "429b40e4f761d37947009cd6a1c40ba962b78bc318606de414a935aaa7c1552a"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/steps-two-groups.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/steps-two-groups.html",
+          "sha256": "00f71f769dbfdb9fe6ebcc9c48bd24c1aff9b3491c4cd488fde5867e77dc9dfb"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/what-grouped-panels.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/what-grouped-panels.html",
+          "sha256": "830bde0d542b503d2d20150a07b2e50d89809f63759f1d700b64360f35d66af7"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/what-icon-rows.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/what-icon-rows.html",
+          "sha256": "fb4d56effab80707a96f0958f3b869948c5a4756469d7cc39cedd322d7dda268"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/what-rule-rows.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/what-rule-rows.html",
+          "sha256": "3373ce1e4407e8e2b3c9e4c3669d18586d56e4cf99c9923890c043371479161f"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/who-circles.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/who-circles.html",
+          "sha256": "6ec3add61f5425e292be72ae3737197a9bdaf4bb926920d8f33d7932465c1044"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/who-editorial-rows.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/who-editorial-rows.html",
+          "sha256": "67f65b7f7f021387bcd9803d52191b0f21f9d6911bab847e6a06e120451c4f36"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/templates/who-pills.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/templates/who-pills.html",
+          "sha256": "773a7c59aa52f529984ed3212f63d6546961b1eebbbdcd57780456a904fd0f0d"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/tests/fixtures/offer_copy.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/tests/fixtures/offer_copy.json",
+          "sha256": "751f38e6f5928b0ffad13cc201cd20f68e81f07ce687eb8ee3658841ff18819d"
+        },
+        {
+          "path": "signature_launch/design/blocks/offer/tests/test_offer.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/offer/tests/test_offer.py",
+          "sha256": "f109285a5778b3fcc8fd4f2e4d8e077d7c0daaa0aa27398a4fa42f9470da4bfd"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/__init__.py",
+          "sha256": "00a3b517a812cdb6b4fd27bb81dd2562d1fa9a49353b81b077bbace3ed533c6b"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/blocks.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/blocks.json",
+          "sha256": "c648ea9b8a39b776b96ebdf282cc1f005940959dc037b638a625f47544b946b9"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/opening.css",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/opening.css",
+          "sha256": "99eae88a896a36b590af06ab087bcfb4cacead279b499115e039b99ff8627bf7"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/opening.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/opening.py",
+          "sha256": "0b8ec66bae26dc4d48e5db01c15264b715da42fe4258a7b4a74c3b623d6d8212"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-bright-photo.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-bright-photo.html",
+          "sha256": "5c00b494a112d3f95049f0276928636c8cb539992144c72b0773ae6651c3e2d4"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-circle.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-circle.html",
+          "sha256": "572919e7ee8cf1b53dc788d9d99b6f64c3b4d7b71510972c66b1c2bc11407fe1"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-dark-photo.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-dark-photo.html",
+          "sha256": "4a7b3d04c545599a7932abd73ef34fed97c3df8670ad6cc0f2c933de8bb76919"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-portrait-break.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-portrait-break.html",
+          "sha256": "73ebe0854707f0eaf156e4fba11a384e6d91cf4658c9fa5238cd349852515e65"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-split-offset.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-split-offset.html",
+          "sha256": "98f931184dd1a7b1391e5f0bc4249f8ac89158c808f55351edbdc2c412afe00a"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/hero-type-led.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/hero-type-led.html",
+          "sha256": "d74b26db225ae44f09a1bac0926e241fc14c8c1ac47ae3c7c63e1d6e27419785"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/logo-bar.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/logo-bar.html",
+          "sha256": "7f58f274e524efd7cd762df9c130a4a77d2aebb14d5d7c3c34a5608301e7495b"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/offer-strip.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/offer-strip.html",
+          "sha256": "34906f38e8b2f4f61b5c1f876ee1766b15de5c254775eb9281b5563096f46f17"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/reassurance-line.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/reassurance-line.html",
+          "sha256": "6df743c4b70a0c372abb3c2f3d753cc7d53d2d8d309491b88de5f189818ee2ba"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/templates/sticky-phone-button.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/templates/sticky-phone-button.html",
+          "sha256": "7e0d984ecb095ed07a2ef2f58a9a3b82ee60016cb02d0c930c4dd2fe6afce093"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/tests/fixture.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/tests/fixture.json",
+          "sha256": "e05322e58902aeee1b25d4c9ece0ca96abb1087caf36257ab83d2d01bb7c6aca"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/tests/phone_screen.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/tests/phone_screen.py",
+          "sha256": "472ed9fa834a6edceb98c0beda6dc36beeff92825e9a5d730ff618edc8c59596"
+        },
+        {
+          "path": "signature_launch/design/blocks/opening/tests/test_opening.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/opening/tests/test_opening.py",
+          "sha256": "5a358986ac55d8d6d16e8e06a50b012c81efea01ea5d1cf2a6d242e518383f0d"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/__init__.py",
+          "sha256": "a299d1b87576b6b304f4f4f5ca3dc35adaf3e7f0aa9b10e38d2b1b78750eda64"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/blocks.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/blocks.json",
+          "sha256": "65558ed9fb3825b22f29883e2f61a3ac4cbebdb7cd3ac13e860defac8ee46cdc"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/story.css",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/story.css",
+          "sha256": "eaa2d55c17ea8c75391c6214eacd12edb281ed204b9d51bf98a50623cccaf8a5"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/story.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/story.py",
+          "sha256": "b00850d04c564d3495ac3cd5a8198f01d110041520e674451c69690512e4a373"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/pain-dark-panel.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/pain-dark-panel.html",
+          "sha256": "9009a6efceea6bfd0ddf2eaddc0af8b2d43dde3bee0cd3b535d0741d207d4c9e"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/pain-overlap-card.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/pain-overlap-card.html",
+          "sha256": "a97c0ecbda2d93a6237b503dff074f65530db5b87c07fe2d3ec8a6ea8a13f6b8"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/pain-photo-caption.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/pain-photo-caption.html",
+          "sha256": "349ae3fd503364fc7df2a9580e1c7b7c6f355c5bacd6d289897961d9fe785792"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/pain-split.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/pain-split.html",
+          "sha256": "d36cbbc9b44f4294f3ac132d751f1c27ee7e300841d6d7854941b2480256be8b"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/solution-light-field.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/solution-light-field.html",
+          "sha256": "716960f565c8a42269517afc667ef5af8e1a9d8a541a319ec7378795c1649585"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/solution-split.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/solution-split.html",
+          "sha256": "53ffe59c339e34f63502740eee8357ec3f153586dc1faef06b7622aeeafba1be"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/why-dark-photo.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/why-dark-photo.html",
+          "sha256": "f78be177bcec8867fc204db13fc9010409767354a75b710e1db40af44f5274db"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/why-texture-band.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/why-texture-band.html",
+          "sha256": "2c5e9603c1d3631d1f79293567f4e039916adf5a251aad0e436e2101a62efff6"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/templates/why-three-beats.html",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/templates/why-three-beats.html",
+          "sha256": "94ab93d35087bb8976e452635248f5ecc1e90c43b056863e7ab3f5ace5b6d06f"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/tests/fixtures/story_test_only.json",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/tests/fixtures/story_test_only.json",
+          "sha256": "cae04eeaf9a317b2014ab9428b02fb3e00118657addd97366bedc44f7889ef41"
+        },
+        {
+          "path": "signature_launch/design/blocks/story/tests/test_story.py",
+          "sourcePath": "shared-utils/signature_launch/design/blocks/story/tests/test_story.py",
+          "sha256": "9400363940c2c6547d8cc25233abd6e6fb2960931d47c1cd476dcd15c56940fb"
+        },
+        {
           "path": "signature_launch/design/brand_loader/README.md",
           "sourcePath": "shared-utils/signature_launch/design/brand_loader/README.md",
           "sha256": "1ce2713efc7a11e457d0a2b5454d3a6966f395cbcdd22ad77e412f7fb6f5ce7c"
@@ -313,6 +852,36 @@
           "path": "signature_launch/design/brand_loader/tests/test_brand_loader.py",
           "sourcePath": "shared-utils/signature_launch/design/brand_loader/tests/test_brand_loader.py",
           "sha256": "38e763c8fc03aaadc7631c4ba1cefeab81ca17827daefc660d5a562f0ba666d4"
+        },
+        {
+          "path": "signature_launch/design/conversion/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/__init__.py",
+          "sha256": "346cd56eabc9d1a3c02902a03d007337d79c7d3418359f49bee851426ed4dd16"
+        },
+        {
+          "path": "signature_launch/design/conversion/conversion_check.py",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_check.py",
+          "sha256": "c1f384b1acd536785d7aceb022a836971d2a0bec86b3545be237e7ab7babf02e"
+        },
+        {
+          "path": "signature_launch/design/conversion/conversion_plan.py",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_plan.py",
+          "sha256": "575c233a22eef086d5da4584e209315d8782a30c8ee4ce67bdb2c3b15379f431"
+        },
+        {
+          "path": "signature_launch/design/conversion/rules.json",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/rules.json",
+          "sha256": "b713951094ad4743c81c98d71472f7a87ceff35460b9d7057c69db19e522a428"
+        },
+        {
+          "path": "signature_launch/design/conversion/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/conversion/tests/test_conversion.py",
+          "sourcePath": "shared-utils/signature_launch/design/conversion/tests/test_conversion.py",
+          "sha256": "c8f1ca9752211fa43ec02f6869f16fe92fea09ace7a90f95bc8e138f79dc684e"
         },
         {
           "path": "signature_launch/design/deadline_display/README.md",
@@ -347,7 +916,12 @@
         {
           "path": "signature_launch/design/design.css",
           "sourcePath": "shared-utils/signature_launch/design/design.css",
-          "sha256": "68f6084ba8e86cb32622bbf799b49b16a518c4c348481dcbe2f992200cda2cce"
+          "sha256": "ab176727a92913d7e20d8fb9cbab630189800fcdd9db729e03e2a6f5f8a9b1f6"
+        },
+        {
+          "path": "signature_launch/design/foundation.json",
+          "sourcePath": "shared-utils/signature_launch/design/foundation.json",
+          "sha256": "46901aecb06663f4cc8c06d2e14803683e8de13177a8154607d88896a3276ccb"
         },
         {
           "path": "signature_launch/design/image_slots.py",
@@ -395,6 +969,96 @@
           "sha256": "cd99e6cfd32bfe0c433e5ebe983edfeea30ef48dd44d93cf43ca442c3f4218b9"
         },
         {
+          "path": "signature_launch/design/learning/README.md",
+          "sourcePath": "shared-utils/signature_launch/design/learning/README.md",
+          "sha256": "fbd5fdc20de765785b9513ba66d4a2362c4f3c0f9a4457c0759710aa4c25c567"
+        },
+        {
+          "path": "signature_launch/design/learning/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/learning/__init__.py",
+          "sha256": "c0fc821db3b6cb6817a60dff372cd984feca3d97214b680f7efa33f7522553cb"
+        },
+        {
+          "path": "signature_launch/design/learning/learning_ledger.py",
+          "sourcePath": "shared-utils/signature_launch/design/learning/learning_ledger.py",
+          "sha256": "04822048e78954a8636b1f5d0f75a66d64f5ab72ea5a3f291ec7100ee22ab769"
+        },
+        {
+          "path": "signature_launch/design/learning/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/learning/tests/__init__.py",
+          "sha256": "f3c7457256020986447fd5b1d8ddc376424f531d33c058c2f97d0731090c8348"
+        },
+        {
+          "path": "signature_launch/design/learning/tests/test_learning_ledger.py",
+          "sourcePath": "shared-utils/signature_launch/design/learning/tests/test_learning_ledger.py",
+          "sha256": "075038c54d6f40b514e7cabeffdb76493aadf2e6d4f5c834f2d0805c816b7cfb"
+        },
+        {
+          "path": "signature_launch/design/motion/README.md",
+          "sourcePath": "shared-utils/signature_launch/design/motion/README.md",
+          "sha256": "c10346fea1c246cec0340ed32e970939532226089a4efc95fa071bc84f8d5dd9"
+        },
+        {
+          "path": "signature_launch/design/motion/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/motion/__init__.py",
+          "sha256": "02b7b596b197d2664b9d2aed53d776b3c69f537dede86b97e6aff893f40623cb"
+        },
+        {
+          "path": "signature_launch/design/motion/motion.css",
+          "sourcePath": "shared-utils/signature_launch/design/motion/motion.css",
+          "sha256": "dfbb14d044088b6d57b811ae4b7d39f9bffca64e736adc8b03aaa797ed39c7ce"
+        },
+        {
+          "path": "signature_launch/design/motion/motion.js",
+          "sourcePath": "shared-utils/signature_launch/design/motion/motion.js",
+          "sha256": "5f50837aaf21f369aa59a2f619ef8db836ccd4a2bd01ef8692266a339799c3a0"
+        },
+        {
+          "path": "signature_launch/design/motion/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/motion/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/motion/tests/page_stub.js",
+          "sourcePath": "shared-utils/signature_launch/design/motion/tests/page_stub.js",
+          "sha256": "6782a71be2a281da2971c290e4fd0adfea98146512aa2e47164ed6bad585d682"
+        },
+        {
+          "path": "signature_launch/design/motion/tests/test_motion.py",
+          "sourcePath": "shared-utils/signature_launch/design/motion/tests/test_motion.py",
+          "sha256": "48f410285e8bafffe58a57554a619e4768f0ba9d78f4add61389ab8a73ddf804"
+        },
+        {
+          "path": "signature_launch/design/recipes/README.md",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/README.md",
+          "sha256": "51b2c9660e891048f15f5acbf75af0c74996e11630162c25a9f00dd9af78866a"
+        },
+        {
+          "path": "signature_launch/design/recipes/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/__init__.py",
+          "sha256": "815e95bb8cdb1ed2b0e99c0dffd2e3d2bc9dec2fcdef21c067aea3aefc816adb"
+        },
+        {
+          "path": "signature_launch/design/recipes/layouts.json",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/layouts.json",
+          "sha256": "ffcc0602b12911174a7e9c246e863e8d5af100e3b9cd3614c14c635f6ab18802"
+        },
+        {
+          "path": "signature_launch/design/recipes/recipes.py",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/recipes.py",
+          "sha256": "fa015dff1e408f7e1dad8b9c65da6b4228549428c0b7da382fcad72ac1031756"
+        },
+        {
+          "path": "signature_launch/design/recipes/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/tests/__init__.py",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/recipes/tests/test_recipes.py",
+          "sourcePath": "shared-utils/signature_launch/design/recipes/tests/test_recipes.py",
+          "sha256": "e455be9720e2cf926619f89a9ee9519d41bc52ec5ee93529b338bf744c2b287b"
+        },
+        {
           "path": "signature_launch/design/tests/fixtures/brand_incomplete.json",
           "sourcePath": "shared-utils/signature_launch/design/tests/fixtures/brand_incomplete.json",
           "sha256": "3cb5ec0f7a2afb86831ec4febd4df1f05f3c945026df16d5543f44b54b12d816"
@@ -420,9 +1084,14 @@
           "sha256": "bf34f26226f441e089294786f5f18fbe0b4cab07548183b5610902fe106ff373"
         },
         {
+          "path": "signature_launch/design/tests/test_assemble.py",
+          "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
+          "sha256": "07f518f27c2ffaf6dabfe3385ccbe738ba5e9ee4479cce081f255bf7332f8738"
+        },
+        {
           "path": "signature_launch/design/tokens/README.md",
           "sourcePath": "shared-utils/signature_launch/design/tokens/README.md",
-          "sha256": "d8c29556d26fceba07b39a1fb764b5c2e5b1095849d7917a086e6c2c3c13733a"
+          "sha256": "17739fb6280e80a296b0c2017afc7ec5d9ab9b3461393a7464daeb540a0d0760"
         },
         {
           "path": "signature_launch/design/tokens/__init__.py",
@@ -432,12 +1101,32 @@
         {
           "path": "signature_launch/design/tokens/component.json",
           "sourcePath": "shared-utils/signature_launch/design/tokens/component.json",
-          "sha256": "9191907988f052523fa89299c8974d7128377abdd6cb8e687719cc075eddff4b"
+          "sha256": "af6fefb6159c306f97436c8d08a987144938711e9210c4ca755699a994638e55"
         },
         {
           "path": "signature_launch/design/tokens/tests/__init__.py",
           "sourcePath": "shared-utils/signature_launch/design/tokens/tests/__init__.py",
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "signature_launch/design/tokens/tests/golden/brand_test_alpha.css",
+          "sourcePath": "shared-utils/signature_launch/design/tokens/tests/golden/brand_test_alpha.css",
+          "sha256": "5363a20bebe099337cbe45179303fa0260cbc1de9452e1aec6106bda565080fa"
+        },
+        {
+          "path": "signature_launch/design/tokens/tests/golden/brand_test_beta.css",
+          "sourcePath": "shared-utils/signature_launch/design/tokens/tests/golden/brand_test_beta.css",
+          "sha256": "36a49d5404c37fbcf0a80b347095c0c0c219b7effb92a3734dcf5a0e293e8e44"
+        },
+        {
+          "path": "signature_launch/design/tokens/tests/test_design_guard.py",
+          "sourcePath": "shared-utils/signature_launch/design/tokens/tests/test_design_guard.py",
+          "sha256": "72a6c6c7ff19b8ead1dd63f754d28e42201c590c8900c19f634c43097edb9e9a"
+        },
+        {
+          "path": "signature_launch/design/tokens/tests/test_foundation.py",
+          "sourcePath": "shared-utils/signature_launch/design/tokens/tests/test_foundation.py",
+          "sha256": "2f42f027581f02b018ac220871b8bda4f462a9cf6560b10e9eec25bd6a7833d4"
         },
         {
           "path": "signature_launch/design/tokens/tests/test_tokens.py",
@@ -447,12 +1136,12 @@
         {
           "path": "signature_launch/design/tokens/tokens.py",
           "sourcePath": "shared-utils/signature_launch/design/tokens/tokens.py",
-          "sha256": "a0d8e0d7493848e3b426ba2290cab940ecefe0e2d061e61c8f44b642859a7c81"
+          "sha256": "11611e30c4575fe5269c8e69b264d3534d263543f6ace604905ec0d88f893f11"
         },
         {
           "path": "signature_launch/design/tokens/tokens.schema.json",
           "sourcePath": "shared-utils/signature_launch/design/tokens/tokens.schema.json",
-          "sha256": "4660d4d9f3536f6a7c818d6a54e9a19d0e4812b3cc13c2eb021d4ec2cf0c194f"
+          "sha256": "d35b4d8562a6180b714eda31d0a033ed769fe19408c287bf205eaf7d68c17ef6"
         },
         {
           "path": "signature_launch/design/trust_block/README.md",
@@ -483,6 +1172,51 @@
           "path": "signature_launch/design/trust_block/trust_block.py",
           "sourcePath": "shared-utils/signature_launch/design/trust_block/trust_block.py",
           "sha256": "b3f5fe70d1087de6ddaf4494f2e52a65454b673acd081a2904ad44047471ccb5"
+        },
+        {
+          "path": "signature_launch/design/version_b/README.md",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/README.md",
+          "sha256": "e1b54a19f5da34aa96a5e54d2a2176ad52e5a5957db054eea5f02b191ae1521d"
+        },
+        {
+          "path": "signature_launch/design/version_b/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/__init__.py",
+          "sha256": "2fb2870e1fc59aee64ffa77b985a4cb7fba561893ee255002d97b935f17d0b60"
+        },
+        {
+          "path": "signature_launch/design/version_b/tests/__init__.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/tests/__init__.py",
+          "sha256": "a1248dfd05223694398ee15c212bfc2816a3f3d751d766012d2713d48ee01e95"
+        },
+        {
+          "path": "signature_launch/design/version_b/tests/support.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/tests/support.py",
+          "sha256": "56f7cb02f7c86fd2f14f663bfe7701de2b0311434ca4c3677cd6df633a3f46cb"
+        },
+        {
+          "path": "signature_launch/design/version_b/tests/test_build_version_b_cli.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/tests/test_build_version_b_cli.py",
+          "sha256": "69b57ae302c50aed2bbba533490307cc0857848f6b98b10e764b5e908ef4fee6"
+        },
+        {
+          "path": "signature_launch/design/version_b/tests/test_version_b.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/tests/test_version_b.py",
+          "sha256": "744d38854574e6db4f1b0e687ab4e5eb04c1adc4a4bcbf622c99348c58010cbe"
+        },
+        {
+          "path": "signature_launch/design/version_b/version_b.py",
+          "sourcePath": "shared-utils/signature_launch/design/version_b/version_b.py",
+          "sha256": "b00b5a7dbf44d692592580a834e4ad0e5bea77f00893e5fd5476a9dcd4d50006"
+        },
+        {
+          "path": "signature_launch/design_intelligence.py",
+          "sourcePath": "shared-utils/signature_launch/design_intelligence.py",
+          "sha256": "8c3654003aff74a84039df66f20a0890978b0b81b38d0d33161d77ed140f1a95"
+        },
+        {
+          "path": "signature_launch/design_prose.py",
+          "sourcePath": "shared-utils/signature_launch/design_prose.py",
+          "sha256": "27e915b9faeb6f61f369b773a1b3de215352497fa6172382ad34cf1fc60b32ad"
         },
         {
           "path": "signature_launch/domain/README.md",
@@ -810,6 +1544,16 @@
           "sha256": "baa19b9462cf13f85c53ff5c727115bfe9e396d28132fd87daf52d99dadc7f8c"
         },
         {
+          "path": "signature_launch/tests/test_design_intelligence.py",
+          "sourcePath": "shared-utils/signature_launch/tests/test_design_intelligence.py",
+          "sha256": "3987c22011af53169a6b9d051ab862aad5b78af509ab3abb5b1cb19647400105"
+        },
+        {
+          "path": "signature_launch/tests/test_design_prose.py",
+          "sourcePath": "shared-utils/signature_launch/tests/test_design_prose.py",
+          "sha256": "5ac25485f8d6bb948534a40cf566797e849f06576bd98bf55df2113cf06c0c30"
+        },
+        {
           "path": "signature_launch/tests/test_image_slots_tokens.py",
           "sourcePath": "shared-utils/signature_launch/tests/test_image_slots_tokens.py",
           "sha256": "1cbc8fb7f9b83e932b8360b00d5b6d14722145ea4b5ecf48d9e8f45efdd1d014"
@@ -825,9 +1569,19 @@
           "sha256": "d292b6ca9497d7c8b15b220f9683b2ffe01beb8b9d163d86542d7ba74a1f15ba"
         },
         {
+          "path": "signature_launch/tests/test_schema_copies_identical.py",
+          "sourcePath": "shared-utils/signature_launch/tests/test_schema_copies_identical.py",
+          "sha256": "d47dfb8c671e1133532759e42d564a0ba5a6c2bd061ffc98a0380d42653e1bc5"
+        },
+        {
           "path": "signature_launch/tests/test_session_contract.py",
           "sourcePath": "shared-utils/signature_launch/tests/test_session_contract.py",
           "sha256": "a2af2054ef4df60b4856110bfec79ac3a68d0aa80a713940fa6fd9f0ad7a14ae"
+        },
+        {
+          "path": "signature_launch/tests/test_skill_md_design_direction.py",
+          "sourcePath": "shared-utils/signature_launch/tests/test_skill_md_design_direction.py",
+          "sha256": "d6f84ca83bea63eff4b8e43666730d2710abe09275924eec2ec9a09ffa07feea"
         },
         {
           "path": "signature_launch_contract/approval-record.schema.json",
@@ -900,9 +1654,19 @@
           "sha256": "cf03be829c4311b58b532755e3c6407225cac690235e3b2cbf94f5d3e22fa22f"
         },
         {
+          "path": "signature_launch_contract/tests/test_billing.py",
+          "sourcePath": "shared-utils/signature_launch_contract/tests/test_billing.py",
+          "sha256": "fdcad60e7e8790f5484044e6614d960d923b476fe9622cdedc19224031d3539a"
+        },
+        {
           "path": "signature_launch_contract/tests/test_calendar_law.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_calendar_law.py",
           "sha256": "f62e5165db7be42692657a24df3d92089516334e41e74978b36d379226b2ab62"
+        },
+        {
+          "path": "signature_launch_contract/tests/test_fixtures_buildable.py",
+          "sourcePath": "shared-utils/signature_launch_contract/tests/test_fixtures_buildable.py",
+          "sha256": "ac1ac869fe98707cb56cfb01ddbd0df45cf9d7a4bebb31d131cde6d2bef3840e"
         },
         {
           "path": "signature_launch_contract/tests/test_offer_mapper.py",

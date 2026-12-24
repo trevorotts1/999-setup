@@ -447,6 +447,38 @@ function Link-BundledSkills([string]$Root) {
     return $failures
 }
 
+# Install-StandalonePack <SkillsDir> - the standalone ultimate-funnel-ai pack and
+# the caf helper, from the skill folder just linked into a config root. pack.py
+# checks every file against pack-manifest.json before anything is copied (a
+# digest that does not match stops setup here with pack.py's own message), copies
+# the pack and the helper skills beside it, and runs the caf helper's own
+# installer. Exit 3 (a differing copy of the person's own was kept, never
+# overwritten) is reported and setup goes on. A box with no ultimate-funnel-ai
+# skill in that folder skips this step. Returns the status line for the report.
+function Install-StandalonePack([string]$SkillsDir) {
+    $pack = Join-Path $SkillsDir 'ultimate-funnel-ai\standalone\pack.py'
+    if (-not (Test-Path -LiteralPath $pack)) {
+        Write-Log "standalone pack: SKIPPED - no ultimate-funnel-ai skill in $SkillsDir"
+        return 'SKIPPED'
+    }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $packRaw = & python -I -B $pack install 2>&1
+    $packRc = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    $packOut = @($packRaw | ForEach-Object { "$_" })
+    if (($packRc -ne 0) -and ($packRc -ne 3)) {
+        Write-Blocker "the standalone ultimate-funnel-ai pack was not installed (pack.py exit $packRc): $($packOut -join ' ')"
+    }
+    foreach ($line in $packOut) { Write-Log "[standalone-pack] $line" }
+    if ($packRc -eq 3) {
+        Write-Log "standalone pack: OK (installed from $SkillsDir; a differing copy of your own was kept)"
+        return 'OK (a differing copy of your own was kept)'
+    }
+    Write-Log "standalone pack: OK (installed from $SkillsDir; caf ready)"
+    return 'OK (caf ready)'
+}
+
 # Dependency-preflight summary lines. Populated only by real-execution
 # probes below; never hand-set to a status the probe did not produce.
 $DepSummary = @()
@@ -1027,6 +1059,13 @@ else {
     }
     $skillVisible = if ($skillMissing.Count -eq 0) { 'OK' } else { "MISSING: $($skillMissing -join ', ')" }
 
+    # Standalone ultimate-funnel-ai pack + caf helper, from the skill folder just
+    # linked into $skillRoot. pack.py checks every digest before copying anything;
+    # a mismatch stops setup here with pack.py's own message. A differing copy of
+    # the person's own is kept and setup goes on; a box without this skill folder
+    # skips the step.
+    $standalonePackStatus = Install-StandalonePack (Join-Path $skillRoot 'skills')
+
     # Codex skill roots. Codex loads skills from BOTH ~/.agents/skills and
     # ~/.codex/skills (the pair install_local.py lists under its "codex"
     # runtime). Gated on ~/.codex existing: Codex itself is never conjured, and
@@ -1325,6 +1364,7 @@ Operating system: Windows
 Claude Code: OK
 Personal skills (normal claude and claude-nine share one config root): $skillVisible
 Bundled skill links: $skillLinkStatus
+Standalone ultimate-funnel-ai pack (caf): $standalonePackStatus
 Codex skill links: $codexLinkStatus
 Auto-compaction: settings 500k tokens - $autoCompactStatus; claude-nine compacts at 200k (launcher env, below the 256K fallback lane)
 Auto-compaction per root:

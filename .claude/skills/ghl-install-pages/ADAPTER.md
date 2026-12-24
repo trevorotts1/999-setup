@@ -42,10 +42,10 @@ reference is permitted in an adapted file.
 
 ## The caf CLI prerequisite (declared, Amendment 4)
 
-Skill 44's Tier 0 rail is the caf CLI. The step-zero audit proved
-the 999 installer does NOT provision caf (zero hits across the
-install corpus). It is therefore declared here as an external
-prerequisite: until the install provides it, workflow and funnel API
+Skill 44's Tier 0 rail is the caf CLI. The 999 installer provides it:
+`installer-registration/caf/install_caf.py` makes a `caf` command
+pointing at 999's own copy of Skill 44 and at nothing in an OpenClaw
+folder. Where the command could not be made, workflow and funnel API
 work falls back to the Tier 4 agent-browser backstop, and receipts
 record the backstop as the rail used. The tier doctrine itself
 (Tier 0 caf CLI, Tier 1 official MCP, Tier 2 community MCP, Tier 3

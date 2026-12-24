@@ -18,8 +18,8 @@ it proved are named in section 2 with the module that fills them.
 Model policy is the native kie skill's: 66-kie-image for images,
 67-kie-video for video, 07-kie-setup's common rules for both. The law
 Skill 71's gate enforces (latest-family lookup, alias normalization,
-cap status, the N43 ratio rules, the separate GPT Image 2 and 2.5
-payload rules, the visual QC retry ladder, the offline models.json
+cap status, the N43 ratio rules, the separate payload rules of each
+GPT Image generation, the visual QC retry ladder, the offline models.json
 default, the stated createTask rate limit) is copied into this skill
 as data in `references/kie-policy-999.json`, generated from the
 onboarding gate's constants by the Item 27 sync. Read the generated
@@ -31,6 +31,17 @@ install's 9Router configuration); recommendations may be offered
 with reasons. Where the onboarding law says a department pin, this
 harness's receipts say a user pin; the gate maps the value at
 validation time and the stored receipt keeps `user-pin`.
+
+Reference images select the task type, exactly as in the onboarding
+edition (`scripts/stage_executor.py` is the same file in both). When a
+section's `generation.reference_urls` is non-empty, the
+`image-to-image` route is asked for
+(`66-kie-image/scripts/select_image_model.py`, that model's
+`routes["i2i"]`); when it is empty, text-to-image. The same URLs travel
+as `input_urls`. Every entry is a slice, never a full sheet: the
+standard set's full sheets are 1440x16736 and 780x48894 pixels and are
+never attached. A client's own Convert and Flow media library never
+holds the standard set.
 
 ## 2. Transport: how (the native adapter, plus two audited gaps)
 

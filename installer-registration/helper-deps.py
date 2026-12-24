@@ -460,13 +460,14 @@ def cmd_install(a):
 def cmd_repin(a):
     manifest_path = Path(a.manifest)
     old = {}
+    prior = {}
     if manifest_path.is_file():
         try:
-            old = {h.get("name"): h for h in
-                   json.loads(manifest_path.read_text(encoding="utf-8"))
-                   .get("helpers", [])}
+            prior = json.loads(manifest_path.read_text(encoding="utf-8"))
+            old = {h.get("name"): h for h in prior.get("helpers", [])}
         except Exception:
             old = {}
+            prior = {}
     helpers = []
     missing = []
     for sid, name, skill_name, role, source, kind in HELPER_SPECS:
@@ -567,6 +568,11 @@ def cmd_repin(a):
         },
         "helpers": helpers,
     }
+    # F58's top-level skillClosures block (pins-follow --bump calls repin): keep
+    # it with the same JSON value when the manifest being rewritten has it.
+    if "skillClosures" in prior:
+        manifest["skillClosures"] = prior["skillClosures"]
+        manifest["helpers"] = manifest.pop("helpers")
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=False)
                              + "\n", encoding="utf-8")
     print(f"helper deps repin: wrote {manifest_path} "
