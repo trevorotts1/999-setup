@@ -55,6 +55,8 @@ jobs:
         env:
           REQUIRE_NETWORK: '1'
         run: bash .claude/skills/nine-router-setup/tests/test-9router-nineguards-fleetfix.sh
+      - name: 9Router guards - upgrade result line, rollback that survives the router restart, failed probe logged masked (offline fakes)
+        run: bash .claude/skills/nine-router-setup/tests/test-9router-result-line.sh
       - name: NIN001 configure + reasoning guard (dashboard password set, served windows, :cloud ids)
         run: bash .claude/skills/nine-router-setup/tests/test-nin001.sh
       - name: ensure-reasoning + fix-9router-catalog + lvl-caps selftests (N4/N5/N11)
