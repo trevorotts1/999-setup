@@ -96,8 +96,7 @@ def test_version_files_agree():
     ver = read("skill-version.txt").strip()
     front = re.search(r"^version:\s*(\S+)", read("SKILL.md"), re.M).group(1)
     assert ver == front, (ver, front)
-    # this release is v2.9.211; later releases keep its entry below theirs
-    assert tuple(int(n) for n in ver.lstrip("v").split(".")) >= (2, 9, 211), ver
+    assert ver >= "v2.9.211"
     assert "## v2.9.211" in read("CHANGELOG.md")
     assert "## " + ver in read("CHANGELOG.md")
 

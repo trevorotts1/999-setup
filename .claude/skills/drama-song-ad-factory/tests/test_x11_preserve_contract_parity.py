@@ -11,11 +11,6 @@ real extracted skill-75 region in warn mode and checks the file survives.
 
 FAILS on the pre-fix tree: install.sh's region has no `preserve-list` call and
 no restore step.
-
-B8 (2026-12-13, QC4529 round 3): the gate was REMOVED from install.sh (no
-production writer; it could never allow on a real box). update-skills.sh
-still consults it on rolls. This suite proves install.sh installs skill 75
-with no gate call, and update-skills.sh still preserves.
 """
 # --- s75 test isolation: the one shared entry (tests/s75_isolation.py) ---
 import importlib.util as _s75u, os as _s75o
@@ -41,6 +36,22 @@ SKILL_ROOT = os.path.dirname(HERE)
 REPO = os.path.dirname(SKILL_ROOT)
 NAME = "75-drama-song-ad-factory"
 
+#: The installers this proof reads its call sites from. The 999 layout puts the
+#: skill one level deeper and ships no install.sh / update-skills.sh at the
+#: skills root, so the call-site proof is SKIPPED (stated, never a silent pass)
+#: where they are absent and runs in full where they exist (onboarding).
+CALLER_SCRIPTS = ("update-skills.sh", "install.sh")
+HAVE_CALL_SITES = all(os.path.isfile(os.path.join(REPO, f)) for f in CALLER_SCRIPTS)
+CALL_SITE_REASON = ("install.sh/update-skills.sh are not shipped at %s in this "
+                    "repository; the S75-X11 call-site proof runs where they exist"
+                    % REPO)
+try:
+    import pytest  # noqa: E402
+except Exception:  # pytest absent: the __main__ runner below prints the skip
+    pytest = None
+if not HAVE_CALL_SITES and pytest is not None:
+    pytest.skip(CALL_SITE_REASON, allow_module_level=True)
+
 GATE_BEGIN = "# >>> X11-GATE-BEGIN"
 GATE_END = "# <<< X11-GATE-END"
 RESTORE_END = "# <<< X11-GATE-RESTORE-END"
@@ -58,40 +69,34 @@ def update_region():
 
 
 def install_region():
-    """B8: install.sh carries no gate; region = B8 note + overlay copy + restore."""
+    """Gate + stash + the real per-item overlay copy + the restore step."""
     text = open(os.path.join(REPO, "install.sh"), encoding="utf-8").read()
-    return text[text.index("# B8 (2026-12-13"):text.index(RESTORE_END) + len(RESTORE_END)]
+    return text[text.index(GATE_BEGIN):text.index(RESTORE_END) + len(RESTORE_END)]
 
 
 def install_gate_region():
-    """B8: the pre-copy region install.sh actually runs (init only, no gate call)."""
+    """Gate + stash only (ends before the copy, so the stash is observable)."""
     text = open(os.path.join(REPO, "install.sh"), encoding="utf-8").read()
-    return text[text.index("# B8 (2026-12-13"):text.index("mkdir -p")]
+    return text[text.index(GATE_BEGIN):text.index(GATE_END)]
 
 
 def test_both_callers_consult_preserve_list():
-    # update-skills.sh consults preserve-list; install.sh must NOT call the gate at all (B8).
-    assert "x11_install_gate.sh\" preserve-list" in update_region()
-    region = install_region()
-    assert "x11_install_gate.sh" not in region, "B8: install.sh must not call the x11 gate"
-    assert "B8 (2026-12-13" in region
+    for label, region in (("update-skills.sh", update_region()),
+                          ("install.sh", install_region())):
+        assert "x11_install_gate.sh\" preserve-list" in region, label
 
 
 def test_both_callers_put_the_listed_files_back():
     for label, region in (("update-skills.sh", update_region()),
                           ("install.sh", install_region())):
         assert "_x11_keep" in region, label
-    region = install_region()
-    assert "-e \"$SKILLS_DIR/$SKILL_NAME/$_x11_rel\"" in region
-    assert "cp -p \"$_x11_keep/$_x11_rel\"" in region
+        assert "-e \"$SKILLS_DIR/$SKILL_NAME/$_x11_rel\"" in region, label
+        assert "cp -p \"$_x11_keep/$_x11_rel\"" in region, label
 
 
 INSTALL_HARNESS = r'''
 warn() { echo "WARN: $*"; }
 note() { echo "NOTE: $*"; }
-# The extracted region runs install.sh's real overlay copy, which calls this
-# helper; the harness must stub it (absent on main too — pre-existing gap).
-_oc_prepare_overlay_links() { :; }
 LOG_FILE=/dev/null
 SKILL_DIR="$SRC/"
 SKILL_NAME="%s"
@@ -125,7 +130,7 @@ def run_install(env_extra, records, live_files=None):
 
 
 def test_install_stashes_the_manifest_targeted_file_the_gate_names():
-    """B8: install.sh runs no gate/stash; _x11_keep init is empty, copy proceeds."""
+    """The stash half: the gate's list really is consumed before the copy."""
     rec = tempfile.mkdtemp(prefix="x11-parity-rec-")
     json.dump({"files": [{"path": "stale-local.txt", "sha256": "0" * 64, "action": "delete"}]},
               open(os.path.join(rec, "reviewed-manifest.json"), "w"))
@@ -153,7 +158,7 @@ def test_install_stashes_the_manifest_targeted_file_the_gate_names():
                                         S75_X11_RECORDS_DIR=rec))
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0, out
-    assert "STASHED=" in proc.stdout and "stale-local" not in proc.stdout, out
+    assert "STASHED=./stale-local.txt," in proc.stdout, out
 
 
 def test_install_warn_mode_keeps_manifest_targeted_file_and_says_so():
@@ -165,7 +170,7 @@ def test_install_warn_mode_keeps_manifest_targeted_file_and_says_so():
     proc, live = run_install({}, rec)
     out = proc.stdout + proc.stderr
     assert proc.returncode == 0 and "REACHED_COPY" in proc.stdout, out
-    # B8: no gate WARN on the install path; the overlay copy itself keeps the file.
+    assert "WARN" in proc.stdout, out
     assert os.path.exists(os.path.join(live, "stale-local.txt")), out
     assert open(os.path.join(live, "stale-local.txt")).read() == "keep me", out
     assert os.path.exists(os.path.join(live, "new.txt")), out
@@ -182,11 +187,10 @@ def test_install_shipped_file_still_wins_over_targeted_stale_copy():
 
 
 def test_install_refuse_mode_still_skips_skill():
-    # B8: refuse env no longer reaches install.sh — skill 75 installs normally.
     proc, live = run_install({"S75_X11_GATE_MODE": "refuse"}, tempfile.mkdtemp())
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "REACHED_COPY" in proc.stdout
-    assert "REFUSED skill 75" not in proc.stdout
+    assert "REACHED_COPY" not in proc.stdout
+    assert "REFUSED skill 75" in proc.stdout
 
 
 def test_both_scripts_parse():
@@ -195,6 +199,9 @@ def test_both_scripts_parse():
 
 
 if __name__ == "__main__":
+    if not HAVE_CALL_SITES:
+        print("SKIP %s" % CALL_SITE_REASON)
+        sys.exit(0)
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     for name, fn in tests:

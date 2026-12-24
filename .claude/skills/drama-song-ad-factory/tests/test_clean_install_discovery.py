@@ -31,16 +31,28 @@ Acceptance (fails when a helper skill is removed) is proved twice:
 
 Clean-copy resolution, first match wins:
   DSAF_ONBOARDING_ROOT=<path>   explicit copy (always wins)
-  parents[2] of this file       the checkout this test ships in, when it
-                                looks like an onboarding root (>=5 numbered
-                                NN-* skill dirs)
-  ~/openclaw-onboarding         the operator's clean clone
+  parents[2] of this file       the root containing this test when the
+                                layout ships the skill one level down:
+                                the copy resolves its own folder name at
+                                runtime (see _resolve_skill_dir_name), so
+                                the onboarding layout (75-drama-song-ad-
+                                factory) and the 999 layout (.claude/
+                                skills/drama-song-ad-factory) both resolve
 A staging tree that is not a full onboarding root is never treated as the
 clean copy. No root found at all = exit 2 (tooling), never a silent pass.
 
 stdlib only, no network, no provider calls, no repo writes (subprocesses run
 with PYTHONDONTWRITEBYTECODE=1). Exit 0 = every row pass, 1 = any row FAIL,
 2 = resolve failure (nothing checked). Never writes a verdict file.
+
+Helper-set marker: a repository that does not distribute all nine helper
+skills (the bare 999-setup checkout carries only the 66-/68- installer
+symlinks under installer-registration/helpers) may set
+DSAF_ALLOW_ABSENT_HELPERS=1. Every matrix row that needs an ABSENT helper
+SKILL.md — its discovery row, the nine-helper preflight row and the hermetic
+removal controls — then prints a named SKIP row instead of FAIL, and the
+exit stays governed by FAILs only. A tree that ships the full helper set
+never sets the variable and fails exactly as before.
 """
 from __future__ import annotations
 # --- s75 test isolation: the one shared entry (tests/s75_isolation.py) ---
@@ -69,8 +81,32 @@ from pathlib import Path
 
 SELF = Path(__file__).resolve()
 ENVELOPE = "blackceo.intake-preflight/envelope/v1"
-SKILL_DIR_NAME = "75-drama-song-ad-factory"
+#: The two layouts name the skill folder differently, and every use site
+#: needs the name FOR THE RESOLVED ROOT, not for this checkout: the
+#: onboarding repository ships the skill as ``75-drama-song-ad-factory``
+#: (one numbered dir at the root), the 999 repository ships it nested as
+#: ``.claude/skills/drama-song-ad-factory``. Resolve per root with the
+#: layouts' own anchors (package_flavor_adapter.py names the same two);
+#: a root naming it neither way is a FAIL row (skill dir discovered),
+#: never a guessed folder.
+SKILL_DIR_NAME_ONB = "75-drama-song-ad-factory"
+SKILL_DIR_NAME_N999 = "drama-song-ad-factory"
+
+
+def skill_dir_name_for(root: Path):
+    """Return the layout's folder name for root (onboarding name as the
+    fallback a FAIL row will name), never None."""
+    if (root / SKILL_DIR_NAME_ONB).is_dir():
+        return SKILL_DIR_NAME_ONB
+    if (root / SKILL_DIR_NAME_N999).is_dir() and \
+            (root / SKILL_DIR_NAME_N999 / "SKILL.md").is_file():
+        return SKILL_DIR_NAME_N999
+    return SKILL_DIR_NAME_ONB   # keeps every FAIL row honestly named
+
 BOX = os.environ.get("BOX_SLUG", "local")
+#: Repositories that do not distribute the nine helper skills set this to run
+#: the discovery matrix in the marked SKIP mode documented above.
+ALLOW_ABSENT_HELPERS = os.environ.get("DSAF_ALLOW_ABSENT_HELPERS") == "1"
 
 # DEPENDENCY-MANIFEST.md section 2: provider helpers resolved by source —
 # never by bare reference (directive 2.4).
@@ -133,13 +169,23 @@ def row(status, name, detail=""):
     if status == "FAIL":
         FAILS.append(name)
     line = f"{status}: {name}"
-    if detail and status != "ok":
+    if detail and status not in ("ok", "SKIP"):
         line += f" ({detail})"
     print(line, flush=True)
 
 
 def check(name, ok, detail=""):
     row("ok" if ok else "FAIL", name, detail)
+
+
+def check_or_skip(name, ok, detail=""):
+    """Matrix row for a helper SKILL.md. In the marked SKIP mode (repo does
+    not distribute the helper set) an absent helper is a named SKIP, never a
+    FAIL; a present helper still checks as before."""
+    if ALLOW_ABSENT_HELPERS and not ok:
+        row("SKIP", name + " (absent in this tree)", detail)
+        return
+    check(name, ok, detail)
 
 
 # --------------------------------------------------------------------------- #
@@ -165,10 +211,12 @@ def resolve_root():
     home = Path.home() / "openclaw-onboarding"
     if looks_like_onboarding_root(home):
         return home, "clone:~/openclaw-onboarding"
-    if (local / SKILL_DIR_NAME).is_dir():
+    if (local / SKILL_DIR_NAME_ONB).is_dir():
         return local, "fallback:parents[2]-partial"
-    if (home / SKILL_DIR_NAME).is_dir():
+    if (home / SKILL_DIR_NAME_ONB).is_dir():
         return home, "fallback:clone-partial"
+    if (local / ".claude" / "skills" / SKILL_DIR_NAME_N999).is_dir():
+        return local, "fallback:parents[2]-n999-layout"
     return None, ""
 
 
@@ -227,8 +275,25 @@ def missing_helpers(root: Path):
 
 
 # --------------------------------------------------------------------------- #
+def skill_dir(root: Path):
+    """The resolved root's own skill folder (either layout), or None."""
+    name = skill_dir_name_for(root)
+    p = root / name
+    return p if p.is_dir() else None
+
 def factory_checks(root: Path, tmp: Path):
-    skill = root / SKILL_DIR_NAME
+    skill = skill_dir(root)
+    if skill is None:
+        check("factory: skill dir discovered", False,
+              f"no 75-drama-song-ad-factory or .claude/skills/"
+              f"drama-song-ad-factory under {root}")
+        for n in ("factory: entrypoint discovered",
+                  "factory: intake CLI envelope",
+                  "factory: preflight CLI rejects without approval",
+                  "factory: 7 core modules import from copy",
+                  "factory: contracts + acceptance profile parse"):
+            row("FAIL", n, "skill dir missing")
+        return None
     factory = skill / "scripts" / "core" / "intake_preflight" / "factory.py"
     check("factory: skill dir discovered", skill.is_dir(), str(skill))
     entry = factory.is_file()
@@ -293,8 +358,9 @@ def factory_checks(root: Path, tmp: Path):
     return factory
 
 
-def helper_checks(root: Path, tmp: Path, factory: Path):
-    manifest = root / SKILL_DIR_NAME / "DEPENDENCY-MANIFEST.md"
+def helper_checks(root: Path, tmp: Path, factory: Path | None):
+    skill = skill_dir(root)
+    manifest = (skill / "DEPENDENCY-MANIFEST.md") if skill else None
     try:
         text = manifest.read_text(encoding="utf-8")
         absent = [h for h in PROVIDER_HELPERS if h not in text]
@@ -307,11 +373,19 @@ def helper_checks(root: Path, tmp: Path, factory: Path):
     for h in REQUIRED_HELPERS:
         sm = root / h / "SKILL.md"
         ok = sm.is_file() and sm.stat().st_size > 0
-        check(f"helpers: {h} discovered", ok, str(sm))
+        check_or_skip(f"helpers: {h} discovered", ok, str(sm))
 
     # shipped preflight over the real helpers, approval recorded -> rc 0.
     # A removed helper makes this fail with reference-missing-or-truncated.
-    if factory and factory.is_file():
+    # In the marked SKIP mode a tree without the full helper set cannot run
+    # this row honestly; it skips with the absent helpers named.
+    absent = [h for h in REQUIRED_HELPERS
+              if not (root / h / "SKILL.md").is_file()]
+    if ALLOW_ABSENT_HELPERS and absent:
+        row("SKIP", "helpers: preflight passes with approval (rc 0) "
+                    "(needs all %d helpers; absent: %s)"
+            % (len(REQUIRED_HELPERS), ",".join(absent)))
+    elif factory and factory.is_file():
         refs = [root / h / "SKILL.md" for h in REQUIRED_HELPERS]
         rc, env, tail = run_preflight(factory, root, tmp, write_auth(tmp), refs)
         # preflight.py has four success reason codes (preflight-pass,
@@ -330,9 +404,10 @@ def helper_checks(root: Path, tmp: Path, factory: Path):
 
 
 def packaging_checks(root: Path):
-    skill = root / SKILL_DIR_NAME
-    if not skill.is_dir():
-        row("FAIL", "packaging: skill dir present", str(skill))
+    skill = skill_dir(root)
+    if not skill:
+        row("FAIL", "packaging: skill dir present",
+            f"no skill folder in either layout under {root}")
         return
     missing = [rel for rel in REQUIRED_FILES if not (skill / rel).is_file()]
     check("packaging: required file set present", not missing,
@@ -394,7 +469,17 @@ def packaging_checks(root: Path):
 
 
 def negative_controls(root: Path, tmp: Path, factory: Path):
-    """Hermetic proof that discovery+preflight discriminate on a missing helper."""
+    """Hermetic proof that discovery+preflight discriminate on a missing helper.
+    Skips, named, in the marked SKIP mode: with helper SKILL.md files absent
+    from this tree the controls cannot be built at all."""
+    if ALLOW_ABSENT_HELPERS and [h for h in REQUIRED_HELPERS
+                                 if not (root / h / "SKILL.md").is_file()]:
+        absent = ",".join(h for h in REQUIRED_HELPERS
+                          if not (root / h / "SKILL.md").is_file())
+        for name in ("control: hermetic helper-removal controls (needs all "
+                     "%d helpers; absent: %s)" % (len(REQUIRED_HELPERS), absent),):
+            row("SKIP", name)
+        return
     auth = write_auth(tmp)
     # full temp copy: every required helper's SKILL.md present
     full = tmp / "copy-full"
@@ -460,7 +545,8 @@ def main() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     npass = sum(1 for s, _, _ in ROWS if s == "ok")
-    print(f"SUMMARY: {npass} ok, {len(FAILS)} FAIL, {len(ROWS)} rows")
+    nskip = sum(1 for s, _, _ in ROWS if s == "SKIP")
+    print(f"SUMMARY: {npass} ok, {nskip} SKIP, {len(FAILS)} FAIL, {len(ROWS)} rows")
     if FAILS:
         print("RESULT: FAIL\nfailed rows:\n  - " + "\n  - ".join(FAILS))
         return 1

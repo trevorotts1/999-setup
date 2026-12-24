@@ -46,6 +46,7 @@
   },
   "required_files": [
     "SKILL.md",
+    "VERSION",
     "skill-version.txt",
     "scripts/core/intake_preflight/factory.py",
     "scripts/core/intake_preflight/intake.py",
@@ -53,7 +54,10 @@
     "scripts/core/acceptance-profile.json",
     "scripts/core/contracts/campaign-schema.json",
     "scripts/core/contracts/artifact-schema.json",
-    "scripts/core/contracts/qc-schema.json"
+    "scripts/core/contracts/qc-schema.json",
+    "adapters/claude-code/README.md",
+    "adapters/claude-nine/README.md",
+    "assets/example-brief.json"
   ],
   "core_modules": [
     "state_store",
@@ -67,6 +71,10 @@
   ],
   "version_markers": [
     {
+      "file": "VERSION",
+      "kind": "plain"
+    },
+    {
       "file": "skill-version.txt",
       "kind": "plain"
     },
@@ -77,10 +85,16 @@
   ],
   "flavor_only": {
     "shared-bridge": {
-      "kind": "dir",
-      "must_contain": [
-        "studio_bridge.py"
-      ]
+      "kind": "symlink",
+      "target": "../drama-studio",
+      "must_resolve": true,
+      "target_must_contain": "SKILL.md"
+    },
+    "adapters": {
+      "kind": "dir"
+    },
+    "assets": {
+      "kind": "dir"
     }
   },
   "entrypoint_probe": {

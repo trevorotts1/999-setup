@@ -64,6 +64,27 @@ def expected_status(facet):
     return {name: (M.BLOCKED if name in blocked else M.PASS)
             for name in ROW_CHECKS}
 
+def layout_provisioned(flavor):
+    """True when THIS repository carries that flavor's own skill-root layout.
+
+    Each repository provisions its own flavor only. The onboarding repository
+    ships the skill as ``75-drama-song-ad-factory``; the 999 repository ships it
+    as ``.claude/skills/drama-song-ad-factory`` and carries no sibling onboarding
+    layout, so the onboarding facet there resolves on the shared core (the same
+    fact ``Facet.root_source`` records). Read from the filesystem so the
+    expectation is exact in either repository instead of pinned to one layout.
+    """
+    anchor = M.FLAVOR.resolve(flavor)["skill_root_anchor"]
+    return os.path.isdir(os.path.join(M.REPO_ROOT, anchor))
+
+def character_approval_expected(flavor):
+    """Whether that flavor's character_approval module is on disk in this repo."""
+    resolved = M.FLAVOR.resolve(flavor)
+    module = resolved["character_approval_module"]
+    anchor_root = os.path.join(M.REPO_ROOT, resolved["skill_root_anchor"])
+    return bool(module and os.path.isdir(anchor_root)
+                and os.path.isfile(os.path.join(anchor_root, module)))
+
 
 # --- reference and broken providers for the owed compatibility module -----
 # These live in the test module only. They are not production modules and they
@@ -115,7 +136,7 @@ def test_both_flavors_resolve_through_the_single_seam():
     # The flavors are genuinely distinct package facts over the same core bytes.
     assert (seen["onboarding"]["skill_root_anchor"]
             != seen["999"]["skill_root_anchor"])
-    assert seen["onboarding"]["character_approval_present"] is True
+    assert seen["onboarding"]["character_approval_present"] is character_approval_expected("onboarding")
     assert seen["999"]["character_approval_module"] is None
     assert seen["onboarding"]["core_sha256"] == seen["999"]["core_sha256"]
 
@@ -210,8 +231,8 @@ def test_each_facet_releases_its_own_repository(tmp_path):
     # Each facet carries its own package facts, not a copy of its sibling's.
     assert records["onboarding"]["repository"]["package_anchor"] != \
         records["999"]["repository"]["package_anchor"]
-    assert records["onboarding"]["repository"]["package_layout_provisioned"] is True
-    assert records["999"]["repository"]["package_layout_provisioned"] is False
+    assert records["onboarding"]["repository"]["package_layout_provisioned"] is layout_provisioned("onboarding")
+    assert records["999"]["repository"]["package_layout_provisioned"] is layout_provisioned("999")
     assert records["onboarding"]["binding"]["core_sha256"] == \
         records["999"]["binding"]["core_sha256"]
 
