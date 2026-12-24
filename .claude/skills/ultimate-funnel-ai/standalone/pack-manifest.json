@@ -269,7 +269,7 @@
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/library/facebook-ad-designs/_RULES.md": "bb47761d4f5f492614891f7ef9a4083d63f8ce975a7fdd4d2ae7a5bb7228e7ef",
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/scripts/diu_validator.py": "9524fe9132858a6f4f3c275967c41be3d4014662f76ac3469b227e562802495d",
   ".claude/skills/ultimate-funnel-ai/standalone/helpers/45-design-intelligence-library/skill-version.txt": "a427940db8dab670935ada99b686cafb32d58a7fbba90e7a4a5577fa7287e57e",
-  ".claude/skills/ultimate-funnel-ai/standalone/nine_host.py": "6559d2dd7b8abadc15493c29e33b050adbb4dbe65d6af4d577a229a2f339f041",
+  ".claude/skills/ultimate-funnel-ai/standalone/nine_host.py": "d9f3dd7f7eb9c76447a04fdb26e2d8c064df7179690a790d589a5849a635c099",
   ".claude/skills/ultimate-funnel-ai/standalone/pack.py": "efd6fbd866d4450cd388f3cf1fb2c4305a0c25e857ece41bc528afa92f67ffb7",
   ".claude/skills/ultimate-funnel-ai/standalone/tick.py": "c5278a4b6659f0957a311e4acfbfcb325b3e686466853e01093d46324c0c616c",
   ".claude/skills/ultimate-funnel-ai/standalone/trace.py": "2e1d419a176b2c473a292ac83f1964bc41531a767f85b0f4e1194b2f3a1c3292",
@@ -321,7 +321,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "545d40db2a2f440fbb5d7b73f69883bbb3913737bed8688591bff759ae9ad48b"
+   "tree": "a977ce527a1d0eae87a36ab9a128570e18c99aaac64e7e02983df5bb9b42248f"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
