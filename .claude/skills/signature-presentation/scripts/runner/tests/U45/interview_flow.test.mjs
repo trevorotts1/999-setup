@@ -140,7 +140,7 @@ test("AT62(b)(c) + AT7: the box drafts, the person taps once each, the prover pa
       presentation_type: { pick: "My Signature talk" },
       topic: { type: "A calm home for busy families" }, audience: { type: "busy parents, 30 to 50" },
       goal: { pick: "Just learn" },
-      source_kind: { pick: "Talk it out", box: "I teach parents to set one goal, build one habit, and check it weekly." },
+      source_kind: { pick: "Talk it out", box: "Calm homes start with a clear surface, a weekly plan, and a nightly reset." },
     }, "people_in_pictures");
     const first = await box(ask);
     assert.deepEqual(first.made.sort(), ["pain_points", "teaching_steps", "title"]);
@@ -156,6 +156,8 @@ test("AT62(b)(c) + AT7: the box drafts, the person taps once each, the prover pa
     const shown = (await helpersAt(h, token)).body;
     assert.equal(shown.drafts.title.length, 3);
     const before = await answersAt(h, token);
+    assert.equal(before.extracted_substance,
+      "Calm homes start with a clear surface, a weekly plan, and a nightly reset.");
     for (const id of Object.keys(shown.drafts)) assert.equal(before[id], undefined, id + " was saved without a tap");
     const early = await h.handle("POST", "/api/sessions/" + token + "/complete", { body: {} });
     assert.equal(early.status, 409);
@@ -167,8 +169,11 @@ test("AT62(b)(c) + AT7: the box drafts, the person taps once each, the prover pa
 
     // second sitting: one tap on every draft and every on-file answer; only the story is typed
     const taps = await walk(await open(h, token), {
-      story: { type: "I was broke and scared. I learned to plan. Now my house is calm." } }, "signature_frame");
-    assert.deepEqual(Object.keys(taps).filter((id) => taps[id].typed), ["story"]);
+      story: { type: "I was broke and scared. I learned to plan. Now my house is calm." },
+      time_to_result: { type: "about 2 weeks" } }, "signature_frame");  // M8, after offer_stack
+    // Typed in this sitting: the M8 time answer and the story. Every draft
+    // and on-file answer was tapped, not typed.
+    assert.deepEqual(Object.keys(taps).filter((id) => taps[id].typed), ["time_to_result", "story"]);
     assert.ok(taps.pain_points.button.includes("Yes, use these") && taps.teaching_steps.button.includes("Yes, use these"));
     assert.ok(taps.offer_name.screen.includes("The Momentum Method") && taps.brand_primary.screen.includes("On file: navy and gold"));
     const second = await box(ask);
@@ -250,6 +255,30 @@ test("the helpers route: only this business's box may show, only known fields, a
   assert.equal((await helpersAt(h, token)).status, 410);
 });
 
+test("ready flags from the box travel the real helpers route to the page read (walk-W3 D3)", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env), site = await serve(env);
+  const notes = mkdtempSync(path.join(tmpdir(), "u45-ready-notes-"));
+  try {
+    const { token } = await mint(h, "u45-ready-wire");
+    const first = await box({ worker_url: site.url, token, notes_dir: notes, price: null });
+    assert.equal(first.shown, true, JSON.stringify(first));
+    assert.deepEqual((await helpersAt(h, token)).body.ready, ["signature_pages"],
+      "signature_ready_flags() reached the route the page reads");
+    const at = "/api/sessions/" + token + "/helpers";
+    const post = (body) => h.handle("POST", at, { token: BOX, body });
+    for (const bad of [{ ready: "signature_pages" }, { ready: ["nope"] }, { ready: [1] },
+      { ready: ["signature_pages", "signature_pages"] }, { ready: { signature_pages: true } }]) {
+      assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+    }
+    assert.deepEqual((await helpersAt(h, token)).body.ready, ["signature_pages"], "bad ready posts stored nothing");
+    assert.equal((await post({ plan: { cost_guess: "about 9 dollars" } })).status, 200);
+    assert.deepEqual((await helpersAt(h, token)).body.ready, ["signature_pages"],
+      "an older box that sends no ready part leaves the stored flags");
+    assert.equal((await post({ ready: [] })).status, 200);
+    assert.deepEqual((await helpersAt(h, token)).body.ready, []);
+  } finally { await site.close(); }
+});
+
 test("a link with a confirmation code guards what is on file, and the page still works", async () => {
   const env = makeEnv(), h = new WorkerHarness(worker, env);
   const minted = await mint(h, "u45-code", { want_confirm_code: true });
@@ -259,4 +288,163 @@ test("a link with a confirmation code guards what is on file, and the page still
   const res = await worker.fetch(new Request("https://pres024.test" + at,
     { headers: { "x-confirm-code": minted.confirm_code } }), env, {});
   assert.deepEqual([res.status, await res.json()], [200, { on_file: { final_price: "497" } }]);
+});
+
+test("helpers reload after the confirm code: on-file answers show without a reopen", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env);
+  const minted = await mint(h, "u45-code-reload", { want_confirm_code: true });
+  const opts = { token: minted.token, h, helpers: null }; // no code yet: the helpers read fails, as the worker's 401 does
+  const p = bootPage(opts);
+  await until(() => findIn(p.stage, (e) => e.tagName === "INPUT"), "the confirm code box");
+  opts.helpers = { on_file: { audience: "Busy parents, 30 to 50" } };
+  const input = findIn(p.stage, (e) => e.tagName === "INPUT");
+  input.value = minted.confirm_code;
+  p.primaryBtn().click();
+  await walk(p, {
+    presentation_type: { pick: "My Signature talk" },
+    topic: { type: "A calm home for busy families" },
+  }, "audience");
+  assert.ok(p.txt().includes("Busy parents, 30 to 50"), "the on-file audience shows after the code, without a reopen: " + p.txt());
+  assert.equal(p.primaryBtn().disabled, false, "the on-file answer is already picked: " + p.txt());
+});
+
+const SIG_STEPS = {
+  presentation_type: { pick: "My Signature talk" },
+  topic: { type: "A calm home for busy families" },
+  audience: { type: "busy parents, 30 to 50" },
+  goal: { pick: "Just learn" },
+  // Talk it out shows the material box for every deck kind; the box drafts
+  // teaching_steps from these words (AT62).
+  source_kind: { pick: "Talk it out", box: "Calm homes start with a clear surface, a weekly plan, and a nightly reset." },
+  offer_name: { type: "The Momentum Method" },
+  final_price: { type: "497" },
+  offer_stack: { type: "The course and weekly calls" },
+  time_to_result: { type: "about 2 weeks" },  // M8: Signature offer, no stated time
+};
+
+test("helpers reload before drafted questions, the look screen and the plan screen", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env);
+  const minted = await mint(h, "u45-late-draft");
+  const opts = { token: minted.token, h, helpers: {} }; // the box has made nothing yet
+  const p = bootPage(opts);
+  await walk(p, SIG_STEPS, "offer_stack");
+  // the box drafts while the person is still answering: pain points, steps, the look, the cost guess
+  opts.helpers = {
+    drafts: { pain_points: "1. Late worry one\n2. Late worry two\n3. Late worry three",
+      teaching_steps: "1. Late step one\n2. Late step two" },
+    look: { state: "ready", seconds: 30, samples: [
+      { key: "a", label: "Warm calm" }, { key: "b", label: "Bright bold" }, { key: "c", label: "Dark moody" }] },
+    plan: { cost_guess: "about 42 dollars" },
+  };
+  await walk(p, { offer_stack: { type: "The course and weekly calls" },
+    time_to_result: { type: "about 2 weeks" } }, "pain_points");  // M8, after offer_stack
+  assert.ok(p.txt().includes("Late worry one"), "the late pain-points draft shows when its question is drawn: " + p.txt());
+  assert.ok(p.primaryBtn().textContent.includes("Yes, use these"), p.primaryBtn().textContent);
+  await walk(p, { story: { type: "I was broke and scared. I learned to plan." } }, "teaching_steps");
+  assert.ok(p.txt().includes("Late step one"), "the late teaching-steps draft shows: " + p.txt());
+  await walk(p, {}, "look");
+  assert.ok(p.txt().includes("Warm calm"), "the made look samples show on the look screen: " + p.txt());
+  assert.equal(p.txt().includes("(example)"), false, "the look is not the offline example: " + p.txt());
+  await walk(p, {});
+  assert.ok(p.isPlan(), p.txt());
+  assert.ok(p.txt().includes("about 42 dollars"), "the late cost guess shows on the plan screen: " + p.txt());
+});
+
+test("a failed or late helpers answer never overwrites typed words or counts an unseen draft as shown", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env);
+  const minted = await mint(h, "u45-late-typed");
+  const opts = { token: minted.token, h, helpers: null }; // helpers fail outright
+  const p = bootPage(opts);
+  await walk(p, SIG_STEPS, "pain_points");
+  const typed = "My own worries, typed by me";
+  const ta = p.typeInto(typed);
+  // a draft arrives while the person is sitting on the question, typed words in the box
+  opts.helpers = { drafts: { pain_points: "SHOULD NOT BE SAVED" } };
+  assert.equal(ta.value, typed, "the late answer does not overwrite what was typed");
+  assert.equal(p.txt().includes("SHOULD NOT BE SAVED"), false, "the unseen draft is not put on the screen under the typed words");
+  p.primaryBtn().click();
+  await until(() => p.curQ() && p.curQ().id === "story", "the story screen");
+  const saved = await answersAt(h, minted.token);
+  assert.equal(saved.pain_points, typed);
+  const tap = JSON.parse(saved.pain_points_tap);
+  assert.equal(tap.origin, "client", "the typed answer is the person's own, not a confirmed draft");
+  assert.equal(tap.shown, typed);
+  // finish the interview with typed steps and tapped plan ideas, then put the unseen draft in its place
+  await walk(p, {
+    story: { type: "I was broke and scared. I learned to plan. Now my house is calm." },
+    teaching_steps: { type: "1. My own step one\n2. My own step two" },
+  }, "look");
+  opts.helpers = { drafts: { pain_points: "SHOULD NOT BE SAVED",
+    title: ["Title One", "Title Two", "Title Three"], named_methodology: ["Name One", "Name Two", "Name Three"] } };
+  await walk(p, {});
+  assert.ok(p.isPlan(), p.txt());
+  await tapIdea(p, "Title:", "title of your talk", "Title One");
+  await tapIdea(p, "What you teach:", "call the way you teach", "Name One");
+  await buildIt(p);
+  const rec = await intakeOf(h, minted);
+  assert.equal(rec.answers.pain_points, typed);
+  const unseen = structuredClone(rec);
+  unseen.answers.pain_points = "SHOULD NOT BE SAVED";
+  assert.equal(prove(unseen).passed, false, "a draft nobody saw or tapped still fails the prover");
+  const blankTap = structuredClone(rec);
+  const t = JSON.parse(blankTap.answers.title_tap);
+  blankTap.answers.title_tap = JSON.stringify({ ...t, shown: "", at: "" });
+  assert.equal(prove(blankTap).passed, false, "a confirmed tap with nothing shown still fails the prover");
+});
+
+test("a helpers call that never answers cannot stall the next question, the look screen or the plan screen", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env);
+  const minted = await mint(h, "u45-never-helpers");
+  const opts = { token: minted.token, h, helpers: {} }; // fast at boot, so the walk below reaches pain_points
+  const p = bootPage(opts);
+  await walk(p, SIG_STEPS, "pain_points");
+  opts.helpers = new Promise(() => {}); // from here the helpers call never answers
+  const tapWithin2s = async (label, ready) => {
+    const btn = p.primaryBtn();
+    assert.equal(btn.disabled, false, "no one-tap answer before " + label + ": " + p.txt().slice(0, 300));
+    const t0 = Date.now();
+    btn.click();
+    await until(ready, label);
+    const ms = Date.now() - t0;
+    assert.ok(ms < 2000, label + " took " + ms + "ms with a helpers call that never answers: " + p.txt().slice(0, 200));
+  };
+  p.typeInto("My own worries, typed by me");
+  await tapWithin2s("the next question", () => p.curQ() && p.curQ().id === "story");
+  p.typeInto("I was broke and scared. I learned to plan. Now my house is calm.");
+  await tapWithin2s("the question after that", () => p.curQ() && p.curQ().id === "teaching_steps");
+  p.typeInto("1. My own step one\n2. My own step two");
+  await tapWithin2s("the frame question", () => p.curQ() && p.curQ().id === "signature_frame");
+  await tapWithin2s("the look screen", () => p.curQ() && p.curQ().id === "look");
+  await tapWithin2s("the plan screen", () => p.isPlan());
+});
+
+test("a helpers answer landing after the draw changes nothing on that screen and shows on the next draw", async () => {
+  const env = makeEnv(), h = new WorkerHarness(worker, env);
+  const minted = await mint(h, "u45-late-after-draw");
+  const opts = { token: minted.token, h, helpers: {} }; // fast at boot, so the walk below reaches pain_points
+  const p = bootPage(opts);
+  await walk(p, SIG_STEPS, "pain_points");
+  let resolveHelpers;
+  opts.helpers = new Promise((res) => { resolveHelpers = res; }); // the next helpers call hangs until we say so
+  const typedWorries = "My own worries, typed by me";
+  p.typeInto(typedWorries);
+  p.primaryBtn().click();
+  await until(() => p.curQ() && p.curQ().id === "story", "the story screen drawn without the helpers answer");
+  // the person types on the story screen, then the late helpers answer lands
+  const storyWords = "I was broke and scared. I learned to plan. Now my house is calm.";
+  const ta = p.typeInto(storyWords);
+  resolveHelpers({ drafts: { pain_points: "SHOULD NOT BE SAVED",
+    teaching_steps: "1. Late step one\n2. Late step two" } });
+  await new Promise((res) => setTimeout(res, 300));
+  assert.equal(p.curQ().id, "story", "the late answer does not redraw the screen the person is on");
+  assert.equal(ta.value, storyWords, "the late answer does not overwrite typed words");
+  assert.equal(p.txt().includes("SHOULD NOT BE SAVED"), false, "the unseen draft is not put on the screen under the typed words");
+  p.primaryBtn().click();
+  await until(() => p.curQ() && p.curQ().id === "teaching_steps", "the teaching steps screen");
+  assert.ok(p.txt().includes("Late step one"), "the late draft shows on the next draw: " + p.txt());
+  const saved = await answersAt(h, minted.token);
+  assert.equal(saved.pain_points, typedWorries, "the unseen draft was never saved as the answer");
+  const tap = JSON.parse(saved.pain_points_tap);
+  assert.equal(tap.origin, "client", "the typed answer is the person's own, not a confirmed draft");
+  assert.equal(tap.shown, typedWorries, "no unseen draft is marked as shown");
 });

@@ -59,7 +59,7 @@ from .. import unit_api
 from .. import writer_client
 from ..ledger import now as _ledger_now
 from ..run_folder import save as _save_file
-from ..runner import Runner
+from ..runner import Runner, _recorded_mode
 from ..writer_client import Box, WriterClient
 
 # The host's question box tool, as named in the installed Claude Code builds; confirmed on the
@@ -180,8 +180,15 @@ def claude_code_client(*, env: Optional[Mapping[str, str]] = None, openclaw_path
 
 def build_runner(run_dir: Any, client: WriterClient, *, modules: Optional[Sequence[Any]] = None,
                  lanes_dir: Any = None, safe_width: Any = None, money: Any = None,
-                 clock: Callable[[], float] = time.monotonic, **options: Any) -> Runner:
-    """The runner for one run folder with this writer client: width and bulk calls come from it."""
+                 clock: Callable[[], float] = time.monotonic, runner_argv: Optional[Sequence[str]] = None,
+                 **options: Any) -> Runner:
+    """The runner for one run folder with this writer client: width and bulk calls come from it.
+
+    `runner_argv` is the exact command that started this door's runner; the twin restarts it
+    with that command, so a restart keeps the router address, host and decision link.
+    """
+    if runner_argv is not None:
+        options["runner_argv"] = [str(part) for part in runner_argv]
     return Runner(run_dir, modules=modules, lanes_dir=lanes_dir, writers=client, provider_limit=client,
                   safe_width=safe_width, money=money, clock=clock, **options)
 
@@ -521,16 +528,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
     run_dir = Path(args.run_dir)
     settings_path = Path(args.settings) if args.settings else None
+    # The person's recorded mode, found exactly as runner.main() finds it
+    # (RUN.json first, else PRESENTATION_MODE) and mapped in the one place
+    # (writer_client.writer_mode). An unknown value is refused here, before
+    # any writer exists, so a run started from this door can never be
+    # charged as ultra whatever the person chose.
     try:
+        mode = writer_client.writer_mode(_recorded_mode(run_dir))
+    except ValueError as exc:
+        print(f"{exc} Nothing was started and nothing was spent. "
+              "Choose Ultra, Standard or Saver, then start again.", file=sys.stderr, flush=True)
+        return 2
+    try:
+        base = ""
         if args.host == "claude-nine":
             base = str(args.router or "").rstrip("/") or router_address(settings_path=settings_path)
             if not base:
                 raise DoorError("I could not find the address of the local writing router. "
                                 "Start this from claude-nine, or add the address to its settings.")
-            client = claude_nine_client(base)
+            client = claude_nine_client(base, mode=mode)
         else:
-            client = claude_code_client()
-        runner = build_runner(run_dir, client)
+            client = claude_code_client(mode=mode)
+        # The twin restarts this door with this same command, so every flag above survives a restart.
+        twin_argv = [sys.executable, "-m", "runner.doors.claude", "--run-dir", str(run_dir),
+                     "--host", args.host]
+        if base:
+            twin_argv += ["--router", base]
+        if settings_path is not None:
+            twin_argv += ["--settings", str(settings_path)]
+        if args.decision_url:
+            twin_argv += ["--decision-url", str(args.decision_url)]
+        runner = build_runner(run_dir, client, runner_argv=twin_argv)
         open_slow_provider(run_dir, client, base_url=str(args.decision_url or ""))
     except DoorError as exc:
         shown = errors_module.show_error(
