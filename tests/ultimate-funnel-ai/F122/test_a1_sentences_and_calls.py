@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 import unittest
 
-from support import StudioRefusal, StudioSession, StandInForwarder, session_for
+from support import SKILL_PARENT, StudioRefusal, StudioSession, StandInForwarder, session_for
 from standin_forwarder import DEFAULT_LINK
+from studio.door import SENTENCE_CALLS
 
 
 def bodies(forwarder):
@@ -13,6 +14,16 @@ def bodies(forwarder):
 
 
 class TestMappedSentences(unittest.TestCase):
+    def test_the_skill_file_claude_loads_names_every_mapped_sentence_and_the_studio_instructions(self):
+        _, front, body = (SKILL_PARENT / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+        description = " ".join(front.split("description: >")[1].split("metadata:")[0].split())
+        self.assertLessEqual(len(description), 1024)
+        for sentence in SENTENCE_CALLS:
+            self.assertIn(sentence, description)
+            self.assertIn(sentence, body)
+        self.assertIn("studio/README.md", body)
+        self.assertTrue((SKILL_PARENT / "studio" / "README.md").is_file())
+
     def test_open_my_funnel_app_is_one_owner_link_call_with_the_original_key(self):
         forwarder = StandInForwarder()
         session = session_for(forwarder)

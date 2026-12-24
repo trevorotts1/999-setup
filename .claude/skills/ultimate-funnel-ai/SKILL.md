@@ -10,7 +10,9 @@ description: >
   carry the origin door claude-nine so the same cards move on the Command Center
   board as "Run from: claude-nine". Never writes campaign records locally,
   never reads another install's secrets or folders, and never becomes a
-  standalone writer when the connection is lost.
+  standalone writer when the connection is lost. Also use when the person says
+  "open my funnel app", "let me drive", "have the app build that page" or
+  "what did the app finish?".
 metadata:
   version: "1.0.0"
   priority: HIGH
@@ -34,6 +36,7 @@ separate piece. Nothing here switches to a local engine when the service is unre
 | `paired/paired_adapter.py` | The adapter: pairing, status/reopen, command submission, event submission, CLI. |
 | `paired/command_schema.json` | The one shared command and event schema, wire paths, version pin and origin rule. |
 | `paired/registration.json` | Installation and registration metadata for Skill 86 paired mode. |
+| `studio/README.md` | The Funnel Studio app. When the person says "open my funnel app", "let me drive", "have the app build that page" or "what did the app finish?", read this file first and follow it: it makes one call for that sentence through `studio/door.py`. |
 | `tests/ultimate-funnel-ai/F56/` | Offline tests against a stand-in engine behind the address. |
 
 Installation metadata lives in `paired/registration.json`. Bundle registration entries in

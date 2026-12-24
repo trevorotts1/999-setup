@@ -57,7 +57,7 @@ owner's `link` for `owner_link`). `state: "app_off"` carries the exact sentence 
 ## After a lost connection
 
 Hand the work to the app and read the result. If the connection drops after a call was
-sent, **do not send it again** and do not run the job locally:
+sent, or Command Center says the app's answer did not arrive, **do not send it again** and do not run the job locally:
 
 1. The door reads status once: `read_chat` when a chat is in hand, otherwise `read_events`.
 2. Say what the status read shows. If the status read also fails, say the app cannot be

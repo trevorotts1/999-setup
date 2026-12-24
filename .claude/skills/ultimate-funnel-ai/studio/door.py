@@ -17,7 +17,6 @@ import hashlib
 import json
 import os
 import re
-import socket
 import sys
 import urllib.error
 import urllib.request
@@ -36,8 +35,10 @@ APP_OFF_SENTENCE = "The app is not turned on for you yet. I can do it here."
 
 ID_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$")
 OFF_REFUSALS = frozenset({
-    "app_off", "app_not_on", "app_not_turned_on", "not_paired", "not_connected", "unpaired",
+    "app_off", "app_not_on", "app_not_turned_on", "not_paired", "not_connected", "unpaired", "door_box_not_paired",
 })
+# Command Center or the app gives these when the answer was lost, which can be after the write was kept.
+LOST_REFUSALS = frozenset({"app_unreachable", "door_unavailable"})
 WRITE_CALLS = frozenset({"start_chat"})
 SENTENCE_CALLS = {
     "open my funnel app": "owner_link",
@@ -98,22 +99,23 @@ class HttpTransport:
         except urllib.error.HTTPError as exc:
             try:
                 text = exc.read().decode("utf-8", "replace")
-            except Exception:
-                text = ""
+            except (OSError, http.client.HTTPException) as cut:
+                raise ConnectionLost("the answer was cut off; the outcome is unknown") from cut
             headers = {}
             try:
                 headers = dict(exc.headers.items())
             except Exception:
                 pass
             return HttpResponse(int(exc.code), headers, text)
-        except (TimeoutError, socket.timeout, http.client.RemoteDisconnected) as exc:
-            raise ConnectionLost("the request was lost after it was sent; the outcome is unknown") from exc
         except urllib.error.URLError as exc:
-            if isinstance(exc.reason, (TimeoutError, socket.timeout)):
-                raise ConnectionLost("the request timed out after it was sent; the outcome is unknown") from exc
+            # A reset or broken pipe here came while sending, so part of the call may have arrived.
+            if isinstance(exc.reason, (TimeoutError, ConnectionError)) and \
+                    not isinstance(exc.reason, ConnectionRefusedError):
+                raise ConnectionLost("the request was lost while it was sent; the outcome is unknown") from exc
             raise ServiceUnavailable("Command Center could not be reached") from exc
-        except OSError as exc:
-            raise ServiceUnavailable("Command Center could not be reached") from exc
+        except (OSError, http.client.HTTPException) as exc:
+            # urllib wraps every failure to connect in URLError, so this one came after the call was sent.
+            raise ConnectionLost("the request was lost after it was sent; the outcome is unknown") from exc
 
 
 def normalize_sentence(sentence: Any) -> str:
@@ -483,6 +485,9 @@ class StudioSession:
             result = self._app_off_result(call["request_key"], code)
             self._remember(call, result)
             return result
+        unreadable = not isinstance(body, dict) and (response.status == 200 or response.status >= 500)
+        if call["call"] in WRITE_CALLS and (code in LOST_REFUSALS or unreadable):
+            return self._after_lost(call)
         result = {
             "schema": "ufa.studio.answer/1",
             "state": "refused",
