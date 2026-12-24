@@ -192,9 +192,9 @@ bundler, no scheduler, no dashboard.
 
 ## Nothing starts by itself
 
-- **No start-up check.** `hooks/hooks.json` stays, with no hook in it, because an
-  update copies files and never deletes one: the empty file is what switches the
-  old hook off in an installed copy.
+- **No start-up check.** `hooks/hooks.json` stays, with no hook in it, because the
+  skills refresh copies files over an installed copy and deletes none: the empty
+  file is what switches the old hook off there.
 - **No watcher.** There is no `monitors/` folder.
 - **No desktop notice and no timer.** `studio_check.py --desktop` is refused.
 - **An old Mac install is cleaned.** Each update by the 999 repository's
