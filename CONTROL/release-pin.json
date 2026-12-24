@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-24-0e2208b",
-  "tested_at": "2026-12-24T17:42:35Z",
-  "tested_commit": "0e2208b0f7024c748867d5874470c71044200569",
+  "pin_id": "n999-2026-12-24-74992d8",
+  "tested_at": "2026-12-24T17:54:05Z",
+  "tested_commit": "74992d884267f686255ddd4910fd7935303b40ab",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -74,8 +74,8 @@
       "digest": "sha256:cc67cf4d858e7694f899a28ec9625d81f2a565b29386b74a6619a3a9dbc19b20"
     },
     "convert-and-flow-operator": {
-      "version": "v2.1.56",
-      "digest": "sha256:64f6f7e8652181ae3c3bb47c3871fea45466b8fc6f2d50e8a195730e35655acd"
+      "version": "v2.1.57",
+      "digest": "sha256:0e022efbcc23a56d2da3d97e2f7ea3d38a612f2caa748b3d9ae7c5f6257b4250"
     },
     "signature-funnel": {
       "version": "2.1.73",
@@ -103,7 +103,7 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:81a0839dc737e2edd3145fa9aca2743331f820a87b0688f1018ee91b5b5858ce"
+      "digest": "sha256:3ee201971f08eba0d249b18aa98023aea563986fa1362bae90686ff2ecdda80e"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.18",
