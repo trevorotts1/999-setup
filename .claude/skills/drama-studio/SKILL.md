@@ -20,13 +20,13 @@ description: >
   order atomically, replays the client's answers into a run folder, and prints the
   next factory command; factory.py of the sibling drama-song-ad-factory skill then
   drives the stages and the approvals. The whole thing ships as a skills-folder
-  plugin: the hook loads from hooks/hooks.json, the Option 2 watcher from
+  plugin: the hook loads from hooks/hooks.json, the order watcher from
   monitors/monitors.json, the script permissions live in this skill's
   allowed-tools, and nothing is written to any settings.json. The skill root and
   the protected state are separate: the root is ${CLAUDE_PLUGIN_ROOT}, the state
-  is ~/.drama-studio, and the two never mix. Option 1 waits for the hook, Option 2
-  keeps a session open with --watch, and Option 3 is a background run that stays
-  off until Trevor approves that client by name.
+  is ~/.drama-studio, and the two never mix. By default the studio waits for the
+  hook, a computer set to watch keeps a session open with --watch, and the
+  background run stays off until Trevor approves that client by name.
 allowed-tools: Read, "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/studio.py *)", "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/studio_check.py *)", "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/studio_bridge.py *)", "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/../drama-song-ad-factory/scripts/core/intake_preflight/factory.py *)"
 ---
 
@@ -34,7 +34,7 @@ allowed-tools: Read, "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/studio.py *)", "Bash(py
 
 The Claude Code and claude-nine half of the drama studio: the client's personal
 link, the order check, the run start, pairing, the SessionStart hook and the
-Option 2 watcher.
+order watcher.
 
 On Windows use `py` everywhere `python3` appears below.
 
@@ -84,8 +84,8 @@ An ask with nothing attached, or one that sends the client to the studio page or
 the Command Center, is a defect. The studio page only mirrors what was sent in
 the chat. The client never has to open it to approve, and if the page is down or
 was never set up, the chat approval still works. When the client says "approved",
-"yes" or "keep number 2", that is the answer; record it and go on. The Option 3
-enablement below is an operator setting and is not an approval gate for the client.
+"yes" or "keep number 2", that is the answer; record it and go on. Turning
+on the background run below is an operator setting, not an approval gate for the client.
 
 ### `/drama-studio link`
 
@@ -145,8 +145,8 @@ received it.
    computer a second time needs a fresh code and writes a fresh key over the one
    already here, so only do it on the client's say-so.
 
-The hook (`studio_check.py --hook`), the opt-in desktop notice, the Option 2
-watcher and the Option 3 background runner are described under Reference; nothing
+The hook (`studio_check.py --hook`), the opt-in desktop notice, the order
+watcher and the background runner are described under Reference; nothing
 in this procedure asks the client to run them.
 
 ## Commands
@@ -160,7 +160,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/studio.py" link --new                  # make a n
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --order               # fresh order check: ORDER <id> "<title>" | NO-ORDER | NOT-PAIRED (exit 3)
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --hook                # the SessionStart hook
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --desktop             # the opt-in desktop notice
-python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --watch --every 120   # the Option-2 watcher
+python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --watch --every 120   # the order watcher
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --claim r_123         # record an order as picked up
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_check.py" --print-root          # refuse a wrong root
 python3 "${CLAUDE_PLUGIN_ROOT}/studio_bridge.py" poll --skill-root "${CLAUDE_PLUGIN_ROOT}/../drama-song-ad-factory" --runs <runs-dir>   # claim one order, replay the answers
@@ -181,8 +181,8 @@ these scripts; running `/drama-studio` never needs it.
 ## What this skill was (units U13 and U14)
 
 The **pair/link command**, the **SessionStart check-in hook**, the **opt-in
-desktop notice** and the **Option 2 watcher**. It ships as a **skills-folder
-plugin**: the hook loads from `hooks/hooks.json` and the Option-2 watcher from
+desktop notice** and the **order watcher**. It ships as a **skills-folder
+plugin**: the hook loads from `hooks/hooks.json` and the order watcher from
 `monitors/monitors.json`, both inside this folder, and the installer writes
 **nothing** to any `settings.json` (decision 11 answered 2026-10-09).
 
@@ -194,9 +194,9 @@ scheduler, no dashboard, no new management app.
 | Unit | Owns |
 | --- | --- |
 | **U13** | `999-setup/.claude/skills/drama-studio/**` — the pair/link command, the check-in script, the SessionStart hook, the manifest, this document and the plugin prover |
-| **U14 (this unit)** | the Option-2 watcher: `monitors/monitors.json`, the `--watch` / `--claim` behaviour in `studio_check.py`, and `prove/prove_option2_monitor.py` |
+| **U14 (this unit)** | the order watcher: `monitors/monitors.json`, the `--watch` / `--claim` behaviour in `studio_check.py`, and `prove/prove_option2_monitor.py` |
 | U15 | the heartbeat job (launchd/Task Scheduler) that calls `studio_check.py --desktop` |
-| U16 | `option3_runner.py` — the Option-3 background run, shipped **off**; a named approval is required before it does anything |
+| U16 | `option3_runner.py` — the background run, shipped **off**; a named approval is required before it does anything |
 | U12 | the pairing/admin **pages**; this unit calls `POST /api/studio/pair` |
 | U2 | the service this unit talks to; never edited here |
 
@@ -231,17 +231,17 @@ A refusal is always `{ ok: false, code, message }`. The presented key travels in
 The hook budget is **10 seconds**; the network budget is **3 seconds**. A copy that
 overruns either is rejected: it prints nothing and still exits 0.
 
-## The Option-2 watcher (U14)
+## The order watcher (U14)
 
 `monitors/monitors.json` arms one plugin monitor at session start. It runs
 `studio_check.py --watch --every 120` for the session and hands each stdout line to
 the model as a task event, so the session needs no instruction to arm it. The watcher
 is silent while idle. Four behaviours are its contract:
 
-1. **Option handling.** The watcher acts for **Option 2 alone**. The option is
-   resolved flag → env → state → default, and the default is **Option 1 (wait)**, so a
-   machine that never chose Option 2 stays silent and spends no network call. When the
-   studio's check-in reports the machine's option, it is recorded for the next arm.
+1. **Off unless chosen.** The watcher acts only on a machine **set to watch**. The
+   setting is resolved flag → env → state → default, and the default is **wait**, so a
+   machine that was never set to watch stays silent and spends no network call. When the
+   studio's check-in reports the machine's setting, it is recorded for the next arm.
 2. **Deduplication.** One line per order, however many 120-second cycles pass. The
    marker is the order id in `state.json` (`watch_announced`).
 3. **Claimed state.** An order that is picked up — it leaves the waiting line, or the
@@ -289,9 +289,9 @@ The provers exercise the real scripts in a temporary state folder under `/tmp`. 
 **install, load or enable nothing**, arm no monitor live, write no settings file, and
 never send a notice anywhere: the desktop sink is pointed at a scratch file.
 
-## Option 3 — the background run, shipped OFF (U16)
+## The background run, shipped OFF (U16)
 
-Option 3 starts a run with nobody present, so it is the highest-risk mode and it ships
+It starts with nobody present, so it is the highest-risk mode and it ships
 **off**. `option3_runner.py` does **nothing** until Trevor has approved that one client
 **by name** and the studio admin page has recorded it in `~/.drama-studio/option3-approval.json`.
 Until then `check` exits 0 silently: no order lookup, no lock, no child process, no spend.
