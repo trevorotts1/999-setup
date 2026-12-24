@@ -4,41 +4,27 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
-## v2.9.233 - 2026-12-13 - Z18: an install that cannot prove preservation holds instead of replacing
+## v2.9.243 - 2026-12-24 - version bump for onboarding 678d0a8b2 content (Skill 75 core sync, references and pace file)
 
-- `scripts/core/x11_install_gate.sh`: `preserve-list` now exits **3**, never 0, when no reviewed manifest could be read, so "no keep list" and "nothing to keep" are finally different answers. A readable manifest with an empty `files` list still exits 0 — that is a proof, not a bypass.
-- `scripts/core/x11_install_gate.sh`: new read-only `preserve-plan <live> <release>` prints one `<rel>\t<sha256>\t<mode>\t<why>` line per installed path the release does not own (`manifest`, `client-add`, `edited-shipped`, `link`). It refuses a link whose target escapes the tree, refuses unreadable data, and exits 3 rather than guessing.
-- `install.sh` and `update-skills.sh`: a **populated** Skill 75 install now holds when the release cannot prove what must survive. The old shape let an absent keep list read as "nothing to keep" and replaced the tree anyway; a keep folder that could not be created only warned. Both are now holds, and the folder is left byte-identical.
-- `update-skills.sh`: a populated install with a proven inventory is handed off by staging the incoming tree beside the destination on the same volume, overlaying the verified protected files, then swapping. A failed `mktemp`, staging copy or overlay leaves the old tree whole. A custom/shipped collision keeps both copies (`<rel>` from the release, `<rel>.x11-kept` from the client). The old tree is moved, never deleted, to `.$SKILL_NAME.x11-old-<ts>` and is pruned on the existing `oc_backup_prune` policy.
-- Tests: `tests/test_x11_preserve_inventory.py` (new, 12 legs) covers the exit codes, the inventory reasons/hashes/modes, the unreadable-manifest hold, link escape, the stage-and-swap, the staging failure, the edited-shipped collision and the overlay-helper ordering. `test_x11_install_gate.py` and `test_x11_preserve_contract_parity.py` now assert the hold contract and prove a genuinely fresh install still copies unchanged. 50 passed under pytest; the fixture gap that hid `_oc_prepare_overlay_links` is fixed as source.
-- Behaviour to know: on a box with no `reviewed-manifest.json`, Skill 75 is left as-is on the next roll instead of being replaced. That is the point of the change; the records still have no production writer, so a real install can only warn or hold.
+- Version files aligned to onboarding main for the pins sync; content changes are the synced core, pace file (speed-limits.json) and references from onboarding.
 
-## v2.9.232 - 2026-12-13 - stage-machine fixture stamps copied review records to consumer run (Z19-D4R)
+## v2.9.235 - 2026-12-14 - version bump for onboarding 44163bfa2 content (Skill 75 core sync, runbook per-shot video key)
 
-- `intake_preflight/test_stage_machine_w02u1.py`: `_studio_evidence_run` stamps copied `qc/records.json` rows to the consumer run resolved id before sealing, so the run-bound review refuses foreign records (`WRONG_RUN`) without refusing this fixture. No production change.
+- Version files aligned to onboarding main for the pins sync; content changes are the synced core, stage runbook and install notes from onboarding.
 
-## v2.9.231 - 2026-12-13 - per-shot video keys, run-bound review, distinct redo stills (Z19 corrections)
+## v2.9.228 - 2026-12-07 - the storyboard GO is the go for the video
 
-- `stage_commands.json`, `references/stage-runbook.md`, `intake_preflight/factory.py`: the KIE `video-generation` command now passes `--logical-key video-{SHOT}` (one job per shot) instead of the literal `video` shared by every clip. Under one shared key the spend ledger classified clip two onward as creative retakes (`MISSING_AUTH_REF`, then `REPAIR_CAP`), so no multi-clip run could complete and a lost response on a later shot was not reconcilable as its own job. `{SHOT}` joins the allowed stage-command placeholders; each distinct key plans as its own `initial` attempt with no auth reference and no repair-cap charge.
-- `scripts/core/cc_completion.py`: `_review` now binds the PASS record to this run (`WRONG_RUN`, the same bound `qc_gate.evaluate` enforces). The record's `run_id` must equal the run's canonical id -- the single id `control/state.sqlite3` answers for, else the run directory name -- or `CompletionEvidenceMissing` names the mismatch. A schema-valid PASS row copied from another run no longer mints the review envelope.
-- `scripts/core/intake_preflight/test_studio_multi_shot_s75_072.py`: `clear_redos` writes distinct bytes per shot and role (`png-<shot>-<role>`), matching the runner's own redo contract; identical start/end bytes are refused `END_STILL_SAME_AS_START`, which silently dropped the queued end redo and its note.
-- Tests: `test_cc_sync_completion_s75_033.py` gains the foreign-run refusal; `test_stage_commands_s75_010.py` allows `{SHOT}`. No production contract beyond the video logical key and the review run binding changed; no spend; no network.
-
-## v2.9.230 - 2026-12-09 - the proof harness agrees with N-03, and CI now runs it (ROW G20)
-
-- `scripts/proof_run/run_proof.py` stage 13 (`receipt-frame-motion`) required a motion score for **every** planned clip. N-03 (`shot_planner/motion_score.py`, `gate_clips`) deliberately exempts lip-sync takes from story-motion scoring, and the harness's own fixture is three lip-sync clips. On main the gate therefore returned `ok`/`CLIPS_MOTION_PASS` with an empty `scores` map, the stage could never pass, and stage 19 (`exit-semantics`) inherited the red: **the harness was RED on main, 17 PASS / 2 RED.** Nothing caught it because no CI job ran the harness. The decision now lives in one helper, `motion_receipt_verdict(evid)`: an all-lip-sync timeline is green (no score is owed), and a NON-lip-sync clip with no score is still red (the count of scores must equal the count of non-lip-sync planned clips), as is a rejected gate or an unknown reason word.
-- `tests/test_proof_run_motion_verdict.py` (new, 7 checks): pins the helper in both directions so the stage can never rot back into a false red or a false green. Red on main (the helper does not exist there), green here.
-- `.github/workflows/qc-static.yml`: two new "never-run" steps — this test file, and the full proof harness (`scripts/proof_run/run_proof.py`, 19 stages, in-process, zero network, $0). The harness is now a CI gate, which is what was missing.
-- Proof: `python3 -I scripts/proof_run/run_proof.py` -> `stages: 19 PASS, 0 RED` / `PROOF RUN: ALL GREEN`, exit 0 (also green on a bare `/usr/bin:/bin` PATH). `python3 -I tests/test_proof_run_motion_verdict.py` -> `ALL PASS: 7 checks`, exit 0. On main: harness exit 1 with the two red stages, and the new test dies on `AttributeError: module 'run_proof' has no attribute 'motion_receipt_verdict'`. No production code changed; no spend; no network.
-
-## v2.9.225 - 2026-12-07 - the unsupported-architecture preflight test derives the host architecture
-
-- `scripts/core/intake_preflight/test_preflight_capability_derivation.py`, check `incompatibility named precisely`: it looked for the raw `platform.machine()` string in the message, but the preflight names the host by its canonical architecture (`aarch64` -> `arm64`, `amd64`/`x64` -> `x86_64`). On Linux arm64 (Docker on Apple silicon) the message says `linux/arm64` and the test looked for `aarch64`, so it failed on a correct message; it only passed on hosts whose raw name is already canonical (macOS, Linux x86_64). The test now derives the host architecture itself, supports only a real architecture that is guaranteed not to be this host's for its negative case, and requires `<platform>/<arch>` in the message plus a new check that the message names the supported set (`supported: <platforms> x <arch>`). No production code changed. Proof: passes with `machine()` forced to `arm64`, `x86_64`, `aarch64` and `amd64`; the old check fails on `aarch64` and `amd64`; dropping the architecture or the supported set from the message makes the new checks fail.
-
-## v2.9.224 - 2026-12-06 - one reader for the client's plain yes; a constituent-held song no longer blocks the run (DEC6 F6, F4)
-
-- `scripts/core/client_yes.py` (DEC6 F6): the ONE reader of the client's plain yes, used by every Skill 75 gate that asks the client to approve something (script and lyrics, character bible, storyboard, final recap). A yes word or thumbs-up with no question mark and no change word is a yes; "ok but make it shorter" and "approve, change the ending" are edit requests; "not yet" / "no" / "wait" / "he said approve it" decide nothing; "no changes" and "as is" stay yes. Each gate keeps its own context screens. Tests: `scripts/core/test_dec6_F6_client_yes.py` (6 tests, 42 replies at all four gates, empty-HOME green) plus the two forced test re-buckets whose old never-a-go lists asserted the words the card reverses.
-- `scripts/core/song_choices/song_choices.py` (DEC6 F4): a song the client did not pick (constituent-held) no longer hard-blocks the run; treated as recoverable. Mutation-proof test `scripts/core/test_dec6_F4_constituent_hold_picked_song.py`.
+- One reader of "yes": every Skill 75 gate (storyboard GO, character
+  approval, client final, song choices) reads approved state through
+  the shared `client_yes.py` store, and a chat reply counts as the
+  production Go only with an explicit go or start word.
+- Storyboard GO: a chat GO at the storyboard gate is the go for the
+  video; the approval runner settles it straight to approved (`final`,
+  `storyboard_director/approval_runner.py`) and the factory moves from
+  `storyboard-approval` to shot planning on it (`factory.py`).
+- Mirror of the DEC6 F5/F6 build; `skill-version.txt` and the
+  `SKILL.md` frontmatter carry v2.9.228. Confirmed against offline
+  fixtures only; no render, upload, or KIE billing.
 
 ## v2.9.223 - 2026-12-05 - ffmpeg 7.1 (arm64) assembler and song-tolerance fixes ported from 999
 
@@ -85,6 +71,7 @@ frontmatter `version:` field).
 - **A JPEG goes the whole way.** A new test sends a JPEG reply through the real `dispatch_image` with `save_dir` = the clip's folder and `logical_key` = `keyframe-seg-2-start`, asserts the exact saved name `keyframe-seg-2-start.jpg`, and then has the keyframe skip check (`factory._agnes_frame_path`), `frame_picture_path` and the approved-picture binding find that same file (a second copy in `agnes_dispatch/test_agnes_dispatch.py` asserts the name and the readers without the run folder). Renaming the saved file (for example `-still` before the extension) now fails them.
 - **Doc drift fixed.** The `agnes-keyframes` row of `references/stage-runbook.md` says `.png` or `.jpg`, like `stage_commands.json`.
 - **Tests added.** A JPEG keyframe goes through the keyframe stage (not made again, no second Agnes call), the request builder, the approved-picture binding and `frame-urls` (which uploads the `.jpg`); the key is absent on a redirected request; `data[0]` wins over a top-level url; a non-empty `b64_json` that does not decode falls through to the url; the socket guard refuses a non-local connect.
+- **999 only: the repo-root `scripts/core/agnes_dispatch` copy (the older one) takes the key-on-redirect and `_entries` changes, the key-test isolation and the autouse guard; it has no keyframe readers.**
 
 ## v2.9.218 - 2026-12-01 - the Agnes picture door accepts every reply shape and names every failure
 
@@ -96,6 +83,7 @@ frontmatter `version:` field).
 - **Money safety on the pending-picture path.** A pending picture task that times out is held as `unknown` (`unknown-outcome-no-retry`, the same hold the video door uses): the ledger row is not failed and the quota unit is not given back, because the task may still finish and charge on Agnes' side, and a retry must not submit again. A 401, 402 or 403 on the task status check goes through the same `_vendor_stop` as the video poll (`AGNES_QUOTA_EXHAUSTED` marks the quota day exhausted; 401/403 give `AGNES_KEY_REFUSED`) instead of being mislabeled a download failure.
 - **Tests added by the repair.** Poll timeout holds unknown and never settles the quota row; a refused status check goes through the vendor stop (402 marks the day exhausted); a failed task gives `AGNES_IMAGE_TASK_FAILED`; a 200 download that is not a PNG or JPEG fails by name; stray characters in `b64_json` give `AGNES_IMAGE_B64_INVALID` (strict decoding); the poll names the image model.
 - **Tests.** `agnes_dispatch/test_agnes_dispatch.py`: a download goes out as a GET with no Authorization header (and the key still reaches the Agnes API host); an empty `b64_json` falls through to the url; every reply shape saves the picture; a jpeg is saved as `.jpg`; a pending task is polled then parsed again; a never-finishing task fails by name; a 401 or 502 during download gives `AGNES_IMAGE_DOWNLOAD_FAILED`; a reply with no picture errors loudly with its shape; a bad `b64_json` gives `AGNES_IMAGE_B64_INVALID`.
+- **999 only: the repo-root `scripts/core/agnes_dispatch` copy (the older one without the start-and-end-picture rule) takes the same change** - `agnes_dispatch.py` and its tests; README skill label follows the canonical version (v2.9.218).
 
 ## v2.9.217 - 2026-12-01 - the Agnes door reads the run folder's own answer; the whole-tree suite is honest
 
@@ -106,6 +94,10 @@ frontmatter `version:` field).
 - **Studio order checks carry a complete, valid reply list.** The Studio order replays `["yes"]`, but the card's first question is PURPOSE (a number 1 to 4), so the bridge halted the order at turn 1. `shared-bridge/checks/card_replies_helper.py` builds the card's own reply list once; `test_studio_handoff` and `test_u3_studio_intake` use it. The failed-fetch resume check also lapses the claim's lease before the second poll: the failed fetch stores no poll line, so a second process has no continuity proof for a live lease (a real, dormant gap: that order waits out its one-hour lease).
 - **Keepalive media-send check.** `timer-artifacts/checks/test_keepalive_cron.py` group L: an approval ask is sent WITH its still (a `--media` send), and an ask with nothing to attach is never sent bare (`KEEPALIVE_APPROVAL_MEDIA_MISSING`).
 - **Self-run footers.** Thirty-one `test_*.py` files (`agnes_quota` included) that ended without an `if __name__ == "__main__"` entry (so `python3 <file>` ran nothing and the per-file CI loop passed them vacuously) now run themselves through pytest.
+- **999 only: the package adapter test skips outside the source layout.** `package/test_999_adapter.py` asserts the onboarding ("source") layout (`adapters/claude-code/` and `adapters/claude-nine/` present, `scripts/openclaw_adapter.py` absent). In this mirror it finds the real 999 layout and failed six checks. It now skips itself where the layout is not `source`. **The real gap it exposed is still open:** this tree has no `adapters/claude-code/` or `adapters/claude-nine/` folder and still ships `scripts/openclaw_adapter.py`, so `999_entrypoint.py check` exits 1 on the real 999 tree (`999-manifest.json` already marks the 999 layout UNPROVEN). The fix is either to ship those two adapter folders and drop `openclaw_adapter.py` from the mirror, or to stop the package check from claiming a 999 layout. No 999 CI runs `package/`, so nothing was red.
+- **999 only: the repo-root `scripts/core` copy takes the same Agnes door change.** `scripts/core/agnes_dispatch/agnes_dispatch.py` (the older copy, which had no `_fill_card`) gets check 7 and `_fill_card`, and `style_defaults/card_gate.py` gets `fill_from_run` / `load_run_card` so an empty request no longer fails check 6 (`CARD_UNANSWERED`) before it reaches check 7. Its `test_agnes_dispatch.py` carries the same three tests.
+- **`tests/test_loud_failure.py` resets the process-global failure list after each test** (both repos), so the 999-only `test_master_provenance_h12` no longer sees a leftover `BRIEF_UNREADABLE` entry in a one-process run.
+- **999 only: README skill label** follows the canonical version (v2.9.217).
 
 ## v2.9.216 - 2026-12-01 - Agnes picture prompts: per-clip writers, band 5,000-19,000, place from the world
 
@@ -164,27 +156,6 @@ Trevor's rule: 10 clips = 20 pictures; a 90 s Agnes ad = 9 clips = 18 pictures.
   which picture (`picture`, `pictures`) is wanted.
 - `agnes_transitions` is again documented as inert until wired (nothing calls it yet).
 - **Merged with the client-final change (v2.9.211).** The storyboard message and the sender follow the client-final rules: pictures ride in the same chat message as the ask, no file path is ever shown, the client's approval is final. The two-picture clip keeps its start and end pictures in that same message (the sender accepts `(shot, path, "start"|"end")` entries and attaches every one), and the clip-pair lines still name exactly the pictures shown.
-
-## v2.9.214 - 2026-12-01 - fix: wake_agent names the reply target; never ack a failed delivery
-
-- `shared-bridge/wake_agent.sh` now names the reply target when it wakes the agent, and no longer reports a delivery as acknowledged when the delivery failed. INSTRUCTIONS.md and the studio hand-off checks follow. No other runtime changes.
-
-## v2.9.212 - 2026-12-01 - preflight and picture Prompt Builder use the shared KIE prompt enforcer
-
-- `run_preflight/preflight_run.py` no longer holds `PROMPT_FLOOR_CHARS`; check 17
-  judges each storyboard prompt through the shared enforcer
-  (`shared-utils/kie_prompt_enforcer.py`, `KPE.check`). The model is the one the
-  run recorded on the prompt (or the prompts file), else the storyboard step's
-  model in the dispatcher's own table (`dispatch_gates.STEP_MODEL`); an unknown
-  model or a missing enforcer fails closed.
-- `prompt_templates/prompt_builder.py` no longer holds `DEFAULT_FLOOR` or
-  `DEFAULT_CAP`. The manifest's `picture_prompt_band` (19,000 to 20,000, the KIE
-  picture band) still governs first; when it is absent the band comes from
-  `KPE.budget_for` for the lock's or step's model, and no band refuses
-  (`PICTURE_BAND_UNKNOWN`). Nothing is padded.
-- Both modules are declared in `shared-utils/kie_prompt_gates.json` `gate_modules`
-  (no exemptions). New test `run_preflight/test_preflight_picture_model.py`.
-- Agnes stills are untouched (separate change).
 
 ## v2.9.211 - 2026-12-01 - the client's word is final, approvals carry their item in the chat, plain-English messages
 
@@ -245,6 +216,17 @@ named anywhere.
   average sentence over 15 words and on any word over four syllables. The
   maintainer paragraph moved from CLIENT-GUIDE.md to
   `scripts/core/style_defaults/README.md`.
+
+- **Claude Code copy (999 twin, unit U3).** This copy carries the same set as the
+  onboarding copy, byte for byte: the client's word is final, media in the chat,
+  one approval sender that refuses an ask with nothing attached, and plain-English
+  messages. The 999-only extras are kept (music recipes, beat sheet, retake
+  manager, extra tests). `drama-studio/SKILL.md` now says every approval goes to
+  the client in the chat with the item attached, and that the studio page only
+  mirrors it. The onboarding tests that failed when run as plain scripts (the
+  script PDF, the plain shot card, no guessed channel) are fixed upstream, so
+  every mirrored file is byte for byte the onboarding file.
+  `CONTROL/bundle-digests.json` was restamped (digests only).
 
 ## Unreleased - 2026-11-23 - docs: frame rate, H3 text, six looks, gate inventory
 
@@ -708,7 +690,7 @@ The persistent timer (`timer-artifacts/run-timer.sh`) demanded `machine.url` and
 `machine.key` in section 4 and only evaluated the optional Studio capability in
 section 6b. A chat-only or disabled installation therefore refused every tick
 with "this computer is not paired" instead of staying quiet: on Mac box
-`a client box` the launchd job produced 5,326 identical lines /
+`rescue-maria-anderson` the launchd job produced 5,326 identical lines /
 569,882 bytes before the repair, one every 120 seconds.
 
 The canonical `capability.json` record (`disabled | needs-enrollment | ready |
@@ -1262,9 +1244,9 @@ not a tolerance to tighten. Tracked, not shipped.
 v2.9.70 opened the script gate. Both clients then hit the music stage and
 stopped there: on a clean install NOT ONE paid music job could be dispatched and
 the bare `song_choices.py generate` CLI refused every run. Five defects, each
-proven on real client data (a client's Voyage To Virtue run, 2026-10-19;
-a client's runs of 2026-10-16/17, FAILURE-ANALYSIS-20261017 section 4.5).
-A client's box agent hand-patched five files between 09:56 and 10:25 EDT and the client's
+proven on real client data (Laya Kelley's Voyage To Virtue run, 2026-10-19;
+Jennifer Allen's runs of 2026-10-16/17, FAILURE-ANALYSIS-20261017 section 4.5).
+Laya's box agent hand-patched five files between 09:56 and 10:25 EDT and her
 takes and word timings came back; this release carries the same repairs, with the
 tests the patch never had.
 
@@ -1281,7 +1263,7 @@ tests the patch never had.
    already carries its own receipt keeps it. `song_transports.make_timings`
    passes the same receipt to the word-timing step, which forwards it on its own
    paid sub-call.
-   *Proof*: A client's `probe/req.json` -> `CARD_UNANSWERED`; the same request with
+   *Proof*: Laya's `probe/req.json` -> `CARD_UNANSWERED`; the same request with
    her `probe/card-receipt-block.json` attached -> `None`.
 2. **`script_words` was fed the wrong text.** `song_choices.cmd_generate` passed
    `script_words=spec["client_text"]` -- the 247-word market-offer research
@@ -1291,7 +1273,7 @@ tests the patch never had.
    approved sheet's LYRIC LINES only (`_sheet_lyric_words`), falling back to
    `sheet_text`; bracket headers are directions to Suno and are excluded.
    `client_text` stays the hook-vocabulary source in `build_requests`.
-   *Proof*: on that client's sheet the gate wants 55 words and a take singing that
+   *Proof*: on Laya's sheet the gate wants 55 words and a take singing that
    sheet misses none; against the old `client_text` the same take misses 95.
 3. **An empty `callBackUrl` was sent.** `audio_c3.lyric_timing` emitted
    `"callBackUrl": ""` when a track carried no callback, and Skill 74's
@@ -1322,9 +1304,9 @@ tests the patch never had.
    and `build_pace_plan`. The `generate` CLI wires them itself; the programmatic
    refusal for None stays exactly as it was.
 
-Evidence (a client, Voyage To Virtue): req.json -> CARD_UNANSWERED before the
+Evidence (Laya Kelley, Voyage To Virtue): req.json -> CARD_UNANSWERED before the
 receipt is attached, None after; her 88 s sheet is satisfiable. Evidence
-(a client, 2026-10-16/17): five throwaway `driver_dispatch*.py` files were
+(Jennifer Allen, 2026-10-16/17): five throwaway `driver_dispatch*.py` files were
 written to work around exactly these five walls; none is needed now.
 
 `scripts/core/test_music_clean_install_v2971.py` proves all five here (the real
@@ -1336,14 +1318,14 @@ a FAKE Skill 74 runner -- no adapter call is made).
 ## v2.9.70 - 2026-10-20 - stage-3 script-lyrics deadlock: three gates that contradicted each other
 
 A 60 s / 90 s run sat in script-lyrics for hours and never reached the song:
-A client's Voyage To Virtue run (about 9 hours, 321 shell calls, 1.84 M
-output tokens) and a client's runs (54-minute and 136-minute agents on
+Laya Kelley's Voyage To Virtue run (about 9 hours, 321 shell calls, 1.84 M
+output tokens) and Jennifer Allen's runs (54-minute and 136-minute agents on
 the same errors). The agent is told to iterate until every gate passes and
 never edit a validator, and three shipped gates could not all pass at once:
 
 1. `lyric_writer` refused every non-CTA line without I/me/my/we
    (`line-not-first-person`) while `suno_recipe.check_hook` REQUIRES the hook
-   to be the client's own words. The client's hook "Virtue isn't something you have /
+   to be the client's own words. Laya's hook "Virtue isn't something you have /
    it's something you choose" could never pass both. A line that is a
    contiguous run of at least 3 words of the client's own brief text (offer,
    website, claims, packet lines) is now exempt from first-person. Invented
@@ -3135,7 +3117,7 @@ No version bump. Replaces onboarding #1697, #1698, #1699 (999-setup #72, #73, #8
 
 Owner order (Trevor, 2026-10-08). No version bump. Two close-ups (30-Day Reset: face 28%, smile 0.62; Perfect Daughter: face 34%, teeth, roll -7.8) were never measured before paid Kling lip-sync.
 - `lip_gate/picture_gate.py` + `picture_measure.py`: real mediapipe measurement, sha256 receipt (`<dir>/.lipgate/<sha256>.json`), one free crop, at most 2 paid regenerations through `kie_dispatch` (ledger cap, `load_governor.kie_request`), upload bound to the measured bytes. Same files, constants block and test as the 999-setup copy.
-- LPG003 loosened the rules (Trevor: "loosen the checks so it's not as strict"): PASS / ACCEPT_WITH_FLAG / FAIL. FAIL only for face count not 1, face under 20%, |roll| over 20, |yaw| over 0.25, jawOpen over 0.30, sharpness under 60. Smile, teeth, small face, mild tilt are flags, never a paid regeneration. Calibrated so every Trevor-approved client version 2 and client picture passes or flags.
+- LPG003 loosened the rules (Trevor: "loosen the checks so it's not as strict"): PASS / ACCEPT_WITH_FLAG / FAIL. FAIL only for face count not 1, face under 20%, |roll| over 20, |yaw| over 0.25, jawOpen over 0.30, sharpness under 60. Smile, teeth, small face, mild tilt are flags, never a paid regeneration. Calibrated so every Trevor-approved Kiesett version 2 and client picture passes or flags.
 - LPG003 F14: `kling/ai-avatar-standard` (the locked lip-sync model) no longer hits `MODEL_NOT_ON_MENU`; it passes the F14 video lock and goes to the picture gate.
 - `kie_dispatch.dispatch` hard-blocks lip-sync models without a PASS or ACCEPT_WITH_FLAG receipt (`LIPSYNC_PICTURE_NOT_GATED`).
 - `lip_gate/install_face_model.py` + PREREQS entries + INSTALL step 2b: mediapipe and Google's `face_landmarker.task` (pinned sha256) ship with the skill; a missing/corrupt model refuses and names the install command.
@@ -3284,7 +3266,7 @@ uses the same band. No new gate or framework.
   now carries `produced_by` (module `final_assembler.assembler`) and
   `master_sha256`; `check_master_provenance(run_dir, master)` FAILS a run whose
   master has no matching skill receipt, or whose run folder holds a script that
-  calls ffmpeg or writes captions itself (the client `edit/final.py` case).
+  calls ffmpeg or writes captions itself (the Kiesett `edit/final.py` case).
   `master_provenance_qc_record` emits the `final_edit` record for `qc_gate`.
 - Test: `scripts/core/final_assembler/test_master_provenance_h12.py`.
 
@@ -3293,7 +3275,7 @@ uses the same band. No new gate or framework.
 
 - New `scripts/core/lip_sync/stem_offset/`: `measure_offset` (envelope
   cross-correlation, offset > 0 = the vocal stem runs LATE vs the full mix;
-  a client measured +0.066 s) and `cut_plan` (cut the stem at mix word start +
+  Kiesett measured +0.066 s) and `cut_plan` (cut the stem at mix word start +
   offset minus lead-in; place the clip at the line's real Suno start minus
   the lead-in, never re-timed).
 - `final_assembler.validate_lipsync_placement` (gate `LIPSYNC_RETIMED`): a
@@ -3355,13 +3337,13 @@ uses the same band. No new gate or framework.
 - Assembler: `face_speaks_gate` runs when timeline `lines` carry `speaker`;
   segments then declare `faces_on_screen` (and `speaking_faces`), a missing
   declaration fails closed `FACE_DATA_MISSING`.
-- Test: `shot_planner/test_face_speaks_h4.py` (client S01/S02/S08 flagged,
+- Test: `shot_planner/test_face_speaks_h4.py` (Kiesett S01/S02/S08 flagged,
   planner reaches the target, band measured, assembler gate).
 
 <!-- #1638 -->
 ### #1638: [v2.6.4] - 2026-10-08 - Part H H7: captions use the approved words + protected names
 
-A client's Stop Stale ad captioned "the house went still" for "Stale": the lyric
+Kiesett's Stop Stale ad captioned "the house went still" for "Stale": the lyric
 sheet itself said "still" (136 Suno requests), Suno sang it, the caption copied
 the sheet. Fixed at the source.
 
@@ -3475,7 +3457,7 @@ The client's website was misspelled in the captions ("wakeuphappysis.com").
 
 ### #1648: [v2.6.4] - 2026-10-08 - Part H H7: captions use the approved words + protected names
 
-A client's Stop Stale ad captioned "the house went still" for "Stale": the lyric
+Kiesett's Stop Stale ad captioned "the house went still" for "Stale": the lyric
 sheet itself said "still" (136 Suno requests), Suno sang it, the caption copied
 the sheet. Fixed at the source.
 
