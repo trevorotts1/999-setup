@@ -7,7 +7,7 @@ on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `presentation-dept/build`
-- Source commit: `16a332334958a88c98d502cf25a17c85457b0e5b`
+- Source commit: `379cbf15768e47f27e364e214a2ed40721ff6897`
 - Source version (S51 `skill-version.txt`): `v2.1.16`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
@@ -20,8 +20,8 @@ on it. Refresh by re-running the sync from the source commit below.
   - `universal-sops/presentation-design-system/`, `presentation-image-library/`,
     `presentation-slide-craft/` (the master QC ruleset included)
   - `shared-utils/kie_prompt_enforcer.py`, `prompt_policy.py`, `kie_prompt_gates.json`
-- Files vendored: 685
-- Tree digest: `sha256:f14a7c748e90af896adc29b47c024ffdb9095ebedd1eb172584db5cdf69056b2`
+- Files vendored: 693
+- Tree digest: `sha256:46c614877713cb4c39c771fe1181984d2e9abc2d35024ca440e38da8f2f6028b`
 
 The digest is the generator's: SHA-256 over the newline-terminated,
 path-sorted lines `<file sha256>  <relative path>`, relative to this root.
@@ -45,9 +45,3 @@ Not vendored, because the unit text names neither: the department's
 `DEPARTMENT-COUNTS-CANONICAL.md`, `DECISION-2026-10-14-KIE-COMPLETION-POLLING.md`,
 `retired-doctrine-patterns.json`, `test_retired_roles.py` and the rest of its
 root, plus `scripts/tests/` and `intake/interview-app/`.
-
-Held back from this copy until the 999 integrator's next pin run: the version stamp in
-`skill-version.txt`, in `skill.json` and on the version line of `SKILL.md`. They must
-move in the same commit as `CONTROL/bundled-components.json`, or the registration check
-goes red. Until then `--check` names those three files as changed. `SKILL.md` also
-carries the 999 front door lines. Everything else is byte for byte.
