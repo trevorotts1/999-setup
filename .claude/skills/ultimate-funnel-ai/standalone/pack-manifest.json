@@ -369,15 +369,15 @@
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
-   "tree": "7cbb6830f28119e2e662fb6906329244cd7d269df4d1ea90a34c8ee3ca8c22f8"
+   "tree": "9d81330d714f7a4e4991b18c34c1ee75f1b453b858de7246a97fdfe2dbfc4811"
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "e80f024df92e6b80189dbf8672b69deb0ddbcfd7bd47989474ca2a527bb3f152"
+   "tree": "b92f8b5e21d89c2add4fe7b846c67af219a6eb427252726036f44e9551ce53f2"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "d6ba2dcebc83507ff45dd59fb5c49ed8ad5d8b663e1df2d6d198010f36df34ba"
+   "tree": "c6009769cd77f3153bbf82c152f431a546b76f8549bc01ff1973ac5bfc29a602"
   }
  }
 }
