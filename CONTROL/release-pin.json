@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-24-569a736",
-  "tested_at": "2026-12-24T14:01:07Z",
-  "tested_commit": "569a736e0ff0c4016192189a4959bbd2efddad5a",
+  "pin_id": "n999-2026-12-24-6f8fe4f",
+  "tested_at": "2026-12-24T17:29:32Z",
+  "tested_commit": "6f8fe4f6e89fa701cf541a966f83c5e3e1cef9e0",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -30,8 +30,8 @@
       "digest": "sha256:0a4800751f8d155a520d5bf3d40eae4524b6872228ae353ed0fd153ea535de1b"
     },
     "blackceo-signature-page": {
-      "version": "1.3.45",
-      "digest": "sha256:c66d97330ebad77ff3e88892f817db71b43405a653da9189f01fc19d19fc73d1"
+      "version": "1.3.48",
+      "digest": "sha256:3bf01c1563d625d5ea6e5822cca622fe79f6272a294653b97495ca5f33c7fd0d"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -70,8 +70,8 @@
       "digest": "sha256:0ade20e7f94638ab6bd698633c680776744c6b182e9db9fa899e0ea1518e2eab"
     },
     "ghl-install-pages": {
-      "version": "v27.1.123",
-      "digest": "sha256:a977ce527a1d0eae87a36ab9a128570e18c99aaac64e7e02983df5bb9b42248f"
+      "version": "v27.1.125",
+      "digest": "sha256:cc67cf4d858e7694f899a28ec9625d81f2a565b29386b74a6619a3a9dbc19b20"
     },
     "convert-and-flow-operator": {
       "version": "v2.1.56",
@@ -103,7 +103,7 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:132ca7af43b4d7105e583d03953dd68d74f0df916a1d4606b144b55980e62058"
+      "digest": "sha256:f49767e0a0c080e3d1e1efc0d1fedd062d27410dd0e579c8cdd76eb743ddef3f"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.18",
