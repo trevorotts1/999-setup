@@ -15,7 +15,7 @@
   "version": "1.0.1"
  },
  "files": {
-  ".claude/skills/ultimate-funnel-ai/SKILL.md": "ff72461eb004d828a7a065aac0a7c1e909e286dc6eff52d08bc9cd676b6dc785",
+  ".claude/skills/ultimate-funnel-ai/SKILL.md": "f912ea6563bdec0679cdbbee31a88cd55fbe1332b41ff75b205da844417e4c8c",
   ".claude/skills/ultimate-funnel-ai/owner/README.md": "d08cc0854aa69df2310be334f31663b53263f64b9e0cefa274562e26481075f6",
   ".claude/skills/ultimate-funnel-ai/owner/__init__.py": "1b0764ed2a8ee4403e85bfa0e445a14d8d3b689858a8994f9b6ec39f128d2a2c",
   ".claude/skills/ultimate-funnel-ai/owner/approvals.py": "ef40e6a9027c123904093d9996e07a233b41ea21919f92ca7456e8a8f6ffb19c",
@@ -33,7 +33,7 @@
   ".claude/skills/ultimate-funnel-ai/schedule/jobs.py": "0b567b8dde583318e94259a43245765a3bfd2d4c162b216aa47a877fc02747e1",
   ".claude/skills/ultimate-funnel-ai/schedule/runner.py": "09cde1b317ff2f7ae2e66802ed320041e74077ef195f97d2923b8f20a34f3da4",
   ".claude/skills/ultimate-funnel-ai/schedule/times.py": "da74ec84128c9edc756a992511c61f2a8217b1e1f76369aff2ce5fad6f3a6ee9",
-  ".claude/skills/ultimate-funnel-ai/skill-version.txt": "44e161e4495cac2cf7858043e9e6418e9579f0ddcfae826f9a372622968ce066",
+  ".claude/skills/ultimate-funnel-ai/skill-version.txt": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
   ".claude/skills/ultimate-funnel-ai/standalone/GUIDE.md": "8e2227fa72227306b00c6f03ca5175ecf0dae310b836ebb80a3eef60de910acf",
   ".claude/skills/ultimate-funnel-ai/standalone/PARITY.md": "fba9bfdf5548cd063e16c6ca708278ce1ca048f0ed4816d4353bb896de530a89",
   ".claude/skills/ultimate-funnel-ai/standalone/__init__.py": "e72460e0f4501b0913111d6ef45fd51048faef22302994e3d50deec8f6438634",

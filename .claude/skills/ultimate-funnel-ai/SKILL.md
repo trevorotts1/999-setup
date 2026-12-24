@@ -14,7 +14,7 @@ description: >
   has two ways to work: Paired with OpenClaw, and By itself (no OpenClaw)
   through standalone/GUIDE.md and standalone/cli.py.
 metadata:
-  version: "1.0.1"
+  version: "1.0.0"
   priority: HIGH
 ---
 
