@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-17T02:42:15Z",
+  "generatedAt": "2026-12-24T05:19:05Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -39,14 +39,14 @@
       "role": "KIE image model selection, prompt constraints, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.2.17",
+      "version": "v2.2.18",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/66-kie-image",
       "installPath": "skills/66-kie-image",
       "fileCount": 22,
-      "sizeBytes": 371562,
-      "treeSha256": "c6c0358e3d6fa2b148fac8610f0c186c0135d1f131e7afdd01eb4a6868e5686b",
-      "skillMdSha256": "385e80d8e6f29d22d6b453a2ddc9002924fdfa33bcddafa38b85bb859395ce33"
+      "sizeBytes": 384754,
+      "treeSha256": "d4ee762a77fd0a070cb54519c5f67ba2e8831809f3fb3639e1ded69e87356a21",
+      "skillMdSha256": "bc7a8512f26b2d86410187aa5b8c570f2a24787946fe01342803682e04d7f2e4"
     },
     {
       "id": "67",
@@ -55,14 +55,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.12",
+      "version": "v2.1.14",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 22,
-      "sizeBytes": 330806,
-      "treeSha256": "f8c967e9665fa66e25813871024f32cd9c6441b19dc056ffe6d65867acebf46b",
-      "skillMdSha256": "a614d1c23e9b4395a59540db50a593e799c1a52fef8f48cac4b1184ca206499e"
+      "sizeBytes": 341606,
+      "treeSha256": "4e016bfc443306d6bd5e6df3a5d6a91a520d3aa3e57bd01808c0b10d9cccc70e",
+      "skillMdSha256": "811bd2734ac8ff89b12e8b9ed47361e319d9d0a5ff1f8d960f58a0371b77bb07"
     },
     {
       "id": "68",
@@ -71,14 +71,14 @@
       "role": "KIE/Suno audio request contract, model selection, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.3.9",
+      "version": "v2.3.10",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/68-kie-audio",
       "installPath": "skills/68-kie-audio",
       "fileCount": 21,
-      "sizeBytes": 256304,
-      "treeSha256": "1c69cbf324e8b3dd874eb6b46f9bdbde0ac7ca1c21c955cf3c55da2fc9a999a4",
-      "skillMdSha256": "b8c9f76960271ded44a43c54ad2937d73826df1c7d19fe7e1c5bb5f137c5f3f8"
+      "sizeBytes": 262821,
+      "treeSha256": "47d0386d15dc61e0348d0f06cfcde3f67e6c08b5e867f7506722e283df0580ad",
+      "skillMdSha256": "f4ce3000c885bcd51bfc546943c48ecafa7f9a9824e1052b565a9be986954d1f"
     },
     {
       "id": "74",
@@ -87,14 +87,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.25",
+      "version": "v1.1.26",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
       "fileCount": 42,
-      "sizeBytes": 878043,
-      "treeSha256": "30dbbe8381fc813d68ea3e673cceacc2e69b114f4b9285520e264007778eab5f",
-      "skillMdSha256": "db41c9a6d5d53d43be0139ec89193a9693c98adde2fc238a0b0b066ac05f28fb"
+      "sizeBytes": 888635,
+      "treeSha256": "ccaaca85c91c16192f3114338f34c921d419656af202da0581cd7d86c656a262",
+      "skillMdSha256": "57686c98d7fee0a20df097c0b4d2df6ddd70629ad13c04ff31ad8bdbcfc9e459"
     },
     {
       "id": "46",
@@ -135,13 +135,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:263b89e34707",
+      "version": "sha256:03ffdd93558f",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 156,
-      "sizeBytes": 1644943,
-      "treeSha256": "263b89e3470709874a75bc7918f053b974f65b59f905100d08c7b43a1a42dd2f",
+      "sizeBytes": 1664846,
+      "treeSha256": "03ffdd93558fad051c08a779d25eb87cb039f758cd088b927f660eb07ed95b9e",
       "skillMdSha256": null,
       "files": [
         {
@@ -347,7 +347,7 @@
         {
           "path": "signature_launch/design/design.css",
           "sourcePath": "shared-utils/signature_launch/design/design.css",
-          "sha256": "68f6084ba8e86cb32622bbf799b49b16a518c4c348481dcbe2f992200cda2cce"
+          "sha256": "ab176727a92913d7e20d8fb9cbab630189800fcdd9db729e03e2a6f5f8a9b1f6"
         },
         {
           "path": "signature_launch/design/image_slots.py",
@@ -422,7 +422,7 @@
         {
           "path": "signature_launch/design/tokens/README.md",
           "sourcePath": "shared-utils/signature_launch/design/tokens/README.md",
-          "sha256": "d8c29556d26fceba07b39a1fb764b5c2e5b1095849d7917a086e6c2c3c13733a"
+          "sha256": "17739fb6280e80a296b0c2017afc7ec5d9ab9b3461393a7464daeb540a0d0760"
         },
         {
           "path": "signature_launch/design/tokens/__init__.py",
@@ -432,7 +432,7 @@
         {
           "path": "signature_launch/design/tokens/component.json",
           "sourcePath": "shared-utils/signature_launch/design/tokens/component.json",
-          "sha256": "9191907988f052523fa89299c8974d7128377abdd6cb8e687719cc075eddff4b"
+          "sha256": "af6fefb6159c306f97436c8d08a987144938711e9210c4ca755699a994638e55"
         },
         {
           "path": "signature_launch/design/tokens/tests/__init__.py",
@@ -447,12 +447,12 @@
         {
           "path": "signature_launch/design/tokens/tokens.py",
           "sourcePath": "shared-utils/signature_launch/design/tokens/tokens.py",
-          "sha256": "a0d8e0d7493848e3b426ba2290cab940ecefe0e2d061e61c8f44b642859a7c81"
+          "sha256": "11611e30c4575fe5269c8e69b264d3534d263543f6ace604905ec0d88f893f11"
         },
         {
           "path": "signature_launch/design/tokens/tokens.schema.json",
           "sourcePath": "shared-utils/signature_launch/design/tokens/tokens.schema.json",
-          "sha256": "4660d4d9f3536f6a7c818d6a54e9a19d0e4812b3cc13c2eb021d4ec2cf0c194f"
+          "sha256": "d35b4d8562a6180b714eda31d0a033ed769fe19408c287bf205eaf7d68c17ef6"
         },
         {
           "path": "signature_launch/design/trust_block/README.md",
