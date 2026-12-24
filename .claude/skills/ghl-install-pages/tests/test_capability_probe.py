@@ -179,6 +179,9 @@ def test_lane_selection_priority_9_6(runner_factory, expected_lane):
     env = dict(EXT_ENV) if expected_lane == "openclaw_managed_browser" else {}
     res = cp.run_probe(runner=runner_factory(), env=env, now=NOW)
     assert res["selectedLane"] == expected_lane
+    # what playwright_recipes/route.py reads to choose the lane a page is saved through
+    routes = res["operationCapabilities"]["transports"]["browser"]["routes"]
+    assert (routes[0] if routes else None) == expected_lane
 
 
 def test_agent_browser_only_box_is_qc_passable():
