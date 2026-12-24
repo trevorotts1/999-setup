@@ -26,7 +26,7 @@ that differs is kept, never overwritten. Run the commands below from the install
 
 ## One campaign, by chat
 
-Every one of the composition's 70 commands is live here: the same list OpenClaw answers, checked by
+Every one of the composition's 74 commands is live here: the same list OpenClaw answers, checked by
 `tests/ultimate-funnel-ai/F57/test_parity_commands.py`.
 
 ```bash
@@ -61,9 +61,26 @@ back with `cli.py take-back --approval-id ID`. It guards against mistakes; it is
 that writes files. Fields, tags and workflows in Convert & Flow are set up by hand when claude-nine stands
 alone: Skill 44's write gate only reads a yes that comes from a service this machine cannot forge.
 
-Some things only the person may decide. When the engine answers that it waits for the owner, nothing is saved yet:
-`do` prints the exact words, the line to paste and the approval's id. After the yes, send the same command with the
+Some things only the person may decide: `offer.answer`, `audiences.decide`, `test.give_numbers` and `recipe.keep`.
+The engine answers that it waits for the owner, and nothing is saved yet: `do` prints the exact words, whole, also when
+they are long (up to 2,500 characters), the line to paste and the approval's id. After the yes, send the same command with the
 same inputs again and add `--approval ID` (leave out `--request-key`, or give a new one). Other words need a new yes.
+One decision at a time: each saved answer makes a new version of the offer, and a yes is for one version.
+
+## A test, from its split to its end
+
+`pages.plan` plans one test for each group. Install version A with `page.install`; the person publishes the page by hand
+in Convert & Flow, and `destination.save` records it as published. Then `split.start`, on the person's yes, puts version B
+beside it and splits the visitors evenly. Nothing here reads the visits: the person reads the two lines of the Stats tab,
+and `test.give_numbers` keeps them on their yes. `finish.end` closes the test to new visitors, `test.decide` gives the
+answer, and `finish.promote` finishes a test that keeps version A, first with the steps the person does by hand and then,
+with `"operator_confirmed": true`, by reading the live page. When version B is ahead, `test.decide` answers "wait" here:
+it also checks the quality of the sign-ups, which are not counted while the form's fields are made by hand.
+
+`page.unlock` lifts the lock that a `page.restore` which did not verify leaves on
+a page: read the live page and settle it first. Two commands are refused here, because what
+they stand on is not here: `follow_up.review` needs a follow-up the engine drafted, and follow-ups are made by hand;
+`full_funnel.mark` needs a whole funnel the CEO agent started, and there is no such agent.
 
 ## Handing over records to be counted
 
@@ -81,8 +98,8 @@ id decides whether it is new:
 | --- | --- | --- |
 | `sign_up` | `source_record_id` | `form_id`, `page_key`, `version`, `contact_id`, `channel`, `state`, `environment`, `occurred_at` |
 | `payment` | `event_id` | `source`, `event_type`, `transaction_id`, `contact_id`, `status`, `amount`, `environment`, `occurred_at` |
-| `booking` | `booking_record_id` | `event_id`, `contact_id`, `calendar_id`, `booking_source`, `occurred_at` |
-| `attendance` | `source_record_id` | `appointment_id`, `attendance_source`, `status`, `occurred_at` |
+| `booking` | `booking_record_id` | `event_id`, `contact_id`, `calendar_id`, `booking_source`, `occurred_at`, and for an event not known yet `event` (`title`, `starts_at`, `zone`, `owner_id`) |
+| `attendance` | `source_record_id` | `booking_record_id`, `attendance_source`, `status`, `occurred_at` |
 
 One payment: `{"event_id": "event-1", "source": "stripe", "event_type": "payment", "transaction_id": "transaction-1",
 "contact_id": "contact-a", "status": "succeeded", "amount": {"amount_minor": 9700, "currency": "USD"},
@@ -94,8 +111,8 @@ name, and the other records of the file are still counted. Never make up an id o
 
 What the engine already holds decides what it can count. A payment needs nothing before it. A sign-up is taken only
 from a form that `form.build` made for this campaign, and that step waits for `form.prerequisites`, which is done by
-hand here; until then a sign-up is refused, and nothing is counted. A booking needs its event in the engine and an
-attendance needs its booking, and no command makes that event yet, here or on OpenClaw.
+hand here; until then a sign-up is refused, and nothing is counted. The first booking of an
+event brings the event with it, and an attendance needs its booking counted first.
 
 ## Checks on a clock
 

@@ -1,51 +1,19 @@
 """NINE-CLI: the owner's word by itself. An action only the owner may decide waits, the person types yes at their own
 terminal to the exact words, and the same command with that yes is done, once.
 
-The engine's own door for this is onboarding's F60FU3 (`Dispatcher.on_the_owners_word`). Until the pack's engine copy has
-it, `offer.answer` alone is answered here by a stand-in with the same answer; the yes, its store, the check of it, the
-offer and the command line are the real ones. With the door in the engine copy the stand-in is not used.
+The door is the engine's own (`Dispatcher.on_the_owners_word`).
 """
 import json
 import os
 import shutil
 import unittest
-from datetime import timedelta
 from unittest import mock
 
 import cli_support as C
 import support as S
 from owner.approvals import question_lines
-from ufa.core.contracts import records
-from ufa.core.contracts.interfaces import NotAuthorized
 
 ANSWER = {"name": "offer_name", "value": "The steady week"}
-
-
-def with_the_owners_door(engine):
-    dispatcher = engine.dispatcher
-    if hasattr(dispatcher, "on_the_owners_word"):
-        return engine
-    real = dispatcher._handlers["offer.answer"]
-
-    def answer(command):
-        offer, asked = engine.intake.offer(command["client_id"], command["run_id"]), command["inputs"]
-        thing = {"kind": "offer", "id": command["run_id"], **({"revision": offer["revision"]} if offer else {})}
-        words = f"The offer's {asked['name']} is {json.dumps(asked['value'])}"
-        if command["approval_refs"]:
-            grant = engine.authority.check(command, "plan_build", thing)
-            if engine.approvals.read(command["client_id"], grant["approval_id"])["request"]["plan"] != words:
-                raise NotAuthorized("The owner's yes was for other words, so nothing was saved.")
-            return real({**command, "principal": {"kind": "owner", "id": grant["actor"]}})
-        request = {"kind": "plan_build", "action": command["action"], "object": thing, "plan": words, "audience": "Only the owner of this campaign",
-                   "amount": None, "expires_at": records.time_text(engine.now() + timedelta(days=7)), "undo": "Nothing is saved without this yes."}
-        waiting = dispatcher.submit(records.check("command", {
-            **command, "command_id": command["command_id"] + "-ask", "request_key": command["request_key"] + "-ask", "action": "approval.ask",
-            "target": {"kind": "campaign", "id": command["run_id"]}, "expected_revision": 1, "inputs": {"request": request}}))
-        return records.result_for(command, "waiting_on_owner", f"I need the owner's yes first. {words}", dispatcher.at(), retry="after_owner",
-                                  recovery_action="Show the owner the words in details.plan.", details={**waiting["details"], "plan": words})
-
-    dispatcher._handlers["offer.answer"] = answer
-    return engine
 
 
 class OwnerYes(unittest.TestCase):
@@ -58,7 +26,7 @@ class OwnerYes(unittest.TestCase):
         S.seed(self.eng)
 
     def answer(self, inputs=ANSWER, *more):
-        return C.do(self.data, "offer.answer", inputs, *more, prepared=with_the_owners_door)
+        return C.do(self.data, "offer.answer", inputs, *more)
 
     def facts(self):
         """What the store holds as said by the owner."""
@@ -111,6 +79,25 @@ class OwnerYes(unittest.TestCase):
         self.assertEqual("pending", self.status(approval_id))
         code, still = self.answer(ANSWER, "--approval", approval_id)
         self.assertEqual((4, {}), (code, self.facts()), still)
+
+    def test_long_words_are_shown_whole_and_their_yes_is_taken(self):
+        long = {**ANSWER, "value": " ".join(f"word{number}" for number in range(280))}
+        code, said = self.answer(long)
+        self.assertEqual(0, code, said)
+        plan = C.details(said)["plan"]
+        self.assertGreater(len(plan), 2000)
+        self.assertIn(f"What will happen: {plan}\n", said)
+        code, shown = C.person_types(said, self.home)
+        self.assertEqual(0, code, shown)
+        self.assertIn(plan, shown, "the person sees every word at their own terminal")
+        code, done = self.answer(long, "--approval", C.details(said)["approval_id"])
+        self.assertEqual(0, code, done)
+        self.assertEqual(long["value"], self.facts()["offer_name"])
+
+    def test_words_nobody_can_be_shown_whole_are_refused(self):
+        code, said = self.answer({**ANSWER, "value": "w" * 2600})
+        self.assertEqual((4, {}), (code, self.facts()), said)
+        self.assertEqual([], self.eng.approvals.pending(S.CLIENT))
 
     def test_a_character_nobody_can_see_is_written_out_in_the_question(self):
         lines = question_lines(S.CLIENT, S.LOCATION, S.RUN, S.publish_request(plan="Publish it.\x1b[2K\u202eNothing is sent, José."))

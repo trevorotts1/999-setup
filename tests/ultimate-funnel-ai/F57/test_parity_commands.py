@@ -1,8 +1,7 @@
 """INT1FU5-A2, A3, A4: claude-nine by itself answers the same live commands as the onboarding composition.
 
-`onboarding_live_commands.json` was made from onboarding `ufa.campaign.composition.Engine` at commit
-093d2a7003311cba0f1cfe5d8f80f259aca8100d (origin/INT1FU4-1): the live handlers of its dispatcher, as
-Fable's pass 3 probe reads them. On the base branch the standalone wiring answered 50 of the 70 names;
+`onboarding_live_commands.json` is made from onboarding `ufa.campaign.composition.Engine` at the commit it names, the
+one the pack's engine comes from: the live handlers of its dispatcher, as Fable's pass 3 probe reads them. On the base branch the standalone wiring answered 50 of the 70 names there were then;
 the twenty listed in MISSING_ON_BASE were the difference. The parity table's "Same" rows and the guide
 are checked against the installed copy's own live list, and every row of the table names the live commands
 it stands on (MAINN1).
@@ -38,15 +37,18 @@ SAME_NEEDS = {
     "The chooser: one address that sends each visitor to the right page": ("chooser.build",),
     "Plan and check the page set": ("pages.plan", "pages.check_set"),
     "The one-question quiz": ("quiz.build", "quiz.install", "quiz.publish"),
+    "Two versions of every audience page, and Convert & Flow's own split test":
+        ("page.build_version_b", "test.register", "convert_flow.split_step", "split.start", "split.finish"),
+    "Lift the lock that a failed put-back leaves on a page": ("page.unlock",),
 }
 # What every other row stands on. Only a row whose by-itself cell says "Not there" has none.
 OTHER_NEEDS = {
-    "Two versions of every audience page, and Convert & Flow's own split test":
-        ("page.build_version_b", "test.register", "convert_flow.split_step", "split.start", "split.finish"),
     "Fields, tags and workflows through `caf`": ("records.write", "form.prerequisites"),
-    "Decide a test": ("test.register", "test.decide"),
+    "Decide a test": ("test.register", "test.give_numbers", "test.decide"),
     "Finish a campaign": ("split.finish", "finish.end", "finish.promote"),
     "Install the snapshot": ("snapshot.plan", "snapshot.install"),
+    "The review of a drafted follow-up": ("follow_up.review",),
+    "The whole funnel, stage by stage": ("full_funnel.start", "full_funnel.mark"),
     "Saying yes": ("approval.ask",),
     "Seeing the campaign": ("campaign.open_workspace",),
     "The daily count, alerts and the weekly report on a clock": ("report.send",),
@@ -60,7 +62,8 @@ NEEDS = {**SAME_NEEDS, **OTHER_NEEDS}
 NAMED_IN_TABLE = (
     "Propose and confirm audiences", "Plan and check the page set", "Match an ad to its page", "Plan Search ads",
     "The chooser: one address that sends each visitor to the right page", "The one-question quiz", "Decide a test",
-    "Install the snapshot", "Finish a campaign",
+    "Install the snapshot", "Finish a campaign", "Lift the lock that a failed put-back leaves on a page",
+    "The review of a drafted follow-up", "The whole funnel, stage by stage",
 )
 
 
@@ -106,9 +109,10 @@ class ParityCommands(unittest.TestCase):
         shutil.rmtree(cls.dir, True)
 
     def test_a2_the_live_command_list_equals_the_onboarding_composition(self):
-        self.assertEqual("093d2a7003311cba0f1cfe5d8f80f259aca8100d", self.fixture["commit"])
-        self.assertEqual(70, self.fixture["count"])
-        self.assertEqual(70, len(self.fixture["commands"]))
+        manifest = json.loads((S.STANDALONE / "pack-manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["engine"]["commit"], self.fixture["commit"])
+        self.assertEqual(74, self.fixture["count"])
+        self.assertEqual(74, len(self.fixture["commands"]))
         self.assertEqual(self.fixture["commands"], self.live)
 
     def test_a2_the_twenty_missing_names_are_all_live(self):
@@ -119,8 +123,8 @@ class ParityCommands(unittest.TestCase):
     def test_a2_every_table_action_and_the_composition_commands_are_live(self):
         table = sorted(tables.actions())
         self.assertEqual(table, sorted(name for name in self.live if name in tables.actions()))
-        self.assertEqual(70, len(self.live))
-        self.assertEqual(70 - len(table), len([name for name in self.live if name not in tables.actions()]))
+        self.assertEqual(74, len(self.live))
+        self.assertEqual(74 - len(table), len([name for name in self.live if name not in tables.actions()]))
         self.assertEqual(self.live, sorted(set(self.live)))
 
     def test_a3_the_engine_copy_holds_the_composition_and_not_the_other_host(self):
@@ -161,6 +165,26 @@ class ParityCommands(unittest.TestCase):
                 code, said = C.do(data, name, tables.actions()[name]["example"]["inputs"])
                 self.assertEqual(4, code, said)
                 self.assertIn(BY_HAND_LINE, said)
+
+    def test_the_rows_of_the_newest_commands_say_what_happens_here(self):
+        data = self.dir / "newest"
+        eng = S.engine(data)
+        S.seed(eng)
+        code, said = C.do(data, "page.unlock", {"page_key": "solo"})
+        self.assertEqual(0, code, said)
+        self.assertIn("The page solo was not locked.", said)
+        code, said = C.do(data, "follow_up.review", {"page_key": "solo", "review": {
+            "workflow_id": "workflow-1", "builder_model": "writer-model", "reviewer_model": "reviewer-model", "passed": True, "qc": {"exit_code": 0}}})
+        self.assertEqual(4, code, said)
+        self.assertIn("no follow-up wiring record for 'solo'", said)
+        code, said = C.do(data, "follow_up.draft", tables.actions()["follow_up.draft"]["example"]["inputs"])
+        self.assertEqual((4, True), (code, BY_HAND_LINE in said), said)
+        code, said = C.do(data, "full_funnel.start", {"offer_revision": 1})
+        self.assertEqual(4, code, said)
+        self.assertIn("Only the CEO creates the full-funnel epic", said)
+        code, said = C.do(data, "full_funnel.mark", {"stage": "P0", "status": "failed", "reason": "Not made here."})
+        self.assertEqual(4, code, said)
+        self.assertIn("no full-funnel epic is stored for this run", said)
 
     def test_a4_guide_names_only_commands_the_installed_copy_has(self):
         guide = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")

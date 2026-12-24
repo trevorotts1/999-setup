@@ -1,27 +1,29 @@
-"""FINALN1 part 2: the installed cli.py builds a page, plans and checks the page set, and builds the one-question
-quiz. It also shows where the decision, the split and the finish of a planned test stop.
+"""FINALN1 part 2: the installed cli.py builds a page, plans and checks the page set, builds the one-question quiz, and
+walks one planned test to its end: the split starts, the numbers come in, the decision is kept and the page is finished.
 
-A scratch home, the real pack.py install, and every step under test typed as `cli.py do`, a process of its own.
-Real: the installed engine, host and store, Skill 71's write_intake.py, assemble_page.py and build_version_b.py, the
-shared page assembler, the learning ledger and the quiz's tokens, all as pack.py installed them. Played in the installed
-copy, because they are a browser or a second model: the answer of the three measured checks (a check that reads the
-client's brand still opens it), the pictures render_page.py takes, and the look. The owner's own answers about the offer
-and the groups are given to the same store as the owner: how a yes reaches them from this terminal is another test's work.
+A scratch home, the real pack.py install, and every step typed as `cli.py do`, a process of its own; each yes is typed on
+a pseudo-terminal. No test here writes a record. Real: the installed engine, host and store, Skill 71's write_intake.py,
+assemble_page.py and build_version_b.py, the shared page assembler, the learning ledger, the quiz's tokens and Skill 6's own
+check of each job, all as pack.py installed them. Played in the installed copy, because they are a browser, a second model or
+the client's account: the answer of the three measured checks (a check that reads the client's brand still opens it), the
+pictures render_page.py takes, the look, Skill 6's browser steps and page lists, the page a visitor gets, and the days that pass.
 """
 from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import cli_support as C
 import support as S
 from test_a6_real_walk import _on_a_terminal
-from ufa.campaign.commands import doors
+from ufa.adapters.skill06.blocks import visible_text
 
 SHARED = S.ROOT / "installer-registration" / "helpers" / "shared-utils"
 OWNER = "Fixture Own Your Week"  # the client's business: its brand is filed under it, not under the client id
@@ -56,6 +58,108 @@ LOOK = '''def main():
 SKILL71, CONVERSION = "blackceo-signature-page/scripts/", "shared-utils/signature_launch/design/conversion/"
 PLAYED = {SKILL71 + "validate_page.py": BRANDED, SKILL71 + "validate_design.py": RESOLVED,
           SKILL71 + "render_page.py": PICTURE, SKILL71 + "visual_repair.py": LOOK, CONVERSION + "conversion_check.py": PASSES}
+
+# The client's Convert & Flow account. It writes down each job it is asked and answers in the shape of Skill 6's own receipts:
+# a split job always ends as NEEDS_VERIFICATION, because only the owner's proof run can prove a split.
+ACCOUNT = '''import hashlib, json, re
+from pathlib import Path
+ASKED = Path(__file__).parent / "asked.jsonl"
+def asked():
+    return [json.loads(line) for line in ASKED.read_text().splitlines()] if ASKED.is_file() else []
+def pages():
+    return [one["inputs"] for one in asked() if one["operation"] in ("funnels.create", "funnels.add_page")]
+def answer(operation, inputs, input_dir):
+    code = (Path(input_dir) / inputs["file"]).read_text(encoding="utf-8") if "file" in inputs else None
+    with ASKED.open("a") as book:
+        book.write(json.dumps({"operation": operation, "inputs": inputs, "code": code}) + "\\n")
+    base, status = "https://app.gohighlevel.com/v2/location/" + inputs["location_id"], "EDITOR_STEPS_COMPLETE"
+    if operation == "funnels.create":
+        done = [("container2", "container", {"container_url": base + "/funnels-websites/funnels/funnel-1/steps", "name": inputs["container_name"]}),
+                ("page3", "page", {"editor_url": f"{base}/page-builder/page-{len(pages())}?source=funnel"})]
+    elif operation == "pages.install_code":
+        page = re.search("/page-builder/([A-Za-z0-9_-]+)", inputs["start_url"])[1]
+        done = [(inputs["code_id"], "html", {"status": "RENDERED", "editor_url": inputs["start_url"], "preview_url": "https://www.example.com/preview/" + page,
+                                             "rendered_marker": inputs["marker"], "html_sha256": hashlib.sha256(code.encode()).hexdigest(),
+                                             "element_id": "el-" + inputs["code_id"], "section_id": "sec-1"}),
+                ("seo2", "seo", {"status": "SEO_RENDERED", "canonical": inputs["seo"]["canonical"]})]
+    elif operation == "funnels.split_variant":
+        status = "NEEDS_VERIFICATION"
+        done = [("native_split_variant1", "native_split_variant", {
+            "editor_url": inputs["start_url"], "independent_readback": "VERIFIED", "functional_verified": False, "status": "SPLIT_VARIANT_SAVED_AND_REOPENED",
+            "control_page_id": inputs["control_page_id"], "variant_page_id": inputs.get("expected_variant_id") or "page-b", "active": inputs["active"],
+            "created": inputs.get("expected_variant_id") is None, "control_traffic": inputs["control_traffic"]})]
+    else:
+        return {"status": "STOP_UNKNOWN_OPERATION", "route": {"lane": "STOP_UNKNOWN_OPERATION"}, "reason": "this walk plays no such job"}
+    results = [{"id": one, "action": action, "result": result} for one, action, result in done]
+    waits = {"verification_required": [done[0][0]]} if status == "NEEDS_VERIFICATION" else {}
+    return {"status": status, "route": {"lane": "playwright"}, "browser_used": True,
+            "result": {"status": status, "location_id": inputs["location_id"], "results": results, **waits}}
+'''
+JOBS = '''from pathlib import Path
+from account import answer
+from recipe_cli import compile_recipe
+from skill6_playwright import validate_job
+def run_recipe(operation, inputs, probes, evidence_root, input_dir=None):
+    validate_job(compile_recipe(operation, inputs), Path(input_dir))  # Skill 6's own check, as its host.py makes it
+    return answer(operation, inputs, input_dir)
+'''
+PROBE = '''def run_probe():
+    return {"probedAt": "2026-12-22T00:00:00Z", "platform": "mac", "blockers": [], "warnings": [], "selectedLane": "playwright_direct",
+            "lanes": {"agent_browser": {"available": False}, "existing_session": {"userProfileConfigured": False},
+                      "openclaw_managed_browser": {"pluginEnabled": False, "cliWorks": False, "playwrightAvailable": False, "extension": {"installed": False}},
+                      "playwright_direct": {"available": True}, "cua": {"driverPresent": False}, "computer_peekaboo": {"likely": False}},
+            "operationCapabilities": {"schema": "skill6-operation-capabilities/1", "transports": {"browser": {"routes": ["playwright_direct"]}}}}
+'''
+SESSION = "import contextlib\n_live_browser_session = contextlib.nullcontext\n"
+# Skill 6's own readers of the account's two public lists, on rows this walk plays.
+LISTS = '''import json
+from functools import partial
+from urllib.parse import parse_qs, urlsplit
+import real_ghl_funnels_read as real
+def account(request, timeout):
+    from account import pages
+    location = parse_qs(urlsplit(request.full_url).query)["locationId"][0]
+    made = [{"_id": f"page-{n}", "locationId": location, "funnelId": "funnel-1", "name": one["page_name"], "stepId": f"step-{n}"}
+            for n, one in enumerate(pages(), 1)]
+    rows = {"funnels": [{"_id": "funnel-1", "locationId": location, "domainId": "domain-1"}] if made else [], "count": min(len(made), 1)}
+    class Answer:
+        getcode = staticmethod(lambda: 200)
+        read = staticmethod(lambda: json.dumps(rows if "/funnel/list" in request.full_url else {"pages": made}).encode())
+    return Answer
+list_funnels = partial(real.list_funnels, pit="played", opener=account)
+list_pages = partial(real.list_pages, pit="played", opener=account)
+'''
+# The browser that reads a draft back shows exactly the code the account was given for that page; the engine's own read-back judges it.
+BROWSER = '''import shlex, sys
+from pathlib import Path
+from account import asked
+from real_ghl_builder import strip_non_visible_html
+def render_check(url, marker, run_dir, step):
+    served = Path(run_dir) / "render/served.html"
+    served.write_text("".join(one["code"] for one in asked() if one["code"] and "/page-builder/" + url.split("/preview/")[1] in one["inputs"]["start_url"]), encoding="utf-8")
+    return {"ok": marker in strip_non_visible_html(served.read_text(encoding="utf-8")), "http": 200, "render_errors": [], "dom_path": str(served)}
+def browser_cmd(*argv):
+    return shlex.join([sys.executable, "-c", "import sys; open(sys.argv[1], 'wb').write(b'PNG')", argv[-1]])
+'''
+SKILL6 = {"account.py": ACCOUNT, "capability_probe.py": PROBE, "ghl_verify.py": SESSION, "ghl_builder.py": BROWSER, "ghl_funnels_read.py": LISTS,
+          "playwright_recipes/host.py": JOBS}
+# The days that pass, and the client's public page as a visitor's browser gets it.
+DAYS = '''import datetime, io, os, urllib.request
+class Later(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return super().now(tz) + datetime.timedelta(days=int(os.environ["WALK_DAYS"]))
+datetime.datetime = Later
+real = urllib.request.urlopen
+def visit(url, *more, **named):
+    if not str(getattr(url, "full_url", url)).startswith("https://www.example.com/"):
+        return real(url, *more, **named)
+    with open(os.environ["WALK_LIVE_PAGE"], "rb") as page:
+        said = io.BytesIO(page.read())
+    said.status = 200
+    return said
+urllib.request.urlopen = visit
+'''
 ANSWERS = {"offer_name": "Own Your Week", "primary_action": "Register", "quality_outcome": "Attended",
            "terms": "No card needed today.", "start_date": "none", "brand_colour": "#101828"}
 PROFILE = """**QID:** company_name
@@ -104,16 +208,34 @@ class PagePlanAndBuild(unittest.TestCase):
             if text.count(AT_THE_END) != 1:
                 raise AssertionError(f"{name} no longer ends in its main block")
             path.write_text(text.replace(AT_THE_END, played + AT_THE_END), encoding="utf-8")
+        cls.tools = cls.skills / "ghl-install-pages/tools"
+        for name in ("ghl_builder.py", "ghl_funnels_read.py"):  # the real one stays beside the played one, which uses it
+            shutil.copy(cls.tools / name, cls.tools / f"real_{name}")
+        for name, played in SKILL6.items():
+            (cls.tools / name).write_text(played, encoding="utf-8")
+        (cls.base / "clock").mkdir()
+        (cls.base / "clock/sitecustomize.py").write_text(DAYS, encoding="utf-8")
         cls.fixture_class = staticmethod(design_fixture(cls.skills))
 
     def setUp(self):
         self.data = S.scratch("f57-pages-data-")
         self.addCleanup(shutil.rmtree, self.data, True)
+        self.live = self.data / "live.html"
+        self.env = {"UFA_OWNER_DATA_DIR": str(self.data), "PYTHONPATH": str(self.base / "clock"), "WALK_LIVE_PAGE": str(self.live),
+                    "GOHIGHLEVEL_API_KEY": "made-up-access-value", "GOHIGHLEVEL_LOCATION_ID": S.LOCATION}
+        self.pass_days(0)
+
+    def pass_days(self, days):
+        self.days = getattr(self, "days", 0) + days
+        self.env["WALK_DAYS"] = str(self.days)
+
+    def at(self, **after):
+        return (datetime.now(timezone.utc) + timedelta(days=self.days, **after)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # ---- what is typed ------------------------------------------------------------------------------------------
     def cli(self, *args, code=0):
-        done = subprocess.run([sys.executable, "-I", "-B", str(self.skills / "ultimate-funnel-ai/standalone/cli.py"), *args],
-                              env=S.clean_env(self.home, {"UFA_OWNER_DATA_DIR": str(self.data)}), cwd=str(self.base),
+        done = subprocess.run([sys.executable, "-B", str(self.skills / "ultimate-funnel-ai/standalone/cli.py"), *args],
+                              env=S.clean_env(self.home, self.env), cwd=str(self.base),
                               capture_output=True, text=True, timeout=900)
         self.assertEqual(code, done.returncode, f"{args}\n{done.stdout[-3000:]}\n{done.stderr[-3000:]}")
         return done.stdout + done.stderr
@@ -121,15 +243,26 @@ class PagePlanAndBuild(unittest.TestCase):
     def do(self, action, inputs, *more, code=0):
         return self.cli("do", "--client-id", S.CLIENT, "--run-id", S.RUN, "--action", action, "--inputs", json.dumps(inputs), *more, code=code)
 
-    def typed_yes(self, action, test):
-        """The person's yes for one step on one test, typed on a pseudo-terminal; its id."""
-        said = self.do("approval.ask", {"request": {
-            "kind": "traffic_routing", "action": action, "object": {"kind": "experiment", "id": test["experiment_id"], "revision": test["revision"]},
-            "plan": f"Carry out {action} for this test.", "audience": "Visitors of the page", "amount": None,
-            "expires_at": "2030-01-01T00:00:00Z", "undo": "The page goes back to one version."}})
-        code, shown = _on_a_terminal(C.yes_line(said), self.home, {"UFA_OWNER_DATA_DIR": str(self.data)})
+    def say_yes(self, said):
+        """The person's yes to the question in `said`, typed on a pseudo-terminal; its id."""
+        code, shown = _on_a_terminal(C.yes_line(said), self.home, self.env)
         self.assertEqual(0, code, shown)
         return C.details(said)["approval_id"]
+
+    def yes_for_the_test(self, action):
+        """The person's yes for one step on the test that is walked, as it stands now."""
+        test = self.experiment()
+        return "--approval", self.say_yes(self.do("approval.ask", {"request": {
+            "kind": "traffic_routing", "action": action, "object": {"kind": "experiment", "id": test["experiment_id"], "revision": test["revision"]},
+            "plan": f"Carry out {action} for this test.", "audience": "Visitors of the page", "amount": None,
+            "expires_at": "2030-01-01T00:00:00Z", "undo": "The page goes back to one version."}}))
+
+    def owner_decides(self, action, inputs, kind):
+        """What only the owner may decide: the words wait, the person types yes to them, and the same command is then done."""
+        before, asked = self.kept(kind), self.do(action, inputs)
+        self.assertIn("What will happen: " + C.details(asked)["plan"], asked)
+        self.assertEqual(before, self.kept(kind), "nothing is saved before the yes")
+        return C.details(self.do(action, inputs, "--approval", self.say_yes(asked)))
 
     def start(self):
         self.cli("start", "--client-id", S.CLIENT, "--run-id", S.RUN, "--location-id", S.LOCATION, "--location-name", "Example Company",
@@ -154,27 +287,18 @@ class PagePlanAndBuild(unittest.TestCase):
     def kept(self, kind):
         return self.engine().store.find(S.CLIENT, kind)
 
-    def as_owner(self, action, inputs):
-        engine = self.engine()
-        result = engine.dispatcher.submit(doors.command_for(
-            engine.store, S.CLIENT, S.RUN, binding_id=f"binding-{S.LOCATION}", source_channel="chat",
-            principal={"kind": "owner", "id": "owner-1"}, request_key=f"owner-{action}-{len(json.dumps(inputs))}-{inputs.get('name')}",
-            origin={"door": "claude-nine"}, action=action, inputs=inputs, target={"kind": "campaign", "id": S.RUN}))
-        self.assertEqual("done", result["state"], result["message"])
-        return result["details"]
-
     def owner_confirms_offer_and_groups(self):
         self.run_dir.joinpath("profile").mkdir(parents=True, exist_ok=True)
         (self.run_dir / "profile/workforce-interview-answers.md").write_text(PROFILE, encoding="utf-8")
         self.do("offer.read_profile", {})
         for name, value in ANSWERS.items():
-            after = self.as_owner("offer.answer", {"name": name, "value": value})
+            after = self.owner_decides("offer.answer", {"name": name, "value": value}, "offer")
         while after["next_question"]:
-            after = self.as_owner("offer.answer", {"name": after["next_question"]["name"]})
+            after = self.owner_decides("offer.answer", {"name": after["next_question"]["name"]}, "offer")
         self.assertTrue(after["confirmed"])
         self.do("audiences.propose", {})
         [groups] = self.kept("audience_set")
-        self.as_owner("audiences.decide", {"decisions": [{"tag": one["tag"], "decision": "keep"} for one in groups["body"]["audiences"]]})
+        self.owner_decides("audiences.decide", {"decisions": [{"tag": one["tag"], "decision": "keep"} for one in groups["body"]["audiences"]]}, "audience_set")
         return [one["tag"] for one in groups["body"]["audiences"]]
 
     # ---- the walks -------------------------------------------------------------------------------------------------
@@ -200,10 +324,8 @@ class PagePlanAndBuild(unittest.TestCase):
         fixture = self.answered_intake("opt_in", "long-form")
         tags = self.owner_confirms_offer_and_groups()
         self.assertEqual(2, len(tags))
-        # Each group has words of its own. With the same words twice the second group's version B "changes nothing": the
-        # engine builds its version A on the run's words as the first group's version B left them (to repair in onboarding).
-        for number, tag in enumerate(tags, 1):
-            words = f"Save your place for steady week {number}."
+        words = "Save your place for the steady week."
+        for tag in tags:
             fixture.write(f"page/{tag.replace('-', '_')}/version-b-changes.json", {"form_headline": words})
             fixture.write(f"page/{tag.replace('-', '_')}/version-b-approved-copy.md", words + "\n")
         quiz = {"brand_file": "private/brand.json", "questions": [{"question": "Which sounds most like you?", "options": [
@@ -228,60 +350,106 @@ class PagePlanAndBuild(unittest.TestCase):
         self.assertEqual(sorted([*tags, "default"]), sorted(made["body"]["result_links"]))
         self.assertEqual(("passed", 2), (made["body"]["look_receipt"]["status"], made["body"]["path_count"]))
 
-        test = self.kept("experiment")[0]
-        self.the_test_is_registered_and_its_decision_stops(test)
-        self.the_split_and_the_finish_stop(test)
+        self.name = self.kept("experiment")[0]["experiment_id"]
+        self.the_split_starts()
+        self.the_numbers_come_in_and_the_test_is_decided()
+        self.the_page_is_finished()
+        self.assertEqual("planned", self.kept("experiment")[1]["state"], "the other group's test was never touched")
 
-    def the_test_is_registered_and_its_decision_stops(self, test):
+    # ---- one planned test, from its split to its end ------------------------------------------------------------------
+    def experiment(self):
+        return next(one for one in self.kept("experiment") if one["experiment_id"] == self.name)
+
+    def orders(self):
+        return [json.loads(line) for line in (self.tools / "asked.jsonl").read_text(encoding="utf-8").splitlines()]
+
+    def about(self):
+        path = self.data / "about-the-test.json"
+        path.write_text(json.dumps({"kind": "experiment", "id": self.name}), encoding="utf-8")
+        return "--target-file", str(path)
+
+    def the_split_starts(self):
+        test = self.experiment()
         plan = {"page_key": test["route"]["page_key"], "baseline_revision": test["baseline"]["revision"],
                 "challenger_revision": test["challenger"]["revision"], "metric": test["outcome"]["metric"],
                 "min_gain_points": test["outcome"]["min_gain_points"], "outcome_window_days": test["outcome"]["window_days"],
                 **test["stopping_rule"], **{name: test[name] for name in ("version_b", "baseline_rate", "spend_limit", "quality")}}
-        about = self.base / "about-the-test.json"
-        about.write_text(json.dumps({"kind": "experiment", "id": test["experiment_id"]}), encoding="utf-8")
-        self.assertIn(f"Test {test['experiment_id']} is already registered", self.do("test.register", plan, "--target-file", str(about)))
-        # The engine files the decision under the test's id, and `pages.plan` puts a colon in it, which no workspace path
-        # may carry (to repair in onboarding). When it is repaired this fails, and the row "Decide a test" changes.
-        self.assertIn(":", test["experiment_id"])
-        self.assertIn("It stopped half way", self.do("test.decide", {"experiment_id": test["experiment_id"]}, code=4))
+        self.assertIn(f"Test {self.name} is already registered", self.do("test.register", plan, *self.about()))
+        start, page_key = {"experiment_id": self.name}, plan["page_key"]
+        self.assertIn("The split needs a connected domain first.", self.do("split.start", start, *self.yes_for_the_test("split.start"), code=4))
+
+        # version A goes into the account, and the page's own funnel step is kept as the account names it
+        revisions = {one["record_id"]: one for one in self.kept("page_revision")}
+        shown = [set(re.findall(r"[A-Za-z]{6,}", visible_text((self.data / "workspace" / revisions[f"{S.RUN}:{page_key}:{version}"]["body"]["paste_ready_file"])
+                                                              .read_text(encoding="utf-8")))) for version in "AB"]
+        keywords = sorted(set.intersection(*shown))[:3]  # Skill 6 takes three, each to be read on the page
+        draft = C.details(self.do("page.install", {
+            "page_key": page_key, "version": "A", "revision": plan["baseline_revision"], "funnel_id": None, "funnel_name": "Own Your Week", "page_id": None,
+            "page_name": "Solo founders", "path": "/solo", "chooser_file": None,
+            "seo": {"title": "Own Your Week", "description": "Own your week.", "keywords": keywords, "author": "Example Company",
+                    "canonical": "https://www.example.com/solo"}}))
+        self.assertEqual(("funnel-1", "page-1", False), (draft["funnel_id"], draft["page_id"], draft["published"]))
+        self.assertEqual([{"step_id": "step-1", "page_name": "Solo founders"}], [one["body"] for one in self.kept("funnel_step")])
+
+        # the person publishes the page by hand in Convert & Flow, and that is recorded
+        self.show_visitors("page-1")
+        [destination] = self.kept("destination")
+        self.do("destination.save", {
+            **{field: destination[field] for field in ("destination_id", "promise_id", "target", "approved_tags", "default_page_key")},
+            "default_approval_id": None, "pages": [
+                {**page, "state": "published", "versions": [{**one, "page_id": "page-1" if one["version"] == "A" else None} for one in page["versions"]]}
+                if page["page_key"] == page_key else page for page in destination["pages"]]})
+
+        started = C.details(self.do("split.start", start, *self.yes_for_the_test("split.start")))
+        self.assertEqual({"A": "page-1", "B": "page-b"}, started["page_ids"])
+        self.assertEqual("collecting", self.experiment()["state"])
+        split = [one["inputs"] for one in self.orders() if one["operation"] == "funnels.split_variant"]
+        self.assertEqual([("step-1", 100, False), ("step-1", 50, True)], [(one["step_id"], one["control_traffic"], one["active"]) for one in split])
+
+    def show_visitors(self, page_id):
+        """What Convert & Flow serves: the page's code blocks, with the builder's own markup around each."""
+        codes = [one["code"] for one in self.orders() if one["operation"] == "pages.install_code" and f"/page-builder/{page_id}" in one["inputs"]["start_url"]]
+        self.assertTrue(codes, page_id)
+        self.live.write_text("<html><body>" + "".join(f"<div class='c-custom-code'>{code}</div>" for code in codes) + "</body></html>", encoding="utf-8")
+
+    def the_numbers_come_in_and_the_test_is_decided(self):
+        decide = {"experiment_id": self.name}
+        self.pass_days(15)
+        self.do("finish.end", {**decide, "cohort_cutoff": self.at(minutes=-1)}, *self.about())
+        self.assertEqual("wait", C.details(self.do("test.decide", decide))["verdict"], "too early to judge")
+        self.pass_days(8)
+        self.assertEqual("repair", C.details(self.do("test.decide", decide))["verdict"], "no count is not a count of zero")
+
+        def numbers(a, b):
+            self.owner_decides("test.give_numbers", {**decide, "numbers": [
+                {"version": "A", "visits": 1000, "sign_ups": a}, {"version": "B", "visits": 1000, "sign_ups": b}]}, "split_numbers")
+            return self.do("test.decide", decide)
+        # What PARITY.md says of the row: version B wins only on the quality of its sign-ups, and those are not counted here.
+        said = numbers(100, 170)
+        self.assertEqual("wait", C.details(said)["verdict"])
+        self.assertIn("B is ahead by 7.0 points", said)
+        self.assertIn("the outcome counts hold no mature records yet", said)
         self.assertEqual([], self.kept("decision"))
+        self.assertEqual("keep_a", C.details(numbers(170, 100))["verdict"])
+        [decision] = self.kept("decision")
+        evidence = json.loads((self.data / "workspace" / decision["evidence"]).read_text(encoding="utf-8"))
+        self.assertTrue(evidence["reconciliation"]["trusted"])
 
-    def the_split_and_the_finish_stop(self, test):
-        """What PARITY.md says of both rows. When the engine keeps the funnel step this fails, and the rows change."""
-        name, page_key = test["experiment_id"], test["route"]["page_key"]
-        start, yes = {"experiment_id": name}, self.typed_yes("split.start", test)
-        self.assertIn("The split needs a connected domain first.", self.do("split.start", start, "--approval", yes, code=4))
-        # Version A as `page.install` leaves it, and a domain that is connected: only a live account gives these.
-        store = self.engine().store
-        [destination] = store.find(S.CLIENT, "destination")
-        scope = {part: destination[part] for part in S.records.SCOPE}
-        for page in destination["pages"]:
-            if page["page_key"] == page_key:
-                page["versions"][0]["page_id"] = "page-a"
-        store.put("destination", {**destination, "revision": destination["revision"] + 1})
-        store.put("skill06_current", S.records.new(
-            "stored_record", **scope, kind="skill06_current", record_id=f"{S.RUN}:{page_key}:A", revision=1,
-            body={"funnel_id": "funnel-a", "funnel_name": "Own Your Week", "page_id": "page-a", "seo": {
-                "title": "t", "description": "d", "keywords": ["k"], "author": "a", "canonical": "https://www.example.com/a"}}))
-
-        def with_a_domain(engine):
-            engine.access._domain_reader = lambda *asked: {"connected": "yes"}
-            return engine
-        code, said = C.do(self.data, "split.start", start, "--approval", yes, prepared=with_a_domain)
-        self.assertEqual(4, code, said)
-        self.assertIn("This page's own funnel step is not fully known, so nothing was changed.", said)
-        self.assertIn("store what is missing: page_name, step_id.", said)
-
-        about = ("--target-file", str(self.base / "about-the-test.json"))
-        said = self.do("split.finish", {"experiment_id": name, "keep": "B"}, "--approval", self.typed_yes("split.finish", test), code=4)
-        self.assertIn("Only a running test can be stopped; this test is planned.", said)
-        said = self.do("finish.end", {"experiment_id": name, "cohort_cutoff": "2026-12-22T14:00:00Z"}, *about, code=4)
-        self.assertIn("The test has not started yet, so there is no analysis cohort to cut off.", said)
-        said = self.do("finish.promote", {"experiment_id": name, "keep": "B", "decision_id": "decision-1", "release_id": "release-1",
-                                          "baseline_revision": test["baseline"]["revision"], "challenger_revision": test["challenger"]["revision"]},
-                       *about, code=4)
-        self.assertIn("The test has not started yet.", said)
-        self.assertEqual("planned", store.get(S.CLIENT, "experiment", name)["state"])
+    def the_page_is_finished(self):
+        test, [decision] = self.experiment(), self.kept("decision")
+        page = f"{S.RUN}:{test['route']['page_key']}:A"
+        before = [one for one in self.kept("page_revision") if one["record_id"] == page]
+        inputs = {"experiment_id": self.name, "keep": "A", "decision_id": decision["decision_id"], "release_id": "release-1",
+                  "baseline_revision": test["baseline"]["revision"], "challenger_revision": test["challenger"]["revision"]}
+        more = (*self.yes_for_the_test("split.finish"), *self.about())
+        self.assertIn("The decision says to keep version A", self.do("finish.promote", {**inputs, "keep": "B"}, *more, code=4))
+        by_hand = C.details(self.do("finish.promote", inputs, *more))  # no capture of that screen is approved, so the person ends the split
+        self.assertTrue(any("page-1" in step for step in by_hand["steps"]), by_hand)
+        self.assertEqual("closed_to_analysis", self.experiment()["state"])
+        self.do("finish.promote", {**inputs, "operator_confirmed": True}, *more)  # and the live page is then read back
+        self.assertEqual("verified", self.experiment()["state"])
+        self.assertEqual(["verified"], [one["state"] for one in self.kept("release")])
+        self.assertEqual(before, [one for one in self.kept("page_revision") if one["record_id"] == page], "version A stays the page")
 
 
 class SharedDesignFiles(unittest.TestCase):

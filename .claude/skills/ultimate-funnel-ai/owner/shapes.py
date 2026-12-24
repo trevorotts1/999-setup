@@ -17,6 +17,7 @@ FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 TIME_RE = re.compile(
     r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$")
 LINE_RE = re.compile(r"^[^\r\n]{1,300}$")
+PLAN_RE = re.compile(r"^[^\r\n]{1,2500}$")  # shapes.json approval_request: the whole words of what is approved
 CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 ACTION_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -182,7 +183,9 @@ def check_approval_request(value):
     if not isinstance(value.get("action"), str) or not ACTION_RE.match(value["action"]):
         why.append("action is not an action name")
     why += check_object_ref(value.get("object"))
-    for field in ("plan", "audience", "undo"):
+    if not isinstance(value.get("plan"), str) or not PLAN_RE.match(value["plan"]):
+        why.append("plan must be one plain line of 1 to 2500 characters")
+    for field in ("audience", "undo"):
         if not isinstance(value.get(field), str) or not LINE_RE.match(value[field]):
             why.append(f"{field} must be one plain line of 1 to 300 characters")
     if value.get("amount") is not None:
