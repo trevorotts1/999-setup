@@ -36,11 +36,17 @@ from ufa.core.contracts.interfaces import NotAvailable, Refusal
 from . import asking, promise, question_block, skill71
 
 VERSION_A, VERSION_B = "A", "B"
+LOOK_SECONDS = 6000  # three rounds of two reviewer sessions, which visual_repair.py gives 900 seconds each, and the pictures
 
 # the run's words, pictures and layout, which build_version_b.py reads as Version A's and writes over with Version B's own
-# (its image map is one of the two; the layout is in the design record)
-WORDS_FILES = ("copy/copy-manifest.json", "copy/public-copy.md", "conversion-plan.json",
+# (its image map is one of the two; the layout is in the design record), and the intake its plan is compared with
+WORDS_FILES = ("intake.json", "copy/copy-manifest.json", "copy/public-copy.md", "conversion-plan.json",
                "image-map-upload/image-map.json", "image-map.json", "responsive-html/design-record.json")
+# Where Skill 71's validate_handoff.py reads a sales page's checkout: under funnel_handoff or at the top of the intake.
+CHECKOUT_FIELDS = ("checkout_url", "checkout", "approved_price", "checkout_attestation", "checkout_result")
+# What write_intake.py records only when it is given an imported launch plan or a publishing target, which page.build never gives.
+LAUNCH_FIELDS = ("launch_profile", "launch", "publish_target", "automation_scope", "automation_scope_dropped",
+                 "firebase_backstop_declared", "credentials")
 KEPT_WORDS = "private/run-words"  # the run's own, while a page's words stand in their place
 
 # page kinds that are never a run's landing page, in the words the check's Result says (F22FU3-A2)
@@ -259,7 +265,8 @@ class Skill71Adapter:
         for name, argv in steps:
             answer = skill71.call(self.host, argv, folder=str(run_dir), timeout=self.timeout)
             if answer.get("exit_code"):
-                lines = [skill71.line_text(f"{name}: {line}") for line in skill71.output_lines(answer)]
+                said = skill71.output_lines(answer)  # what failed is told, not the notes printed before it
+                lines = [skill71.line_text(f"{name}: {line}") for line in [one for one in said if one.startswith("FAIL")] or said]
                 failures += lines or [skill71.line_text(f"{name} refused the page (exit {answer.get('exit_code')}).")]
         return failures
 
@@ -272,7 +279,7 @@ class Skill71Adapter:
                 argv += ["--picture", f"{role}={skill71.look_picture(role)}"]
         elif builder:  # a page Skill 71 built: the look still needs the session that built it named (F22FU3-A4)
             argv += ["--builder-session", builder]
-        answer = skill71.call(self.host, argv, folder=str(run_dir), timeout=self.timeout)
+        answer = skill71.call(self.host, argv, folder=str(run_dir), timeout=max(self.timeout, LOOK_SECONDS))
         if answer.get("exit_code") not in (0, 1):
             raise skill71.SkillRefused("visual_repair.py", skill71.output_lines(answer) or [], answer.get("exit_code"))
         return answer
@@ -392,8 +399,13 @@ class Skill71Adapter:
         else:
             intake += ["--handoff-missing-reason", "the form identity comes from F24 and F27 after the page is built"]
         answer = skill71.call(self.host, intake, folder=str(run_dir), timeout=self.timeout)
+        self._keep_client_choices(client_id, run_id, kept)
         if answer.get("exit_code"):
             raise skill71.SkillRefused("write_intake.py", skill71.output_lines(answer), answer.get("exit_code"))
+        plan, ad_promise = self._run_plan(client_id, run_id), promise.ad_promise(brief)
+        if plan is not None and plan.get("ad_promise") != ad_promise:  # the plan is written before the brief is known
+            self.host.keep_file(client_id, run_id, "conversion-plan.json", (json.dumps(
+                {**plan, "ad_promise": ad_promise}, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         fonts = "font-action-plan/font-map.json"
         if self._fetch(client_id, run_id, fonts) is None:
             # Skill 71 has no script for this stage: a worker session (a model) writes the map and checks the fonts online.
@@ -414,6 +426,20 @@ class Skill71Adapter:
         return self._finish_page(command, folder, client_id, run_id, run_dir, record_id=record_id,
                                  page_key=page_key, version=version, inputs=inputs, brief=brief,
                                  expect_version_b=False)
+
+    def _keep_client_choices(self, client_id, run_id, kept):
+        """Put the client's checkout, imported launch plan and publishing target back in the intake Skill 71 wrote anew:
+        page.build does not hand them to its writer, and a page planned again later is planned from this file."""
+        written = self._json_first(client_id, run_id, "intake.json")[2]
+        if not isinstance(written, dict):
+            return
+        def missing(old, new, fields=CHECKOUT_FIELDS):
+            return {key: old[key] for key in fields if old.get(key) is not None and new.get(key) is None}
+        old, new = (doc.get("funnel_handoff") if isinstance(doc.get("funnel_handoff"), dict) else {} for doc in (kept, written))
+        top, handoff = missing(kept, written, CHECKOUT_FIELDS + LAUNCH_FIELDS), missing(old, new)
+        if top or handoff:
+            whole = {**written, **top, **({"funnel_handoff": {**new, **handoff}} if handoff else {})}
+            self.host.keep_file(client_id, run_id, "intake.json", (json.dumps(whole, indent=2) + "\n").encode("utf-8"))
 
     # ---- page.build_version_b -----------------------------------------------------------------------
 
@@ -459,7 +485,8 @@ class Skill71Adapter:
             failures = self._check_children(folder, client_id, run_id, run_dir)
             if failures:
                 raise skill71.SkillRefused("Skill 71's page checks", failures, 1, code="check_failed")
-            self._look(folder, client_id, run_id, run_dir, look_only=False)
+            self._look(folder, client_id, run_id, run_dir, look_only=False,
+                       builder=f"ufa-skill71-{command['command_id']}")
             return self._finish_page(command, folder, client_id, run_id, run_dir, record_id=record_id,
                                      page_key=page_key, version=version, inputs=inputs, brief=None, expect_version_b=True,
                                      base_body=base["body"])
@@ -888,7 +915,7 @@ class Skill71Adapter:
                 if look_only:
                     reports = self._look_only(command, folder, run_dir, body["html_file"], html_raw, brief)
                 else:
-                    self._look(folder, client_id, run_id, run_dir)
+                    self._look(folder, client_id, run_id, run_dir, builder=f"ufa-skill71-{command['command_id']}")
                     reports = skill71.read_look_reports(self.host, client_id, run_id, "responsive-html")
                 if reports:
                     item = reports[-1]

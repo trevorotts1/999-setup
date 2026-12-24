@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -140,7 +141,14 @@ class ClaudeNineHost:
         if missing:
             raise NotAvailable("these settings are missing on this machine: " + ", ".join(missing))
         given = {name: self._settings[name] for name in (*settings, *optional_settings) if self._settings.get(name)}
-        env = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ}
+        env = {name: os.environ[name] for name in ("HOME", "PATH", "USER", "SYSTEMROOT", "USERPROFILE", "LOCALAPPDATA", "APPDATA")
+               if name in os.environ}
+        # Skill 71's look starts its own second reader, and must be told which program that is here. The words come first,
+        # because --allowedTools takes every word after it.
+        route = self.model_connection("reviewer")
+        env["SKILL71_REVIEWER_CMD"] = " ".join(
+            [shlex.quote(shutil.which("claude-nine") or "claude-nine"), "-p {brief_text} --session-id {session_uuid} --permission-mode acceptEdits",
+             *(["--model", shlex.quote(route["model"])] if route else []), "--allowedTools", shlex.quote(WORKER_TOOLS)])
         # The shared prompt check looks for Skill 74 in other installs' folders unless it is told where it is.
         pictures = self.skill_folder(74)
         env["KIE_LIVE_ADAPTER_PATH"] = os.path.join(pictures, "scripts", "kie_live_adapter.py") if pictures else ""

@@ -186,20 +186,6 @@ class ParityCommands(unittest.TestCase):
         self.assertEqual(4, code, said)
         self.assertIn("no full-funnel epic is stored for this run", said)
 
-    def test_the_gap_named_under_the_table_is_still_there(self):
-        """When this fails the engine was repaired: PARITY.md then says so, and this test goes."""
-        data = self.dir / "gap"
-        S.seed(S.engine(data))
-        about = self.dir / "ad-set.json"
-        about.write_text(json.dumps({"kind": "ad_set", "id": "ad-set-1"}), encoding="utf-8")
-        inputs = {**tables.actions()["ads.choose"]["example"]["inputs"], "ad_set_id": "ad-set-1"}
-        code, said = C.do(data, "ads.choose", inputs, "--target-file", str(about))
-        self.assertEqual(4, code, said)
-        self.assertIn("Only the owner picks the ads", said)
-        gaps = (S.STANDALONE / "PARITY.md").read_text(encoding="utf-8").split("## What does not work yet, in all three ways")[1]
-        for name in ("pages.plan", "ads.choose", "picture.make"):
-            self.assertIn(f"`{name}`", gaps)
-
     def test_a4_guide_names_only_commands_the_installed_copy_has(self):
         guide = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")
         named = commands_in(guide, self.live)
