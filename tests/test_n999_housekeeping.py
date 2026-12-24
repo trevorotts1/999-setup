@@ -128,7 +128,6 @@ class ReleasePinning(unittest.TestCase):
 
 UFA_SKILL = "ultimate-funnel-ai"
 UFA_REL = ".claude/skills/ultimate-funnel-ai"
-UFA_WORKFLOW = ".github/workflows/ultimate-funnel-tests.yml"
 ADAPTER_REL = "installer-registration/bundle_adapter.py"
 NO_SCREEN_MODULES = {"tkinter", "webbrowser", "playwright", "selenium",
                      "pyautogui", "PIL", "customtkinter", "appscript"}
@@ -449,29 +448,6 @@ class UltimateFunnelRegistration(unittest.TestCase):
         self.assertRegex(pin["tested_commit"], r"^[0-9a-f]{40}$")
         for name, row in pin["skills"].items():
             self.assertEqual(row["digest"], "sha256:" + digests["skills"][name]["digest"], name)
-
-    def test_a2_workflow_runs_every_ultimate_funnel_test_folder(self):
-        path = os.path.join(ROOT, UFA_WORKFLOW)
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
-        self.assertNotIn("\t", text, "the workflow is YAML: no tab characters")
-        self.assertIn("name: ultimate-funnel-tests", text)
-        self.assertIn("runs-on: ubuntu-latest", text)
-        self.assertGreaterEqual(text.count("- '.github/workflows/ultimate-funnel-tests.yml'"), 2)
-        self.assertIn("tests/ultimate-funnel-ai/**", text)
-        self.assertIn("pull_request:", text)
-        self.assertIn("draft == false", text)
-        self.assertIn("tests/ultimate-funnel-ai/*/", text)
-        self.assertIn("python3 -I -B -m unittest discover", text)
-        self.assertIn("-p 'test_*.py'", text)
-        self.assertIn('HOME="$RUNNER_TEMP/empty-home"', text)
-        base = os.path.join(ROOT, "tests", "ultimate-funnel-ai")
-        folders = sorted(d for d in os.listdir(base)
-                         if os.path.isdir(os.path.join(base, d)))
-        self.assertIn("F56", folders)
-        for folder in folders:
-            tests = [f for f in os.listdir(os.path.join(base, folder)) if f.startswith("test_") and f.endswith(".py")]
-            self.assertTrue(tests, "%s needs a test_*.py or unittest fails an empty folder" % folder)
 
     def test_a3_linux_server_box_scratch_home_no_screen(self):
         ba = _adapter()

@@ -1,5 +1,5 @@
 ---
-name: facebook-ad-generator
+name: 48-facebook-ad-generator
 description: Turns two client documents (a show/product bio + an audience profile) into a complete, ready-to-run batch of 10 Facebook & Instagram ads — ~70 overlay lines, a human pick-10, 10 bodies + 10 headlines + 10 image prompts, 10 square images via Kie gpt-image (text baked in), a verified PLAI-shape targeting brief, GoHighLevel-hosted image links, a copy-paste ad-text doc, and a PLAI-ready handoff package. Dependency-map foreman, money ceiling, run-id no-double-charge, two human pauses, independent QC. PLAI is the only ad path; no direct Meta API.
 ---
 

@@ -277,7 +277,7 @@
   ".claude/skills/48-facebook-ad-generator/DEPENDENCY-MANIFEST.md": "9f3e8d4df2f89a2a03d7100e88ce54fab829ed1b752e3393e10bb3922bd2bb05",
   ".claude/skills/48-facebook-ad-generator/EXAMPLES.md": "d14da7f556eb9ddfdc05c6f8abd1ab6aa0a963bdf2425b39be8502d583aac32a",
   ".claude/skills/48-facebook-ad-generator/INSTRUCTIONS.md": "0d0221a34e74e3d5a7d25d67c8b569e7c495ba8251cfc64b7983a2e6aea414b6",
-  ".claude/skills/48-facebook-ad-generator/SKILL.md": "165abf05601c4a7896e4480cfea275302dc3f022f20b7fcb395f8ca7b3f5d5dd",
+  ".claude/skills/48-facebook-ad-generator/SKILL.md": "c402c6b3bedf58442b17438374ca78c4f20804c0fb5a7f9f9c716139d3345196",
   ".claude/skills/48-facebook-ad-generator/preflight.sh": "6abc6ca3f11b7167148b8e74c61554e866a835c54335ff76c59c873f7109c463",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_build_check.py": "5209afe89729cbdce47070b4d0a93b69bccd78485555a16de34cb6596b9d70f5",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_director.py": "430f7e7c80dceb93490bd9fc4dfada39b18d57b45d1dc910478d2b9f5f3d2872",
