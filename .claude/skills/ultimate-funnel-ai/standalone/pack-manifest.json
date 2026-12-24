@@ -373,7 +373,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "b92f8b5e21d89c2add4fe7b846c67af219a6eb427252726036f44e9551ce53f2"
+   "tree": "e09c058c436663e681bd06fbb26b9fd7f1f982639a4671b439d20ef70f5c1b2a"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",

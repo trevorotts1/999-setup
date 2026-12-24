@@ -449,6 +449,23 @@ class UltimateFunnelRegistration(unittest.TestCase):
         for name, row in pin["skills"].items():
             self.assertEqual(row["digest"], "sha256:" + digests["skills"][name]["digest"], name)
 
+    def test_shared_kie_counter_finds_its_pace_beside_the_vendored_helpers(self):
+        """Skill 75 runs the vendored Skill 74, whose counter reads the pace from the folder beside shared-utils."""
+        helpers = os.path.join(ROOT, "installer-registration", "helpers")
+        pace = os.path.join("references", "speed-limits.json")
+        with open(os.path.join(ROOT, ".claude", "skills", "drama-song-ad-factory", pace), "rb") as handle:
+            wanted = handle.read()
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import kie_counter; print(kie_counter.pace())"
+        env = {k: v for k, v in os.environ.items() if k != "OPENCLAW_SKILLS_DIR"}
+        env.update(HOME=self.tmp, USERPROFILE=self.tmp)
+        got = subprocess.run([sys.executable, "-B", "-c", code, os.path.join(helpers, "shared-utils")],
+                             env=env, capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        rule = json.loads(wanted)["pacing"]
+        self.assertEqual(got.stdout.strip(), str((rule["requests_per_window"], rule["window_seconds"])))
+        with open(os.path.join(helpers, "75-drama-song-ad-factory", pace), "rb") as handle:
+            self.assertEqual(handle.read(), wanted, "copy the Skill 75 pace file here again")
+
     def test_a3_linux_server_box_scratch_home_no_screen(self):
         ba = _adapter()
         root = _fixture_bundle(self.tmp)
