@@ -28,7 +28,7 @@ This is the honest picture; a test fails when the skill's own text promises more
 | The daily count, alerts and the weekly report on a clock | Same: Command Center's job | Same: Command Center's job | Different: the machine's own scheduler, only on the person's yes and only while the machine is on (N03). Otherwise "checks run when you ask" |
 | Work orders to department agents | Same | Not there: claude-nine does the step itself | Not there: the person or claude-nine does each step |
 | "Let me drive" | Same: chat and the campaign view | Same: chat and the campaign view | Different: chat only, with the honest sentence about the app (F57-A3) |
-| The app (phase two) | Not there: not built yet | Not there: not built yet | Not there: not built yet |
+| The app (phase two) | Same: once Funnel Studio is turned on for the company, its campaign commands go to the app. Until then the work is done in chat | Different: once Funnel Studio is turned on for the company, claude-nine opens it, hands it a page to build and says what it finished, through Command Center (`studio/README.md`). Until then the work is done in chat | Not there: claude-nine reaches Funnel Studio only through Command Center, and there is none here. It says the app is not turned on and does the work in chat |
 
 The claude-nine by itself column is true of the installed copy: its engine is the F60 composition, brought
 by `pack.py engine`, and it answers the same 74 live commands as OpenClaw

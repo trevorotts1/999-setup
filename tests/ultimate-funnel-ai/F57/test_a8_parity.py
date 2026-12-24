@@ -57,7 +57,17 @@ class Parity(unittest.TestCase):
     def test_a8_standalone_column_is_honest_where_it_differs(self):
         by = {cells[0]: cells for cells in rows()}
         self.assertTrue(by["The board"][3].startswith("Not there"))
-        self.assertTrue(by["The app (phase two)"][3].startswith("Not there"))
+        openclaw, paired, alone = by["The app (phase two)"][1:]
+        self.assertTrue(openclaw.startswith("Same"))
+        self.assertTrue(paired.startswith("Different"))
+        self.assertTrue(alone.startswith("Not there"))
+        for cell in (openclaw, paired):
+            self.assertIn("once Funnel Studio is turned on", cell)
+        for cell in (paired, alone):
+            self.assertIn("through Command Center", cell)
+        self.assertNotIn("not built", " ".join((openclaw, paired, alone)))
+        self.assertIn("`studio/README.md`", paired)
+        self.assertTrue((S.STANDALONE.parent / "studio" / "door.py").is_file(), "the paired cell stands on F122's door")
         yes = [cells for cells in rows() if cells[0] == "Saying yes"][0][3]
         self.assertTrue(yes.startswith("Different"))
         self.assertIn("weaker", yes)
