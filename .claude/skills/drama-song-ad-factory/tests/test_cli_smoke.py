@@ -41,8 +41,9 @@ ENVELOPE_KEYS = {
     # client message beside the machine reason code. Optional by design, so
     # the exact-key check below accepts the base set or the base set plus it.
     "client_explanation",
-    # U24a: a stop also carries the plain client_message (three plain parts).
-    # Optional like client_explanation.
+    # U24a: the three plain parts (what went wrong / what to do / getting
+    # back on track) when outcome != "ok". Optional by design, so the
+    # exact-key check below accepts the base set or the base set plus it.
     "client_message",
 }
 ENVELOPE_REQUIRED_KEYS = ENVELOPE_KEYS - {"client_explanation", "client_message"}
