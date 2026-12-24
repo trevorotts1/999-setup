@@ -15,7 +15,7 @@
   "version": "1.0.0"
  },
  "files": {
-  ".claude/skills/ultimate-funnel-ai/SKILL.md": "f912ea6563bdec0679cdbbee31a88cd55fbe1332b41ff75b205da844417e4c8c",
+  ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
   ".claude/skills/ultimate-funnel-ai/owner/README.md": "d08cc0854aa69df2310be334f31663b53263f64b9e0cefa274562e26481075f6",
   ".claude/skills/ultimate-funnel-ai/owner/__init__.py": "1b0764ed2a8ee4403e85bfa0e445a14d8d3b689858a8994f9b6ec39f128d2a2c",
   ".claude/skills/ultimate-funnel-ai/owner/approvals.py": "ef40e6a9027c123904093d9996e07a233b41ea21919f92ca7456e8a8f6ffb19c",
@@ -274,6 +274,9 @@
   ".claude/skills/ultimate-funnel-ai/standalone/tick.py": "c5278a4b6659f0957a311e4acfbfcb325b3e686466853e01093d46324c0c616c",
   ".claude/skills/ultimate-funnel-ai/standalone/trace.py": "2e1d419a176b2c473a292ac83f1964bc41531a767f85b0f4e1194b2f3a1c3292",
   ".claude/skills/ultimate-funnel-ai/standalone/wiring.py": "d3204db592a98ce759023619f50fa95bd93408371213c69fce6c52120cf34372",
+  ".claude/skills/ultimate-funnel-ai/studio/README.md": "d835fb17582d92bb021aa12a57c2c38b9d42d26071066b98d1f1f54d692113d3",
+  ".claude/skills/ultimate-funnel-ai/studio/__init__.py": "a03a92c6314cc30dc47c94c88a041ed51f1c16fa41a6f9ef7eefc90d93d2ba3a",
+  ".claude/skills/ultimate-funnel-ai/studio/door.py": "6d6f32e70441a6b739377bf3471dbebb063265c6d04ae2b44ee62e09f57d3c0e",
   ".claude/skills/48-facebook-ad-generator/DEPENDENCY-MANIFEST.md": "9f3e8d4df2f89a2a03d7100e88ce54fab829ed1b752e3393e10bb3922bd2bb05",
   ".claude/skills/48-facebook-ad-generator/EXAMPLES.md": "d14da7f556eb9ddfdc05c6f8abd1ab6aa0a963bdf2425b39be8502d583aac32a",
   ".claude/skills/48-facebook-ad-generator/INSTRUCTIONS.md": "0d0221a34e74e3d5a7d25d67c8b569e7c495ba8251cfc64b7983a2e6aea414b6",
