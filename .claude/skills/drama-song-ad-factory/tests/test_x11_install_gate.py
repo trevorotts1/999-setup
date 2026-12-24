@@ -38,24 +38,6 @@ import test_x11_release_gate_wiring as wiring  # noqa: E402
 
 SKILL_ROOT = os.path.dirname(HERE)
 REPO = os.path.dirname(SKILL_ROOT)
-
-#: The installers this proof extracts its call sites from. They live at the
-#: skills root that holds the skill. The 999 layout puts the skill one level
-#: deeper and ships no install.sh / update-skills.sh there, so the call-site
-#: proof is SKIPPED (stated, never a silent pass) where they are absent and runs
-#: in full where they exist (the onboarding repository).
-CALLER_SCRIPTS = ("update-skills.sh", "install.sh")
-HAVE_CALL_SITES = all(os.path.isfile(os.path.join(REPO, f)) for f in CALLER_SCRIPTS)
-CALL_SITE_REASON = ("install.sh/update-skills.sh are not shipped at %s in this "
-                    "repository; the S75-X11 call-site proof runs where they exist"
-                    % REPO)
-try:
-    import pytest  # noqa: E402
-except Exception:  # pytest absent: the __main__ runner below prints the skip
-    pytest = None
-if not HAVE_CALL_SITES and pytest is not None:
-    pytest.skip(CALL_SITE_REASON, allow_module_level=True)
-
 GATE_SH = os.path.join(SKILL_ROOT, "scripts", "core", "x11_install_gate.sh")
 NAME = "75-drama-song-ad-factory"
 
@@ -177,15 +159,17 @@ def tree_bytes(root):
     return out
 
 
-def test_update_default_no_manifest_is_unchanged_behaviour_and_never_fails():
-    """No record, no manifest: warn only. Update replaces the tree exactly as it
-    always did (stale file gone, new file in) so existing installs and the
-    tree-hash content gate are not disturbed."""
+def test_update_default_no_manifest_holds_a_populated_install():
+    """Z18 B1/B2 (main law, kept): no record, no manifest, and a POPULATED
+    install. The release cannot prove what must survive, so it must not
+    replace the tree. The folder stays byte-identical and the roll does
+    not fail. (B8 removed the gate from install.sh only; update-skills.sh
+    still consults it on rolls.)"""
     proc, live = run_update({}, tempfile.mkdtemp())
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "WARN" in proc.stdout, proc.stdout
-    assert os.path.exists(os.path.join(live, "new.txt"))
-    assert not os.path.exists(os.path.join(live, "stale-local.txt"))
+    assert "HOLD" in proc.stdout, proc.stdout
+    assert "REMOVED_TREE" not in proc.stdout, proc.stdout
+    assert tree_bytes(live) == {"stale-local.txt": b"keep me"}, tree_bytes(live)
 
 
 def test_update_default_keeps_manifest_targeted_file_release_does_not_ship():
@@ -286,23 +270,31 @@ def run_install(env_extra, records):
         with open(os.path.join(SKILL_ROOT, "scripts", "core", f), "rb") as r, \
              open(os.path.join(src, "scripts", "core", f), "wb") as w:
             w.write(r.read())
-    script = INSTALL_HARNESS % (NAME, block("install.sh"))
+    try:
+        region = block("install.sh")
+    except ValueError:
+        region = ""  # B8: no gate block in install.sh anymore
+    script = INSTALL_HARNESS % (NAME, region)
     return subprocess.run(["bash", "-c", "set -e\n" + script], capture_output=True, text=True,
                           env=clean_env(SRC=src, SKILLS_DIR=work,
                                         S75_X11_RECORDS_DIR=records, **env_extra))
 
 
 def test_install_default_warns_and_proceeds():
+    # B8 round 3: install.sh carries no gate block; nothing warns, copy proceeds.
+    text = open(os.path.join(REPO, "install.sh"), encoding="utf-8").read()
+    assert "# >>> X11-GATE-BEGIN" not in text
+    assert "x11_install_gate.sh" not in text.split("# >>> X11-GATE-RESTORE-BEGIN")[0].split("Step 5: Installing Skills")[1]
     proc = run_install({}, tempfile.mkdtemp())
     assert proc.returncode == 0 and "REACHED_COPY" in proc.stdout, proc.stdout + proc.stderr
-    assert "WARN" in proc.stdout
 
 
 def test_install_refuse_mode_skips_skill_without_failing():
+    # B8 round 3: refuse mode no longer reaches install.sh; the skill installs.
     proc = run_install({"S75_X11_GATE_MODE": "refuse"}, tempfile.mkdtemp())
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "REACHED_COPY" not in proc.stdout
-    assert "REFUSED skill 75" in proc.stdout
+    assert "REACHED_COPY" in proc.stdout
+    assert "REFUSED skill 75" not in proc.stdout
 
 
 def test_both_scripts_parse():
@@ -311,9 +303,6 @@ def test_both_scripts_parse():
 
 
 if __name__ == "__main__":
-    if not HAVE_CALL_SITES:
-        print("SKIP %s" % CALL_SITE_REASON)
-        sys.exit(0)
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     for name, fn in tests:
