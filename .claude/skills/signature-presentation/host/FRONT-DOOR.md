@@ -52,6 +52,24 @@ arrives in the notice the builder sends when the question opens, and nowhere els
 keep that notice. When the builder is not running, `--status` sends the notice itself
 and shows the link.
 
+## What keeps a run going
+
+The first time a run starts, the skill starts a small helper beside the builder. The two
+check on each other every 60 seconds. If the builder stops, the helper starts it again
+within 60 seconds, and the run goes on from the same spot. Finished work is never made
+twice.
+
+The skill also sets up this computer's own timer for a restart: launchd on a Mac, a
+systemd user timer or a crontab line on Linux. On a Mac it is written to your Launch
+Agents folder and begins working at your next login. After a restart the timer brings the
+helper back, and the helper brings the builder back. On a computer with no timer, the
+helper still brings the builder back while the computer is on.
+
+If the builder keeps stopping before it finishes anything, after three stops in a row it
+waits 10 minutes between starts and asks you one question: "I keep having to restart and
+I am not getting further." The first time it finishes a piece, the question closes by
+itself.
+
 ## Who does the writing
 
 - **claude-nine:** the local router at `ANTHROPIC_BASE_URL`. The builder asks it for a

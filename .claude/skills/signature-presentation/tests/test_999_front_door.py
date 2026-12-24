@@ -206,11 +206,16 @@ class Box:
             time.sleep(0.05)
 
     def kill(self):
-        """Hard-kill the background builder, the way a crash or a closed computer does."""
-        try:
-            os.kill(int((self.run / ".engine.pid").read_text()), signal.SIGKILL)
-        except (OSError, ValueError):
-            pass
+        """Hard-kill the background builder, the way a crash or a closed computer does.
+
+        The watchdog twin is stopped first, so it cannot start the builder again during
+        teardown or in a test that expects a killed builder to stay stopped (U9b).
+        """
+        for name in ("watchdog.pid", ".engine.pid"):
+            try:
+                os.kill(int((self.run / name).read_text()), signal.SIGKILL)
+            except (OSError, ValueError):
+                pass
 
 
 @pytest.fixture
