@@ -9,7 +9,7 @@ rest of `23-ai-workforce-blueprint`.
 - Git blob: `6c7043e0c3731b0a0356623b2516dac2af0735ae`
 - SHA-256: `e9701b90094c71eaab9c5c070989d9f0de71302b2df4945b6e05c80197a6d8cf`
 - Divergence: none; the map is byte-identical to onboarding main at the source commit above.
-- Entries: 80 (skill numbers 01 through 85; the archived skills are no longer
+- Entries: 81 (skill numbers 01 through 86; the archived skills are no longer
   shipped, as in the source), including `signature-downsell`,
   `signature-thank-you` and `black-friday-launcher`
 
