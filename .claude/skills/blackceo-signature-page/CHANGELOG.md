@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 1.3.43 - 2026-12-23 - 999 synced with onboarding: design system 2, the look and repair loop, and workers that start
+
+- Neutral files re-synced from onboarding b81aeb5b by `scripts/sync_launch_family_to_999.py`: design system 2, the page assembler, the look and repair loop, Version B and the blind comparison kit. Onboarding 1.3.42 and 1.3.43 say what each one does.
+- `scripts/write_intake.py` (adapter): merged by hand; a rewritten intake keeps the client's last layout. The 999 lines stay (`--runtime claude-nine`, the Agnes-key refusal).
+- `adapters/claude-code/README.md`, `adapters/claude-nine/README.md` (adapter): the worker start command and session id as `scripts/swarm_runner.py` now does them.
+- `SKILL.md` (adapter): version line only. `references/external-authorities.json` and `references/kie-generation-route.md` needed no change.
+- `VERSION`, `skill-version.txt`, the `SKILL.md` line and `README.md` carry 1.3.43.
+
 ## 1.3.15 - 2026-11-16 - 999 version act for the recurring-billing launch schema
 
 - `references/launch.schema.json` carries the recurring-billing fields synced from onboarding 84209ac5 (byte copy of the Skill 49 and shared-utils `launch.schema.json`). The schema changed, so the version moves; nothing else in the skill changed.

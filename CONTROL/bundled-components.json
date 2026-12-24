@@ -1,6 +1,6 @@
 {
   "schema": "bundled-components@1",
-  "generatedBy": "CONTROL/bundled-skills.txt \u2014 surviving bundled skills registry (23; reconciled from the shipped tree)",
+  "generatedBy": "CONTROL/bundled-skills.txt \u2014 surviving bundled skills registry (25; reconciled from the shipped tree)",
   "generatedAt": "2026-11-13T00:00:00.000Z",
   "channel": {
     "default": "github-releases",
@@ -70,7 +70,7 @@
     ],
     "blackceo-signature-page": [
       {
-        "version": "1.3.15",
+        "version": "1.3.43",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/blackceo-signature-page",
@@ -151,7 +151,7 @@
     ],
     "black-friday-launcher": [
       {
-        "version": "0.2.45",
+        "version": "0.2.47",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/black-friday-launcher",
@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.121",
+        "version": "v27.1.123",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
@@ -169,7 +169,7 @@
     ],
     "convert-and-flow-operator": [
       {
-        "version": "v2.1.55",
+        "version": "v2.1.56",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/convert-and-flow-operator",
@@ -178,7 +178,7 @@
     ],
     "signature-funnel": [
       {
-        "version": "2.1.71",
+        "version": "2.1.72",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-funnel",
@@ -214,7 +214,7 @@
     ],
     "email-engine": [
       {
-        "version": "v2.0.13",
+        "version": "v2.0.14",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/email-engine",
@@ -228,6 +228,47 @@
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",
         "license": "MIT (repo license)"
+      }
+    ],
+    "ultimate-funnel-ai": [
+      {
+        "version": "1.0.0",
+        "platform": "any",
+        "installFrom": "repo-tree",
+        "repoPath": ".claude/skills/ultimate-funnel-ai",
+        "license": "MIT (repo license)",
+        "standalone": {
+          "pack": ".claude/skills/ultimate-funnel-ai/standalone/pack-manifest.json",
+          "entryPoint": ".claude/skills/ultimate-funnel-ai/standalone/cli.py",
+          "installer": ".claude/skills/ultimate-funnel-ai/standalone/pack.py",
+          "pieces": {
+            "N01": {
+              "name": "caf",
+              "path": "installer-registration/caf/install_caf.py",
+              "entryPoint": "caf"
+            },
+            "N02": {
+              "name": "owner",
+              "path": ".claude/skills/ultimate-funnel-ai/owner/cli.py",
+              "entryPoint": "standalone/cli.py yes | take-back | show"
+            },
+            "N03": {
+              "name": "schedule",
+              "path": ".claude/skills/ultimate-funnel-ai/schedule/cli.py",
+              "entryPoint": "standalone/cli.py checks ask | register | status | remove | take-back"
+            }
+          }
+        }
+      }
+    ],
+    "48-facebook-ad-generator": [
+      {
+        "version": "v2.0.18",
+        "platform": "any",
+        "installFrom": "repo-tree",
+        "repoPath": ".claude/skills/48-facebook-ad-generator",
+        "license": "MIT (repo license)",
+        "note": "999 copy of Skill 48 (F57): the onboarding files with the machine-specific parts adapted; the board is a no-op"
       }
     ]
   }

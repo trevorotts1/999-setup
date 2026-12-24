@@ -1,7 +1,7 @@
 ---
 name: blackceo-signature-page
 description: Build, revise, QC, and hand off BlackCEO Signature funnel pages end to end, including Standard or Long-Form copy, font/action planning, desktop/mobile wireframes, visual-direction mockups, image intelligence and prompts, generated-image QC, image maps, responsive HTML, GHL installation/testing, and authorized publishing. Use when a user asks for a BlackCEO Signature landing, signature sales page, opt-in, registration, challenge, booking, squeeze, webinar/event, or comparable focused-conversion page, or asks to apply the BlackCEO page, image, Secret Super Sauce, or visual-direction system. The signature sales page and the signature landing (opt-in) page are the two page kinds of this skill's landing role (`--page-kind sales|opt_in`). Direct-response sales pages (VSL, 8-section main, high-ticket, order-bump asset stacks) belong to Skill 56 `sales-page-assets`.
-version: 1.3.15
+version: 1.3.43
 ---
 
 # BlackCEO Signature Page — Skill 71
@@ -42,7 +42,7 @@ Do not duplicate another skill's provider client, browser manager, GHL builder, 
 
 ## Read only what the current stage needs
 
-- **Brand (every stage):** `references/BlackCEO-Page-Brand-Law.md` and the run's brand file (`intake.json` -> `brand_file`; `assets/brand/blackceo-brand.json` for BlackCEO pages, `assets/brand/client-brand.template.json` filled by the client for client pages). Brand fonts are the one fail-open key: when they are still MUST_SUPPLY, `font_policy` says derive-document — derive the best display/body/accent for the job, document the rationale in the bible (`fonts_source: "derived"` + `font_rationale` + `font_reviewer`), reviewer approves. Never blocked on fonts; every other MUST_SUPPLY value still blocks.
+- **Brand (every stage):** `references/BlackCEO-Page-Brand-Law.md` and the run's brand file (`intake.json` -> `brand_file`; `assets/brand/blackceo-brand.json` for BlackCEO pages, `assets/brand/client-brand.template.json` filled by the client for client pages). Brand fonts are the one fail-open key: when they are still MUST_SUPPLY, `font_policy` says derive-document — derive the best display/body/accent for the job, document the rationale in the bible (`fonts_source: "derived"` + `font_rationale` + `font_reviewer`), reviewer approves. Never blocked on fonts; every other MUST_SUPPLY value still blocks. At intake, declare the brand's mandated editorial structures (full-width rows separated by rules, ordinary letter prose) in the brand file at `layout_thresholds.card_grid_allowlist`, so the card-grid metric passes them by declaration instead of discovering them by failure.
 - Production order / gates: `references/BlackCEO-Signature-Landing-Page-Production-and-QC-SOP-v1.md`
 - Design style (every wireframe, mockup and image stage): `references/design-styles.md`; data and the intake question in `references/design-styles.json`
 - Standard copy: `references/BlackCEO-Signature-Landing-Page-Standard-v6.md`
@@ -61,7 +61,7 @@ Do not load all three style libraries at once. Load only the selected family/sty
 
 ### Design / wireframes / mockups
 
-Fonts, colors, logo, and page look come only from the brand file. An agent never proposes page tokens. Brand colors are resolved before any wireframe, mockup or image: `scripts/brand_colors.py check <run_dir>` looks up the client's colors in the run's brand file (`private/brand.json`, then `intake.json` -> `brand_file`) and, when none are known, prints the client ask; the operator flow asks the client, then records the answer with `scripts/brand_colors.py record`. No default or other client's palette is ever used, and no image stage starts (`stage_gate.py check`, `stage_executor.py`) without resolved client colors.
+Fonts, colors, logo, and page look come only from the brand file. An agent never proposes page tokens. Brand colors are resolved before any wireframe, mockup or image: `scripts/brand_colors.py check <run_dir>` looks up the client's colors in the run's brand file (`private/brand.json`, then `intake.json` -> `brand_file`) and, when none are known, prints the client ask; the operator flow asks the client, then records the answer with `scripts/brand_colors.py record`. No other client's palette is ever used. An unconfirmed default is permitted and is always labelled a proposal: `palette_status: default_to_confirm` (or `suggested`) is a proposal for the client to confirm, never an accepted palette, it may carry the internal design work, and it may not ship until the client confirms it. No image stage starts (`stage_gate.py check`, `stage_executor.py`) without resolved client colors, proposal or not; on a production run a proposal palette also refuses the paid stages (`image-generation-qc`, `final-mockups`) until the client confirms it, and `write_intake.py` records the status as `palette_status`.
 
 ## Page kinds: signature sales page and signature landing (opt-in) page
 
@@ -73,6 +73,10 @@ Both are page role `landing`; intake records which one with `write_intake.py --p
 | `opt_in` (signature landing page) | Long-Form only | 15 | open the client's registration form | registration strip, no form fields |
 
 The section sequence is never copied: it is the copy spec's own `sequence` for the form. `stage_executor.py` refuses a kind that does not allow the declared `copy_version`, prints `PREFLIGHT_PAGE` (role, kind, canonical sequence length), and both wireframe stages, the mockup stages and the Design Board carry the kind. Everything else (wireframes, mockups, desktop and mobile, PDFs, overview boards, Design Board, style A/B/C, hypersaturation) is the one pipeline below, never a second one.
+
+### Intake: the page-only profile, never the whole-funnel bank
+
+This skill runs the shared bank's page-only profile, `profiles.page` in `shared-utils/client_intake/question-bank.json`, which is the page mode (`--mode page`, with the page kind recorded as `--page-kind sales|opt_in`). The profile's question list is the ask list: the engine offers exactly those questions and nothing else. It covers the offer, audience, proof, story, brand, image and length questions a single page needs (including the one offer-shape question that decides price versus packages); it never asks the funnel length, page set, bump, upsell or downsell extras, account setup, launch-automation or plan-approval work, which belongs to Skill 49. Never walk the shared bank's full queue on a page run: it can still offer Skill 49's launch-operation questions (business outcome, difficulty, launch calendar, channels, conversation AI, access delivery, sender name, reply-to email, texting readiness), and none of them is ever put to a page client. Confirmed answers are never re-asked: open the client's existing answers file with `--mode page`, so every launch answer already confirmed is reused and only the profile questions still open are asked. A never_default answer (price, offer name, offer description) stays open and is asked; it is never inferred from the earlier run. Ask the page kind (`--page-kind sales|opt_in`) before length: an opt-in landing page is Long-Form only, and a sales page is Standard or Long-Form. Images are not optional on a page - every image stage renders one image per canonical copy section, so the intake offers no no-images choice; supplied logos and photos are placed as files, generated photography is planned per section, and paid renders need the separate approval.
 
 ## Governing production order
 
@@ -89,6 +93,7 @@ Track stage status as `blocked`, `working`, `qc_failed`, or `ready` in the priva
 ### Copy
 
 - Select **Standard** or **Long-Form**; do not silently merge both.
+- The copy stage writes from the Brand Law and exactly one copy guide: the one the run's intake `copy_version` selects. Never open the other version's guide in a copy run, and never carry a rule from one version into the other (the Standard's per-step character limits are the standing example). Structure is enforced by `scripts/validate_copy_structure.py` against the matching spec in `references/copy-specs/`; the reviewer scores against that spec and the matching emotional-quality extract.
 - Copy leads layout; never shorten approved copy to fit a template.
 - Keep internal framework labels/counts in the private review source only.
 - Derive a clean publication source with no private production labels.
@@ -105,12 +110,13 @@ Track stage status as `blocked`, `working`, `qc_failed`, or `ready` in the priva
 - Every page the funnel has (landing, order, checkout, upsell, downsell, thank-you) gets one Design Board: the client's brand colors, logo and the page's actual section images on one sheet, approved by the client before the page is built. It is made once the page's images have been created, never from art-direction text. Contract: `references/design-board.md`.
 - Stage `design-board` follows `image-map-upload` (every image slot has its file) and precedes `final-mockups`. Colors come from the brand-color resolution (`scripts/brand_colors.py`); the board never picks them. A slot with no image refuses the board.
 - The mockup and everything after it does not start for a page without a current recorded client approval of that page's board: `stage_gate.py` refuses `final-mockups` until `design-board` closes, and `stage_executor.py` refuses `final-mockups` on the same record (`scripts/design_board.py gate`).
-- Record the approval with `scripts/design_board.py approve <run_dir> --by <client> --evidence <ref>`; it is bound to the board, the image set (re-derived from the run's own artifacts at every check) and the palette, so a remade board, a replaced or edited image or a changed palette needs a fresh approval.
+- **The client approves wherever they are: Telegram, the OpenClaw Mac or web chat, SMS, WhatsApp, a Telegram button, or Command Center. A yes given anywhere is valid; Command Center is never required, so never send the client there to approve.** Send the review material INTO the chat, never only a link: the copy text inline, the board, wireframe and mockup images (or the review PDF) attached, and a short plain summary. This edition does not ship onboarding's approval helper, so nothing here sends the request or collects the reply by itself: a paired Command Center gives back an approval id for the client's yes, and without one the proof is the platform's own record of the client's message. The agent never records a yes itself.
+- Record the approval with `scripts/design_board.py approve <run_dir> --approval-id <the design_board id Command Center gives back for a chat, button or link approval>`, or, for a platform record of the client's own message, `--by <client> --evidence <ref>`; it is bound to the board, the image set (re-derived from the run's own artifacts at every check) and the palette, so a remade board, a replaced or edited image or a changed palette needs a fresh approval.
 - The board's read-back is checked against the board image by `tesseract` (`finalize`, `validate`, `gate`); it is never taken on the caller's word, and a box without tesseract cannot validate a board.
 
 ### Design / wireframes / mockups
 
-- Establish font intelligence and visitor-action plan before full wireframes. Fonts, colors, logo, and page look come only from the brand file; an agent never proposes page tokens. Brand colors are resolved before any wireframe, mockup or image: `scripts/brand_colors.py check <run_dir>` looks up the client's colors in the run's brand file (`private/brand.json`, then `intake.json` -> `brand_file`) and, when none are known, prints the client ask; the operator flow asks the client, then records the answer with `scripts/brand_colors.py record`. No default or other client's palette is ever used, and no image stage starts (`stage_gate.py check`, `stage_executor.py`) without resolved client colors.
+- Establish font intelligence and visitor-action plan before full wireframes. Fonts, colors, logo, and page look come only from the brand file; an agent never proposes page tokens. Brand colors are resolved before any wireframe, mockup or image: `scripts/brand_colors.py check <run_dir>` looks up the client's colors in the run's brand file (`private/brand.json`, then `intake.json` -> `brand_file`) and, when none are known, prints the client ask; the operator flow asks the client, then records the answer with `scripts/brand_colors.py record`. No other client's palette is ever used. An unconfirmed default is permitted and is always labelled a proposal: `palette_status: default_to_confirm` (or `suggested`) is a proposal for the client to confirm, never an accepted palette, it may carry the internal design work, and it may not ship until the client confirms it. No image stage starts (`stage_gate.py check`, `stage_executor.py`) without resolved client colors, proposal or not.
 - The `desktop-wireframe` and `mobile-tablet` stages must produce `section-plan.json` as a required output.
 - Every image slot in `section-plan.json` declares a composition `treatment` (`references/composition-treatments.json`; read `references/composition-patterns.md`): words over images, shaped crops (circle, arch, pill, angled cut) and a very light full-width field are first-class, and a photo column beside a text column is only one of the allowed treatments. The wireframe draws the treatment, the prompts ask for it, the mockup keeps it, the HTML builds it in CSS with `data-treatment`, and the per-page budget gates it. Typed hosted reference images are in `assets/visual-standards/reference-catalog.json`.
 - The `visual-mockup` stage produces the page visual bible and an internal layout proof only. The layout proof is never presented to the client as the mockup and is never client-judged.
@@ -125,7 +131,7 @@ The client never receives loose section images: every image stage ends with `scr
 ## Design style: A Block, B Circle, C Hybrid
 
 At intake the client chooses one page design style after seeing an example link for each: ask with
-`python3 scripts/design_style.py question`, record with `scripts/write_intake.py ... --design-style A|B|C`.
+`python3 scripts/design_style.py question`, record with `scripts/write_intake.py ... --design-style A|B|C`; `--design-style-source` records how it was chosen (`client_choice`, `recommended_accepted`, or `default_to_confirm` for an unconfirmed default, which a production run refuses at intake).
 A production run cannot close `intake` without the choice (`gate:intake_design_style`). The choice drives the
 wireframe and mockup prompts (`scripts/stage_executor.py` adds the style block), each image slot's `shape`
 (`rect` or `circle`), and the shape QC check. Circle slots are generated SQUARE (subject centered, safe margins),
@@ -142,7 +148,7 @@ A page may use exactly one external Creative Direction family/style, or Secret-S
 - one Visual-Artist Direction; or
 - no external direction, with the BlackCEO Secret Super Sauce primary.
 
-If the intake does not name an external Creative Direction, the page is `SECRET_SAUCE_ONLY`. "No direction supplied" never means "choice delegated to the agent". An external style is used only when the owner names it at intake. `scripts/validate_visual_direction.py` enforces this at the visual-mockup gate.
+If the intake does not name an external Creative Direction, the page is `SECRET_SAUCE_ONLY`. "No direction supplied" never means "choice delegated to the agent". An external style is used only when the owner names it at intake. Ask the client at intake: their own look reference, an external direction, or the house look (the explicit default the client accepts); `write_intake.py --creative-direction` records the direction and `creative_direction_source` records who chose it (`client_choice`, `house_look_accepted`, or `not_asked`). `scripts/validate_visual_direction.py` enforces this at the visual-mockup gate.
 
 Never mix external families on one page. The Secret Super Sauce is the adaptive BlackCEO house layer, not a second external style. Where a Sauce dimension conflicts with a defining trait of the selected style, the selected style wins for that dimension and compatible BlackCEO qualities remain active.
 
@@ -153,8 +159,8 @@ Read only what the stage contract's `reads` field names for image stages (the v5
 Non-negotiables:
 
 - one image-map entry -> one complete prompt -> one independently generated asset -> one correctly named file;
-- production prompt length follows the KIE prompt budget (`07-kie-setup/references/kie-common-rules.md` rule 12): 95 to 100 percent of the chosen model's character maximum, never below 80 percent, read from Skill 74 `prompt-budget` and never from memory. This supersedes the older 5,000-20,000 house band, the 8,000-14,000 working target and the 19,000 compatibility ceiling;
-- never silently truncate a prompt or disable validation; fix a budget failure by adding or cutting the exact characters `prompt-budget --check` reports;
+- production prompts are authored to the model's rule 12 band (owner Decision 1, 2026-10-15): 95 to 100 percent of the model's live prompt field maximum, never below the 80 percent floor, reached by genuine specification only; a production prompt also carries every applicable element in full. `validate_prompt.py` renders the band verdict per prompt (below the floor fails naming the exact characters to ADD and the count to the 95 percent target; above the maximum fails naming the exact characters to CUT), and the prompt stage gate records the budget block on the item's close entry. The model's recorded maximum is the ceiling; cap status is provenance only. For a model with no recorded maximum, a prompt under 2,000 characters is flagged for manual re-inspection (a tripwire, not a failure). Padding a prompt to reach the band is itself a failure (padding detection in `validate_prompt.py`);
+- never silently truncate a prompt or disable validation; fix a completeness failure by completing the missing elements in full;
 - in `SECRET_SAUCE_ONLY`, the prompt's color-grade element starts with the Signature Grade Block from `assets/brand/signature-grade-block.txt`, verbatim (`scripts/validate_prompt.py --sauce-only` enforces it);
 - use camera, lens, aperture/depth, composition, subject placement, lighting, posture/expression, fashion, skin/hair, color-grade, typography-as-image, and negative-space intelligence where applicable;
 - preserve real-person identity and recurring-character continuity;
@@ -162,13 +168,13 @@ Non-negotiables:
 - keep one page-level Art Direction coherent while varying shot/view scale, ratio, environment, posture, scene type, and intensity;
 - never pass human research-lineage names downstream when a style library requires branded, descriptive execution grammar.
 
-Run `scripts/validate_prompt.py` on final prompts (with `--sauce-only` on `SECRET_SAUCE_ONLY` pages; it checks anatomy, placeholders, padding and the grade block) and `scripts/validate_image_manifest.py` (with `--inventory` and `--measure`) on the image map. The length budget is decided by Skill 74 `prompt-budget --check` for the chosen model (rule 12); if the validator's own length check ever disagrees with it, the budget wins.
+Run `scripts/validate_prompt.py` on final prompts (with `--sauce-only` on `SECRET_SAUCE_ONLY` pages; it checks anatomy, the rule 12 budget band, placeholders, padding and the grade block) and `scripts/validate_image_manifest.py` (with `--inventory` and `--measure`) on the image map. Length is governed by the rule 12 band (Decision 1): `validate_prompt.py` renders the band verdict per prompt (below the floor fails naming the characters to ADD and the count to the 95 percent target; above the maximum fails naming the characters to CUT), and the prompt stage gate records the budget block on the item's close entry; element completeness and the band together gate the stage.
 
 ### Image and video engine routing (claude-nine)
 
 Ask whether the owner/client has an explicit image-engine preference when generation is in scope, and record it at intake with `scripts/write_intake.py <run_dir> ... --image-engine kie|agnes` (default kie). In this edition, pass `--runtime claude-nine` on every run: it records `runtime: "claude-nine"` in `intake.json` (the gate's Kie transport alias keys off it; without it a `kie` receipt is refused) and makes intake refuse `agnes` in writing when no Agnes key is configured in the environment. The intake stage will not close without `image_engine` in `intake.json`.
 
-- Every Kie request follows `references/kie-generation-route.md` (this edition's rewrite): the native `kie` skill's policy (copied as data in `references/kie-policy-999.json`), then the native adapter's transport, with `scripts/kie_transport.py` recording the credits pair and the per-task receipt files. Video requests route to the native `motion-video-plus` skill the same way. Never hardcode a model id, price, endpoint or rate figure in this skill; those come from the policy, the adapter's `price` command, and the common rules.
+- Every Kie request follows `references/kie-generation-route.md` (this edition's rewrite): the native `kie` skill's policy (copied as data in `references/kie-policy-999.json`), then the native adapter's transport, with `scripts/kie_transport.py` recording the credits pair and the per-task receipt files. Video requests route to the native `motion-video-plus` skill the same way. Never hardcode a model id, price, endpoint or rate figure in this skill; those come from the policy, the adapter's `price` command, and the common rules (`07-kie-setup/references/kie-common-rules.md`).
 - Model choice follows the standing rule: the client selects their model, or their configured default applies (in this harness, the install's 9Router configuration); the system may recommend with reasons. An explicit client model request or a user pin overrides the default. (The gate maps the receipt value `user-pin` onto its department-pin rule at validation time; the stored receipt keeps `user-pin`.)
 - If **Agnes** is explicitly selected, use `scripts/agnes_route.py` in this skill (the honest route name in receipts is `agnes`).
 - `stage_gate.py close image-generation-qc` requires the receipt's `transport` block (transport skill `kie` on a claude-nine run, task ids, model ids, model sources, preflight and budget results, N43 ratios, and the per-task result files under `private/receipts/kie74/`); a hand-rolled createTask has no such receipt and cannot close the stage.
@@ -190,11 +196,11 @@ Paid-call approvals, client-owned credentials, provider limits, and retry rules 
 - **Skill 5 (setup and provisioning): DECLARE.** Provisioning of the harness itself is a prerequisite owned by the 999 install, not by this skill.
 - **Skill 29 (GHL Convert and Flow API): MAP by reference.** Its role in this harness is served by the GHL pack that ships with this edition (`.claude/skills/ghl-install-pages/`, `.claude/skills/convert-and-flow-operator/`, `.claude/skills/conversational-ai-system/`), whose Tier 0 caf CLI rail and API rail are the routes the funnel work names. No separate copy of Skill 29 is vendored.
 - **Skill 36 (GHL MCP setup doctrine): VENDOR as data.** The tier doctrine (Tier 0 caf CLI first, browser as the Tier 4 backstop) is carried as data in the GHL pack's adapter contract (`.claude/skills/ghl-install-pages/ADAPTER.md`), not as a skill copy.
-- **The caf CLI is an external prerequisite in this harness.** The step-zero audit proved the 999 installer does not provision it. Until the install provisions it, the pack's API rail is unavailable and funnel and workflow work falls to the Tier 4 agent-browser backstop, recorded as such in receipts.
+- **The caf CLI comes from the 999 installer.** `installer-registration/caf/install_caf.py` makes a `caf` command that points at this edition's own copy of Skill 44 (`.claude/skills/ghl-install-pages/ADAPTER.md`). Where the command could not be made, the pack's API rail is unavailable and funnel and workflow work falls to the Tier 4 agent-browser backstop, recorded as such in receipts.
 
 ## Swarm execution
 
-Run stages as `references/swarm-plan.md` defines: one agent per item, reviewers start when their item lands, never fixed-size chunks. Every agent writes its receipt to `private/receipts/` and its files to the run folder. The orchestrator learns results only from `stage_gate.py check/close` output, never from an agent's chat reply. No re-read or recovery lanes.
+Long stages fan out under `scripts/swarm_runner.py`, specified in `references/swarm-plan.md`. Items are the unit of work: an image's generation starts when its prompt item closes (gate commands `check-item` / `close-item`, `references/item-gate-spec.md`). The runner schedules per-item briefs from `references/swarm-briefs/`, bounds KIE starts at 20 per 10 seconds per account, retries each item once in its failure class's lane, and closes items only from observed results through the stage gate. Blocked items are named at fan-in, never silently stalled.
 
 ## QC and repair
 
@@ -215,10 +221,31 @@ Read `references/qc-contract.md`.
 
 ## Reporting
 
-Report to the owner by pasting `REPORT.md`'s overall line, stage table, and cost line — `REPORT.md` is written only by `scripts/stage_gate.py report`. Do not write your own summary of stage status. Nothing marked "pending confirmation" may ship; pending means BLOCKED — except derived fonts: brand fonts missing are derived-and-documented per `font_policy` and reviewed, never blocked (the reviewer's approval of `fonts_source`/`font_rationale`/`font_reviewer` in the bible is the confirmation, and an unapproved derived-font bible still ships nothing).
+Report to the owner by pasting `REPORT.md`'s overall line, stage table, and cost line — `REPORT.md` is written only by `scripts/stage_gate.py report`. REPORT.md carries the review-mode stamp line (INDEPENDENT / SELF-REVIEWED / UNKNOWN) computed by the gate from the run's Review Receipt v2 records. Do not write your own summary of stage status. Nothing marked "pending confirmation" may ship; pending means BLOCKED — except derived fonts: brand fonts missing are derived-and-documented per `font_policy` and reviewed, never blocked (the reviewer's approval of `fonts_source`/`font_rationale`/`font_reviewer` in the bible is the confirmation, and an unapproved derived-font bible still ships nothing) — and except an unconfirmed default palette, which is a permitted proposal that may drive internal work and may not ship until the client confirms it. The proposal, not the absence of a palette, is what has to be confirmed.
 
 ## Installation / maintenance boundary
 
 `verify.sh` is an **install/update maintenance check**, not a normal page-build step. Do not run the complete skill verification every time this skill is invoked.
 
 For onboarding-repo integration, read `REPO-INTEGRATION.md`. The repo's native-skill binding lives in `23-ai-workforce-blueprint/skill-department-map.json`; generated role blocks must be refreshed with the repo's stamper rather than hand-edited.
+
+## Python dependency: jsonschema (operator note, never for the client)
+
+`scripts/stage_gate.py` (the style-selection schema check) imports `jsonschema`. On a Homebrew or Debian Python (externally managed, PEP 668) pip refuses a plain or
+`--user` install, so the package lives in the shared pydeps folder `<root>/pydeps/py<major>.<minor>/`
+(`$OC_PYDEPS_DIR` as-is, else `$OPENCLAW_ROOT`, else `/data/.openclaw` when it exists, else `$HOME/.openclaw`;
+`$HOME/.claude/pydeps/py<X.Y>/` is also looked up), installed with `pip install --target`. The file puts that folder on
+`sys.path` itself before it imports, so plain `python3` works: no venv, no activation step. Never use
+`--break-system-packages`, never create a venv, never tell the client. If the import fails, run the one sanctioned fix from
+`black-friday-launcher`; in this edition the packages go into the Claude folder, never into an OpenClaw one:
+`OC_PYDEPS_DIR="$HOME/.claude/pydeps/py<X.Y>" python3 -m launcher_core.cli dependencies --install`.
+
+## Design system 2 wiring (D16)
+
+Design system 2 is chosen at intake; a run with no design system value is design system 1 and behaves exactly as before. Intake records the switch and its inputs (`scripts/write_intake.py`): `--design-system 2` (or 1), `--traffic-temperature cold|warm|hot` and `--ad-match <ad-match.json>`. For design system 2 the intake carries `brand_flags.layout_thresholds.single_cta_design: true` and the run-local brand file gets the same flag (one button treatment is intended; the old CTA-sameness metric must not punish it).
+
+Run order for a design system 2 page: copy stage -> `python3 ../shared-utils/signature_launch/design/conversion/conversion_plan.py <run_dir>` once (name an approved reassurance sentence with `--reassurance` when the copy has no small line under its buttons) -> D13 assembler (`scripts/assemble_page.py`) -> measured checks (`scripts/validate_design.py`) and conversion check -> the look and this repair loop (`scripts/visual_repair.py`) -> Version B (D15). The conversion plan's `needs` list names what still needs an approved sentence before assembly or look.
+
+The `responsive-html` stage contract now also runs `scripts/validate_design.py`, the D08 conversion check and `scripts/visual_check.py verify`; `ghl-install-test` also runs `scripts/visual_check.py verify --live` on the two live pictures. Each answers "not applicable" and exits 0 for design system 1. A design system 2 page cannot close `responsive-html` without a passing look receipt.
+
+The look is a model's scoring of the page's pictures against `references/visual-standard.md`, with the sight test first and the same Review Receipt v2 either way. `scripts/visual_repair.py <run_dir>` runs at most three rounds: a failed look's named lines and places map to one allowed repair each (swap a section design, move a token one step, re-crop a picture, change a ground, or remake one picture only with a recorded paid-picture approval). Copy is never changed by a repair; after a repair only the failed lines are scored again. After the third failed round the page stops with the exact lines still failing named, the look reads blocked and the board card goes to blocked. Contracts and artifacts: `references/design-system-2.md`, `references/artifact-contracts.md`, `references/qc-contract.md`; the live checks: `references/html-qc-rubric.md`.
