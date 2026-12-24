@@ -1417,6 +1417,9 @@ def run_probe(runner: Callable[..., Any] = subprocess.run,
     # their exact meaning, and this record never upgrades an unobserved tenant
     # grant to a capability claim.
     result["operationCapabilities"] = operation_capabilities(probe=result)
+    # playwright_recipes/route.py and Skill 86's access check read the browser lanes here.
+    result["operationCapabilities"]["transports"] = {"browser": {
+        "routes": [lane for lane in fallback_chain if lane != "cua_last_resort"], "selectedLane": selected}}
     return result
 
 
