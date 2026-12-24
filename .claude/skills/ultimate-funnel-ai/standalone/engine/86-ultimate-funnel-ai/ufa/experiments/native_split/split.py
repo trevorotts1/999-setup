@@ -15,9 +15,10 @@ page, reached only through F25's Skill 6 adapter (`skill06`):
   never zero.
 * `split.finish` — stops the running split and keeps one named version.
 
-Reading and finishing go to Skill 6 only when an approved capture is stored for
-this client (`split_capture`); until then each returns the by-hand steps.  Skill 6
-checks that capture itself and refuses a made-up one.
+Reading and finishing go to Skill 6 only when the capture of this very split lies in
+the run folder (`capture_folder`, written there by Skill 6's own
+`ghl_split_finish_capture_checklist.sh bind`); until then each returns the by-hand
+steps.  Skill 6 checks that capture itself and refuses a made-up or unreviewed one.
 
 `proven_live` stays false and every Result says "not yet proven live" until an
 owner proof record (`split_live_proof`) is stored.  A recipe run alone is never
@@ -28,6 +29,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from ufa.core.contracts import records, tables
@@ -40,7 +42,7 @@ FINISH_KIND = "split_finish"
 NUMBERS_KIND = "split_numbers"
 PROOF_KIND = "split_live_proof"
 DRAFT_KIND = "split_draft"          # version B's page id, kept as soon as Skill 6 has made it
-CAPTURE_KIND = "split_capture"      # body: {"capture_file": the approved capture's workspace path}
+CAPTURE_NAME = "split-finish-capture.json"  # the name Skill 6 gives it
 STEP_KIND = "funnel_step"           # F25 keeps it: {"step_id", "page_name"} of one page's own funnel step
 INSTALLED_KIND = "skill06_current"  # F25's record of what is installed on a page
 APP_ORIGIN = "https://app.gohighlevel.com"
@@ -111,10 +113,20 @@ def step_facts(store, command, exp, destination):
     return facts, missing
 
 
-def capture_file(store, client_id):
-    """The approved capture that lets Skill 6 stop a split and read its numbers, or None."""
-    paths = [(row.get("body") or {}).get("capture_file") for row in store.find(client_id, CAPTURE_KIND) or []]
-    return next((path for path in reversed(paths) if isinstance(path, str) and path.strip()), None)
+def capture_folder(experiment_id):
+    """Where in the run folder the capture of this one split belongs. Skill 6 takes a capture for its own split only."""
+    return "split/" + re.sub(r"[^A-Za-z0-9_.-]", "-", experiment_id)
+
+
+def capture_file(host, client_id, run_id, experiment_id):
+    """The workspace path of the capture that lets Skill 6 stop this split and read its numbers, or None."""
+    path = f"{capture_folder(experiment_id)}/{CAPTURE_NAME}"
+    try:
+        host.fetch_file(client_id, run_id, path)
+    except NotAvailable:
+        return None
+    folder = Path(host.run_folder(client_id, run_id))
+    return (folder.relative_to(folder.parents[2]) / path).as_posix()
 
 
 class Split:
@@ -154,6 +166,9 @@ class Split:
         return records.result_for(command, state, text, self._at(), **more)
 
     def _not_authorized(self, command, proven_live, reason, message="This needs the owner's current yes for traffic routing."):
+        if isinstance(reason, NotAvailable):  # the yes could not be read: that is not a missing yes
+            return self._answer(command, "refused", str(reason), proven_live=proven_live, failure_code="unavailable",
+                                retry="same_request", recovery_action="Send the request again in a few minutes.")
         return self._answer(command, "refused", message, proven_live=proven_live, failure_code="not_authorized",
                             retry="after_owner", recovery_action=_line("Ask the owner for a traffic_routing yes: " + reason))
 
@@ -186,6 +201,8 @@ class Split:
             return self.authority.check(command, "traffic_routing", object_ref), None
         except NotAuthorized as exc:
             return None, _line(str(exc)) or "no current approval"
+        except NotAvailable as exc:
+            return None, exc
 
     def _destination(self, command, exp):
         destination_id = (exp.get("route") or {}).get("destination_id")
@@ -573,7 +590,7 @@ class Split:
                                 failure_code="missing_prerequisite", retry="after_owner",
                                 recovery_action="Start the split first, or read the two numbers by hand and send them with today's date.")
         details, by_hand = {}, read_by_hand(self._place(exp, destination), {"A": control_page_id, "B": variant_page_id})
-        capture = capture_file(self.store, command["client_id"])
+        capture = capture_file(self.host, command["client_id"], command["run_id"], experiment_id)
         facts, missing = step_facts(self.store, command, exp, destination)
         if capture and not missing:
             read = self._call(self._child(command, "read-numbers", "convert_flow.split_read", {
@@ -678,7 +695,7 @@ class Split:
         kept_page_id = page_ids[keep]
         loser_sha = hashlib.sha256(loser_bytes).hexdigest()
         by_hand = finish_by_hand(self._place(exp, destination), page_ids, keep)
-        capture = capture_file(self.store, command["client_id"])
+        capture = capture_file(self.host, command["client_id"], command["run_id"], experiment_id)
         if capture:
             facts, missing = step_facts(self.store, command, exp, destination)
             if missing:
