@@ -16,13 +16,17 @@ from ufa.core.contracts.interfaces import NotAvailable, Refusal
 
 PIT_SETTINGS = ("GOHIGHLEVEL_API_KEY", "GHL_API_KEY", "PODCAST_ENGINE_GHL_PIT", "GHL_LOCATION_PIT",
                 "GOHIGHLEVEL_LOCATION_PIT", "GOHIGHLEVEL_LOCATION_ID", "GHL_LOCATION_ID")
-BROWSER_SETTINGS = ("GHL_MANAGED_CDP_URL", "GHL_BROWSER_LOCK_DIR")
+BROWSER_SETTINGS = ("GHL_MANAGED_CDP_URL", "GHL_BROWSER_LOCK_DIR", "GOHIGHLEVEL_FIREBASE_REFRESH_TOKEN",
+                    "UFA_PREVIEW_ASK")
 
 _CHILD = r'''
 import json, os, sys
 def _upload(a):
     import urllib.request, ghl_media
     path, location_id, name = a["path"], a["location_id"], a["name"]
+    own = (os.environ.get("GOHIGHLEVEL_LOCATION_ID") or os.environ.get("GHL_LOCATION_ID") or "").strip()
+    if own and own != location_id:
+        raise ValueError("the media setting belongs to another location")
     pit = ghl_media.resolve_location_pit()
     if ghl_media.verify_png(path):
         res = ghl_media.upload_media(path, location_id, name, pit)
@@ -56,14 +60,21 @@ def _readback(a):
     import ghl_builder, ghl_verify
     url, markers, run_dir, step = a["preview_url"], list(a["markers"]), a["run_dir"], a["step"]
     os.makedirs(os.path.join(run_dir, "render"), exist_ok=True)
+    summary = os.path.join(run_dir, ghl_verify.SUMMARY_REL)
+    if os.path.isfile(summary):
+        os.remove(summary)  # an earlier try of this same request: Skill 6 asks for it to go before it looks again
     with ghl_verify._live_browser_session("skill6-verify"):
-        result = ghl_builder.render_check(url, markers[0], run_dir=run_dir, step=step)
+        # Skill 6's one canonical verify step: it writes the log its publish gate reads.
+        result = ghl_verify.verify_all(run_dir, [{"step": step, "page_id": a["page_id"], "preview_url": url,
+                                                  "marker": markers[0]}])["raw"][0]
         shots = {}
         for view, width, height in (("phone", 390, 844), ("desktop", 1440, 900)):
             out = os.path.join(run_dir, "render", "live-" + view + ".png")
-            argv = ghl_builder.browser_cmd("--viewport", "%dx%d" % (width, height), "open", url, "screenshot", out)
-            proc = subprocess.run(shlex.split(argv), capture_output=True, text=True, timeout=120)
-            shots[view] = out if proc.returncode == 0 and os.path.isfile(out) else None
+            # One command each: Skill 6's pinned agent-browser 0.27.0 has no --viewport and takes no two commands at once.
+            done = [subprocess.run(shlex.split(ghl_builder.browser_cmd(*map(shlex.quote, argv))), capture_output=True,
+                                   text=True, timeout=120).returncode
+                    for argv in (("set", "viewport", str(width), str(height)), ("open", url), ("screenshot", out))]
+            shots[view] = out if not any(done) and os.path.isfile(out) else None
     dom = ""
     if result.get("dom_path") and os.path.isfile(result["dom_path"]):
         with open(result["dom_path"], encoding="utf-8", errors="replace") as fh:
@@ -86,10 +97,51 @@ def _readback(a):
                         self.twice.append(val)
                     self.seen.add(val)
     ids = Ids(); ids.feed(dom)
-    return {"ok": bool(result.get("ok")), "http": result.get("http"),
+    return {"ok": result["PASS"], "http": result.get("http"),
             "render_errors": list(result.get("render_errors") or []),
             "positions": positions, "missing_markers": missing, "duplicate_ids": sorted(ids.twice),
             "screenshots": shots, "dom_path": result.get("dom_path"), "png_path": result.get("png_path")}
+def _visit(a):
+    import browser_manager
+    shots, left, allowed, away = {}, [], tuple(a["allowed"]), "the page sends its visitors to another site"
+    # Skill 6's own browser with an empty profile: a visitor, not the signed-in account.
+    with browser_manager.PlaywrightSession("placed-page") as session:
+        page = session.pages[0] if session.pages else session.new_page()
+        if page.context.browser is None:
+            raise RuntimeError("this machine's Playwright is too old to keep a page on its own address")
+        main = page.context.new_cdp_session(page).send("Page.getFrameTree")["frameTree"]["frame"]["id"]
+        # Asked at the browser itself: page.route is not asked about a redirect's next address, nor about a new window.
+        door = page.context.browser.new_browser_cdp_session()
+        def ask(event):
+            url, opens = event["request"]["url"], event["resourceType"] == "Document"
+            outside = opens and not url.startswith(allowed)
+            if outside and event["frameId"] == main:
+                left.append(url)
+            # The page may load, and may send nothing: no form, no counter, no sign-up.
+            goes = not outside and event["request"]["method"] in ("GET", "HEAD")
+            try:
+                door.send("Fetch.continueRequest" if goes else "Fetch.failRequest",
+                          {"requestId": event["requestId"], **({} if goes else {"errorReason": "Aborted"})})
+            except Exception:
+                pass  # the request is already gone; one that is not answered is never sent
+        door.on("Fetch.requestPaused", ask)
+        door.send("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
+        for view, width, height in (("phone", 390, 844), ("desktop", 1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            try:
+                answer = page.goto(a["address"], wait_until="load", timeout=45000)
+            except Exception:
+                if not left:
+                    raise
+            if left or not page.url.startswith(allowed):
+                raise RuntimeError(away)
+            if answer is None or not answer.ok:
+                raise RuntimeError("the page answered HTTP " + str(answer.status if answer else "nothing"))
+            shots[view] = os.path.join(a["folder"], view + ".png")
+            page.screenshot(path=shots[view])
+            if left or not page.url.startswith(allowed):  # it can move on while the picture is taken
+                raise RuntimeError(away)
+    return shots
 def _value(op, args):
     if op == "probe":
         import capability_probe
@@ -100,14 +152,15 @@ def _value(op, args):
                                input_dir=args.get("input_dir"))
     if op == "readback":
         return _readback(args)
+    if op == "visit":
+        return _visit(args)
     if op == "require_publish":
         import ghl_publish_approval
         rec = ghl_publish_approval.require_publish(args["approval_ref"], location_id=args["location_id"],
             page_id=args["page_id"], evidence_root=args["evidence_root"], store_dir=args["store_dir"])
         return {"approved": True, "approval_ref": rec.get("approval_ref")}
     if op == "publish_page":
-        return {"owner_proof_run_required": True,
-                "line": "The first live publish is an owner-gated proof run on the owner's test list; no publish operation exists in Skill 6 yet."}
+        return {"owner_proof_run_required": True}  # no publish operation exists in Skill 6 yet; module.py gives the owner the clicks
     if op == "upload_media":
         return _upload(args)
     if op == "page_step":
@@ -261,11 +314,17 @@ class Skill6Bridge:
                            "evidence_root": str(evidence_root), "input_dir": str(input_dir)},
                           timeout=timeout, optional_settings=BROWSER_SETTINGS, folder=folder)
 
-    def readback(self, client_id, run_id, preview_url, markers, run_dir, step):
+    def readback(self, client_id, run_id, preview_url, markers, run_dir, step, page_id):
         folder = str(self.host.run_folder(client_id, run_id))
         return self._call(client_id, run_id, "readback",
-                          {"preview_url": preview_url, "markers": list(markers), "run_dir": str(run_dir), "step": step},
+                          {"preview_url": preview_url, "markers": list(markers), "run_dir": str(run_dir), "step": step,
+                           "page_id": page_id},
                           timeout=600, optional_settings=BROWSER_SETTINGS, folder=folder)
+
+    def visit(self, client_id, run_id, address, allowed, folder):
+        """The phone and the desktop picture of one public page, opened with no setting and no sign-in at all."""
+        return self._call(client_id, run_id, "visit", {"address": address, "allowed": list(allowed), "folder": folder},
+                          timeout=180, folder=folder)
 
     def require_publish(self, client_id, run_id, approval_ref, location_id, page_id, evidence_root, store_dir):
         folder = str(self.host.run_folder(client_id, run_id))

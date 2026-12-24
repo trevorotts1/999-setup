@@ -111,8 +111,8 @@ class ParityCommands(unittest.TestCase):
     def test_a2_the_live_command_list_equals_the_onboarding_composition(self):
         manifest = json.loads((S.STANDALONE / "pack-manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["engine"]["commit"], self.fixture["commit"])
-        self.assertEqual(74, self.fixture["count"])
-        self.assertEqual(74, len(self.fixture["commands"]))
+        self.assertEqual(75, self.fixture["count"])
+        self.assertEqual(75, len(self.fixture["commands"]))
         self.assertEqual(self.fixture["commands"], self.live)
 
     def test_a2_the_twenty_missing_names_are_all_live(self):
@@ -123,8 +123,8 @@ class ParityCommands(unittest.TestCase):
     def test_a2_every_table_action_and_the_composition_commands_are_live(self):
         table = sorted(tables.actions())
         self.assertEqual(table, sorted(name for name in self.live if name in tables.actions()))
-        self.assertEqual(74, len(self.live))
-        self.assertEqual(74 - len(table), len([name for name in self.live if name not in tables.actions()]))
+        self.assertEqual(75, len(self.live))
+        self.assertEqual(75 - len(table), len([name for name in self.live if name not in tables.actions()]))
         self.assertEqual(self.live, sorted(set(self.live)))
 
     def test_a3_the_engine_copy_holds_the_composition_and_not_the_other_host(self):
@@ -185,20 +185,6 @@ class ParityCommands(unittest.TestCase):
         code, said = C.do(data, "full_funnel.mark", {"stage": "P0", "status": "failed", "reason": "Not made here."})
         self.assertEqual(4, code, said)
         self.assertIn("no full-funnel epic is stored for this run", said)
-
-    def test_the_gap_named_under_the_table_is_still_there(self):
-        """When this fails the engine was repaired: PARITY.md then says so, and this test goes."""
-        data = self.dir / "gap"
-        S.seed(S.engine(data))
-        about = self.dir / "ad-set.json"
-        about.write_text(json.dumps({"kind": "ad_set", "id": "ad-set-1"}), encoding="utf-8")
-        inputs = {**tables.actions()["ads.choose"]["example"]["inputs"], "ad_set_id": "ad-set-1"}
-        code, said = C.do(data, "ads.choose", inputs, "--target-file", str(about))
-        self.assertEqual(4, code, said)
-        self.assertIn("Only the owner picks the ads", said)
-        gaps = (S.STANDALONE / "PARITY.md").read_text(encoding="utf-8").split("## What does not work yet, in all three ways")[1]
-        for name in ("pages.plan", "ads.choose", "picture.make"):
-            self.assertIn(f"`{name}`", gaps)
 
     def test_a4_guide_names_only_commands_the_installed_copy_has(self):
         guide = (S.STANDALONE / "GUIDE.md").read_text(encoding="utf-8")

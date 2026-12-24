@@ -33,6 +33,7 @@ from pathlib import Path
 
 from ufa.core.contracts import records, tables
 from ufa.core.contracts.interfaces import NotAvailable
+from ufa.releases.history.history import write_note
 
 from . import builders, checks, look
 from . import steps as step_rules
@@ -235,6 +236,7 @@ class Skill49Adapter:
                 raise SetError("failed", f"Skill 56's entry {job['entry_point']} is not in its folder.",
                                "missing_prerequisite", "Install or update Skill 56, then ask again.")
             answer = self.host.run_child(["bash", str(entry), "--run-dir", str(work_dir)], folder=str(work_dir),
+                                         optional_settings=("SP_CONTENT_MODEL", "SP_CONTENT_PROVIDER"),
                                          timeout_seconds=float(self.timeout))
             if answer.get("timed_out") or answer.get("exit_code") in (-1, -9, 124, 137):
                 raise SetError("unknown", "Skill 56's front door did not answer in time; read the run folder before asking again.",
@@ -345,6 +347,8 @@ class Skill49Adapter:
                                      record_id=record_id, revision=revision, body=body)
                 with self.store.transaction(client_id):
                     self.store.put("page_revision", record)
+                    write_note(self.store, command, record_id, body, revision, self._at(),
+                               f"Built the {step} step of the page set")
                 items.append({"step": step, "page_key": page_key, "revision": revision, "look_receipt": receipt})
                 page_details.append({"step": step, "page_key": page_key, "page_type": entry_row["page_type"],
                                      "page_role": entry_row["page_role"], "revision": revision,

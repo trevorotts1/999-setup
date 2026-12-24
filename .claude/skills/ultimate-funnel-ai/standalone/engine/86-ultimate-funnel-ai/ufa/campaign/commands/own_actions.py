@@ -58,7 +58,7 @@ class OwnActions:
 
     def _open_workspace(self, command):
         try:
-            report = self.access.report(command["client_id"], command["binding_id"]) if self.access else None
+            report = self.access.report(command["client_id"], command["binding_id"], run_id=command["run_id"]) if self.access else None
         except NotAvailable:
             report = None
         app = report["app"] if report and report["command_center"] == "available" else {"turned_on": False, "open_path": None}
@@ -70,7 +70,8 @@ class OwnActions:
         folder = self.host.skill_folder(23) if self.host else None
         if not folder:
             raise NotAvailable("The sign-in link sender is not on this machine.")
-        answer = self.host.run_child(["bash", posixpath.join(folder, "scripts/send-dashboard-link.sh")], timeout_seconds=180)
+        answer = self.host.run_child(["bash", posixpath.join(folder, "scripts/send-dashboard-link.sh")], timeout_seconds=180,
+                                     optional_settings=("OPENCLAW_OWNER_CHAT_ID", "CC_APP_DIR"))
         code = 9 if answer["timed_out"] else answer["exit_code"]
         if code in (0, 7, 10):
             return self._done(command, "A link was sent to you a short while ago. Please use that one." if code == 7 else
@@ -83,19 +84,65 @@ class OwnActions:
     def _stop(self, command):
         """Stop at once: nothing that has not started will start, and what was sent unanswered stays listed."""
         client_id, run_id = command["client_id"], command["run_id"]
-        self._campaign_of(command)
+        campaign = self._campaign_of(command)
         if not self.authority:
             raise NotAvailable("Nothing on this machine can stop a campaign safely.")
         with self.store.transaction(client_id):
+            jobs_before = self.store.jobs(client_id, run_id)
+            finished_jobs = [job["job_id"] for job in jobs_before if job["state"] in ("done", "failed")]
+            running_jobs = [job["job_id"] for job in jobs_before if job["state"] == "running"]
+            queued = self._queued(client_id, run_id)
+            finished_commands = [item["command_id"] for item in queued
+                                 if item["request_key"] != command["request_key"] and self.reported(item)]
             cancelled = []
-            for queued in self._queued(client_id, run_id):
-                if queued["request_key"] != command["request_key"] and not self.reported(queued) and not self.store.begin_command(queued):
-                    self.report(queued, self.store.finish_command(records.result_for(queued, "cancelled", "Stopped before it was started.", self.at())))
-                    cancelled.append(queued["command_id"])
+            for queued_command in queued:
+                if queued_command["request_key"] == command["request_key"] or self.reported(queued_command):
+                    continue
+                earlier = self.store.begin_command(queued_command)
+                if earlier is None:
+                    self.report(queued_command, self.store.finish_command(records.result_for(queued_command, "cancelled", "Stopped before it was started.", self.at())))
+                    cancelled.append(queued_command["command_id"])
+                elif earlier["state"] in ("done", "refused", "failed", "cancelled") and queued_command["command_id"] not in finished_commands:
+                    finished_commands.append(queued_command["command_id"])
             found = self.authority.interrupt(client_id, run_id)
+        stopped_jobs = list(found["stopped_jobs"])
         waiting = [i for i in found["to_reconcile"] if i != command["command_id"]]
-        return self._done(command, f"Stopped. {len(found['stopped_jobs']) + len(cancelled)} not started and cancelled, {len(waiting)} already sent and still being checked.",
-                          {"stopped_jobs": found["stopped_jobs"], "cancelled_commands": cancelled, "to_reconcile": waiting})
+        details = {"stopped_jobs": stopped_jobs, "cancelled_commands": cancelled, "to_reconcile": waiting}
+        if finished_jobs:
+            details["finished_jobs"] = finished_jobs
+        if finished_commands:
+            details["finished_commands"] = finished_commands
+        origin = command.get("origin") or (campaign or {}).get("origin")
+        if origin or finished_jobs or finished_commands:
+            details["running_jobs"] = running_jobs
+        if origin:
+            jobs = {job["job_id"]: job for job in jobs_before}
+            actions = {item["command_id"]: item["action"] for item in queued}
+
+            def step_words(job_id):
+                step = (jobs.get(job_id) or {}).get("step")
+                return tables.steps().get(step, {}).get("words", step or "work")
+
+            def action_words(command_id):
+                action = actions.get(command_id)
+                return tables.actions().get(action, {}).get("words", action or "work")
+
+            details["stopped"] = [events.line(text) for text in (
+                [f"Stopped {step_words(job_id)} ({job_id})" for job_id in stopped_jobs]
+                + [f"Stopped {action_words(command_id)} ({command_id})" for command_id in cancelled])]
+            details["finished"] = [events.line(text) for text in (
+                [f"Finished {step_words(job_id)} ({job_id})" for job_id in finished_jobs]
+                + [f"Finished {action_words(command_id)} ({command_id})" for command_id in finished_commands])]
+            details["could_not_stop"] = [events.line(text) for text in (
+                [f"Could not stop {action_words(command_id)}; already sent and the answer is not known ({command_id})"
+                 for command_id in waiting]
+                + [f"Could not stop {step_words(job_id)}; already running ({job_id})" for job_id in running_jobs])]
+        message = (f"Stopped. {len(stopped_jobs) + len(cancelled)} not started and cancelled, "
+                   f"{len(finished_jobs) + len(finished_commands)} already finished, "
+                   f"{len(waiting) + len(running_jobs)} could not be stopped." if origin else
+                   f"Stopped. {len(stopped_jobs) + len(cancelled)} not started and cancelled, "
+                   f"{len(waiting)} already sent and still being checked.")
+        return self._done(command, message, details)
 
     def _queued(self, client_id, run_id):
         """The commands Command Center holds for this run and no other."""
@@ -135,15 +182,21 @@ class OwnActions:
             return self.refuse(command, "missing_prerequisite", f"The yes does not say: {', '.join(missing)}. This one is work for the agent.",
                                "Ask the agent to do it with this yes.")
         target = {name: request["object"][name] for name in ("kind", "id")}
-        inner = records.new("command", **{name: command[name] for name in records.SCOPE}, command_id=f"command:{events.digest('yes', approval_id)}",
-                            request_key=f"yes:{events.digest(approval_id)}", source_channel="schedule" if command["source_channel"] == "command_center" else command["source_channel"],
+        kind = records.TARGET_RECORDS.get(target["kind"])  # a yes that names no version is for the one that stands now
+        now = kind and "revision" not in request["object"] and self.store.get(client_id, kind, target["id"])
+        attempt, result = (approval_id,), self.store.result_of(client_id, f"yes:{events.digest(approval_id)}")
+        while result and result["failure_code"] == "unavailable":  # it was not carried out, so the same yes may be tried again
+            attempt = (approval_id, result["command_id"])
+            result = self.store.result_of(client_id, f"yes:{events.digest(*attempt)}")
+        inner = records.new("command", **{name: command[name] for name in records.SCOPE}, command_id=f"command:{events.digest('yes', *attempt)}",
+                            request_key=f"yes:{events.digest(*attempt)}", source_channel="schedule" if command["source_channel"] == "command_center" else command["source_channel"],
                             principal=command["principal"],
                             binding_id=command["binding_id"], action=request["action"], target=target,
-                            expected_revision=request["object"].get("revision", 0), inputs=inputs, approval_refs=[approval_id],
+                            expected_revision=now["revision"] if now else request["object"].get("revision", 0), inputs=inputs, approval_refs=[approval_id],
                             **({"origin": command["origin"]} if "origin" in command else {}))
-        if not self.store.result_of(client_id, inner["request_key"]):
+        if not result:
             self.authority.check(inner, request["kind"], request["object"], amount=request["amount"])
-        result = self.submit(inner)  # the owning feature's own gate checks the yes once more as it acts
+            result = self.submit(inner)  # the owning feature's own gate checks the yes once more as it acts
         return self._answer_of(command, result, result["message"],
                                {"approval_id": approval_id, "action": request["action"], "command_id": result["command_id"]})
 
@@ -161,9 +214,13 @@ class OwnActions:
                    for v in p["versions"] if v["version"] == version and v["page_id"]}
             if len(ids) == 1:
                 found["page_id"] = ids.pop()
+            installed = self.store.get(client_id, "skill06_current", thing["id"])  # Skill 6 names the page it made; no command writes it to the destination
+            if installed and installed["body"].get("page_revision") == thing["revision"]:
+                found["page_id"] = installed["body"]["page_id"]
         schema = self._inputs[request["action"]]
         inputs = {key: value for key, value in found.items() if key in schema.get("properties", {})}
-        return inputs, [key for key in schema.get("required", ()) if key not in inputs]
+        needed = schema["properties"] if request["action"] == "offer.answer" else schema.get("required", ())  # it takes one of two shapes
+        return inputs, [key for key in needed if key not in inputs]
 
     # ---- what only the owner may decide ----------------------------------------------------------------------
     def on_the_owners_word(self, command, read, act):
@@ -197,11 +254,12 @@ class OwnActions:
             self.store.put("owner_word", records.new(
                 "stored_record", **{name: command[name] for name in records.SCOPE}, kind="owner_word", record_id=grant["approval_id"], revision=1,
                 body={"action": command["action"], "object": thing, "words": words, "given_by": owner, "command_id": command["command_id"], "used_at": self.at()}))
+            answer = act(owner)
             for asked in self.store.open_commands(client_id, command["run_id"]):  # the question is answered: a stop must not list it as still open
                 said = self.store.result_of(client_id, asked["request_key"])
                 if said and said["state"] == "waiting_on_owner" and said["details"].get("approval_id") == grant["approval_id"]:
-                    self.store.finish_command(records.result_for(asked, "done", "The owner said yes.", self.at(), details={**said["details"], "status": "approved"}))
-            return act(owner)
+                    self.store.finish_command(records.result_for(asked, "done", "The owner said yes.", self.at(), details=answer["details"]))
+            return answer
 
     def _ask_for_the_word(self, command, request):
         campaign = self.store.get(command["client_id"], "campaign", command["run_id"])

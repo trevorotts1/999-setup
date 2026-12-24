@@ -416,6 +416,9 @@ class Skill48Selection:
                 return None
             except NotAuthorized:
                 continue
+            except NotAvailable as exc:  # the yes could not be read: that is not a missing yes
+                return self._refused(command, str(exc), failure_code="unavailable", retry="same_request",
+                                     recovery_action="Send the request again in a few minutes.")
             except Refusal:
                 continue
         return self._refused(
@@ -423,7 +426,8 @@ class Skill48Selection:
             failure_code="not_authorized", retry="after_owner",
             recovery_action="Ask the owner for a current yes covering this ad set revision, then send the request again.")
 
-    def _choose(self, command: dict) -> dict:
+    def _choose(self, command: dict, *, keep=True) -> dict:
+        """Every check of the owner's choice, and with `keep` the choice itself; without it nothing is written."""
         inputs = command["inputs"]
         client_id, run_id = command["client_id"], command["run_id"]
         ad_set_id = inputs["ad_set_id"]
@@ -566,7 +570,7 @@ class Skill48Selection:
             "human_reply_sha256": _sha256(receipt["human_reply"].encode("utf-8")),
             "source": RECEIPT_SOURCE, "picked_at": receipt.get("picked_at"),
         }
-        kept = self._keep_json(client_id, run_id, OWNER_CHOICE_PATH, choice)
+        kept = self._keep_json(client_id, run_id, OWNER_CHOICE_PATH, choice) if keep else OWNER_CHOICE_PATH
         return self._done(
             command, f"Kept {len(chosen)} ad(s) from the owner's PICK-10 picks.",
             {"ad_set_id": ad_set_id, "creative_ids": chosen, "owner_choice": kept},

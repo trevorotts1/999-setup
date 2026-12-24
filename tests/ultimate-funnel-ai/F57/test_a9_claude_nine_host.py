@@ -1,4 +1,5 @@
 """F57-A9: the claude-nine host passes F01's host contract, keeps the store under the data folder, names no OpenClaw path."""
+import json
 import os
 import shutil
 import sqlite3
@@ -63,6 +64,15 @@ class HostDetails(unittest.TestCase):
         store.put("campaign", S.campaign())
         again = Store(host=host, now=S.Clock(), stage_reporter=StageReporterStandIn())
         self.assertEqual("run-a", again.get(S.CLIENT, "campaign", S.RUN)["run_id"])
+
+    def test_the_looks_second_reader_is_a_claude_nine_session_with_the_persons_own_profile(self):
+        said = ClaudeNineHost(self.dir, settings=S.settings()).run_child([sys.executable, "-c", (
+            "import json, os, shlex; print(json.dumps([os.environ.get('HOME'), shlex.split(os.environ['SKILL71_REVIEWER_CMD'])]))")])
+        home, words = json.loads(said["output"])
+        self.assertEqual(os.environ.get("HOME"), home)
+        self.assertEqual("claude-nine", Path(words[0]).stem)
+        self.assertEqual(["-p", "{brief_text}", "--session-id", "{session_uuid}"], words[1:5])
+        self.assertEqual(["--allowedTools", "Read,Write,Edit,Glob,Bash(python3:*)"], words[-2:])
 
     def test_a9_model_connection_is_9router(self):
         host = ClaudeNineHost(self.dir, settings=S.settings(ANTHROPIC_DEFAULT_OPUS_MODEL="opus-from-settings"))

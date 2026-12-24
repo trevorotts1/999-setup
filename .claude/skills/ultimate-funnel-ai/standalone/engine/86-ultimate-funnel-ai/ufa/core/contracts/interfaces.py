@@ -164,6 +164,8 @@ class CommandLog(Protocol):
 class Emitter(Protocol):
     """The one sender of step, card and every other named event."""
 
+    origin: Optional[Record]  # of the command being carried out: a step or card event that names none is stored with it
+
     def emit(self, event: Record) -> Record:
         """Store the event and its place in the outbound queue together, a step event with the board
         fields the stage reporter adds. The same event id is stored once; changed content is a Conflict."""
@@ -257,8 +259,8 @@ class Access(Protocol):
     def binding(self, client_id: str, binding_id: str) -> Optional[Record]:
         """The Binding. There is no way to ask for one by a name."""
 
-    def report(self, client_id: str, binding_id: str) -> Optional[Record]:
-        """An `access_report` shape."""
+    def report(self, client_id: str, binding_id: str, *, run_id: Optional[str] = None) -> Optional[Record]:
+        """An `access_report` shape. Whether the app is on is known only when a run is named."""
 
     def run_view(self, client_id: str, run_id: str, *, after: Optional[str] = None) -> Optional[Record]:
         """What Command Center's read route returns for the run: a `run_view` shape, or None when there is

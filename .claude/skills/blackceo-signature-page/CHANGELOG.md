@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 1.3.48 - 2026-12-24 - 999 synced with onboarding 1.3.48
+
+- Neutral files re-synced from onboarding e0e3e312b by `scripts/sync_launch_family_to_999.py`. Onboarding's own entries after 1.3.45 say what each change does.
+- `VERSION`, `skill-version.txt`, the `SKILL.md` line and `README.md` carry 1.3.48.
+
+## 1.3.45 - 2026-12-24 - 999 synced with onboarding: photos keep their place, the pop-up form is readable, the look finds its run
+
+- Neutral files re-synced from onboarding 61559f1c3 by `scripts/sync_launch_family_to_999.py`: `design.css`, `offer.css`, `scripts/visual_repair.py`, `scripts/launch_context.py` and their tests.
+- `references/external-authorities.json` (adapter): the fingerprint of Skill 66's model registry follows the registry.
+- `VERSION`, `skill-version.txt`, the `SKILL.md` line and `README.md` carry 1.3.45.
+
 ## 1.3.43 - 2026-12-23 - 999 synced with onboarding: design system 2, the look and repair loop, and workers that start
 
 - Neutral files re-synced from onboarding b81aeb5b by `scripts/sync_launch_family_to_999.py`: design system 2, the page assembler, the look and repair loop, Version B and the blind comparison kit. Onboarding 1.3.42 and 1.3.43 say what each one does.
