@@ -3,6 +3,8 @@
   "follow_up_code": "problem-still-stuck",
   "labels": {
     "getting_back_on_track": "Getting back on track",
+    "story-and-words": "The story and the words",
+    "voices-and-music": "The voices and the music",
     "what_to_do": "What to do",
     "what_went_wrong": "What went wrong"
   },
@@ -336,6 +338,11 @@
       "getting_back_on_track": "We make the change and show you the video again.",
       "what_to_do": "Tell us what to change, or say no.",
       "what_went_wrong": "Your video is ready. Want anything changed?"
+    },
+    "card-delivery-two": {
+      "getting_back_on_track": "We make the change and show you the videos again.",
+      "what_to_do": "Tell us what to change, or say no.",
+      "what_went_wrong": "Your two videos are ready, tall and wide. Want anything changed?"
     },
     "card-pictures-ok": {
       "getting_back_on_track": "On yes we go on right away. Your work is safe.",

@@ -6177,7 +6177,7 @@
   "studio_bridge_twin": {
     "algorithm": "sha256",
     "canonical": {
-      "base_sha": "2df45273aba4f6b23c76c8bd8e4f09d5aae7004a",
+      "base_sha": "c93187e6a9e4d65bf0e724149f1604c370157eff",
       "label": "ONBOARDING_CANONICAL",
       "repo": "trevorotts1/openclaw-onboarding",
       "tree": "75-drama-song-ad-factory/shared-bridge/"
@@ -6186,15 +6186,15 @@
     "files": {
       "approvals_bridge.py": {
         "canonical": "75-drama-song-ad-factory/shared-bridge/approvals_bridge.py",
-        "canonical_sha256": "1c3e4dd44822343dbafe8e6c631f8f72550a5234914e557f97e79378bbf7c623",
+        "canonical_sha256": "a2b37b31e4c052ab7afac449082f1d49a19adf232e5905409de6959afa3b8ee6",
         "packaged": ".claude/skills/drama-studio/approvals_bridge.py",
-        "packaged_sha256": "1c3e4dd44822343dbafe8e6c631f8f72550a5234914e557f97e79378bbf7c623"
+        "packaged_sha256": "a2b37b31e4c052ab7afac449082f1d49a19adf232e5905409de6959afa3b8ee6"
       },
       "studio_bridge.py": {
         "canonical": "75-drama-song-ad-factory/shared-bridge/studio_bridge.py",
-        "canonical_sha256": "95dfe9c3d7157f6a3fbece943f2d083bf79cc222656b35dd151546862e3f4089",
+        "canonical_sha256": "1400be4a682f6db3aaff62dad8f04276a6a4600d62eeb03b4854302e3f76995d",
         "packaged": ".claude/skills/drama-studio/studio_bridge.py",
-        "packaged_sha256": "95dfe9c3d7157f6a3fbece943f2d083bf79cc222656b35dd151546862e3f4089"
+        "packaged_sha256": "1400be4a682f6db3aaff62dad8f04276a6a4600d62eeb03b4854302e3f76995d"
       },
       "studio_claim.py": {
         "canonical": "75-drama-song-ad-factory/shared-bridge/studio_claim.py",
