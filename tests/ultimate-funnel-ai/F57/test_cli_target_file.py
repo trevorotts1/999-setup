@@ -52,7 +52,7 @@ class TargetFile(unittest.TestCase):
         self.assertIn("The command's target must be the experiment it names.", said)
         code, said = C.do(self.data, "finish.promote", promote, *about)
         self.assertEqual(4, code, said)
-        self.assertIn("traffic_routing yes", said, "the test is found, and the next thing asked for is the person's yes")
+        self.assertIn("the command names no owner approval\nAsk with approval.ask: kind traffic_routing, action split.finish", said, "the test is found, and the next thing asked for is the person's yes")
 
     def test_the_account_is_named_for_snapshot_plan_and_its_plan_for_snapshot_install(self):
         caf = self.dir / "skills/44-convert-and-flow-operator/tools/engine/caf"

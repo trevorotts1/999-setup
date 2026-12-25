@@ -129,6 +129,38 @@ def pair_body(code):
             "os": sys.platform, "tools": which_tools()}
 
 
+REDIRECT_SENTENCE = (
+    "Drama Studio's address tried to send this call on to another address, so I stopped before "
+    "your private key or code could go there; check that the Drama Studio address saved on this "
+    "computer is right, then try again."
+)
+
+
+class RedirectRefused(Exception):
+    """The studio address answered with a redirect; str() is the owner's sentence."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _open_studio(req):
+    """Send one studio request. A followed redirect would carry the key to another address."""
+    try:
+        return urllib.request.build_opener(_NoRedirect).open(req, timeout=NETWORK_BUDGET_S)
+    except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            exc.close()
+            raise RedirectRefused(REDIRECT_SENTENCE) from None
+        raise
+
+
+def _why(exc):
+    """The owner's sentence for a refused redirect, else only the error's type."""
+    return str(exc) if isinstance(exc, RedirectRefused) else type(exc).__name__
+
+
 def _post_json(url, payload):
     req = urllib.request.Request(
         url.rstrip("/"),
@@ -136,7 +168,7 @@ def _post_json(url, payload):
         method="POST",
         headers={"content-type": "application/json", "User-Agent": STUDIO_USER_AGENT},
     )
-    with urllib.request.urlopen(req, timeout=NETWORK_BUDGET_S) as resp:
+    with _open_studio(req) as resp:
         return json.loads(resp.read().decode("utf-8") or "{}")
 
 
@@ -190,7 +222,7 @@ def cmd_enroll(a, secret):
             out = call_enroll(url, secret,
                               os.uname().nodename if hasattr(os, "uname") else os.environ.get("COMPUTERNAME", ""))
         except Exception as exc:
-            sys.stderr.write("%s refused: %s\n" % (AF_ENROLL_FAILED, type(exc).__name__))
+            sys.stderr.write("%s refused: %s\n" % (AF_ENROLL_FAILED, _why(exc)))
             return 2
     if not out.get("ok") or not out.get("key"):
         sys.stderr.write("%s refused: %s\n" % (AF_ENROLL_FAILED, out.get("code") or "no key returned"))
@@ -235,7 +267,7 @@ def cmd_pair(a):
         try:
             out = call_pair(url, a.code)
         except Exception as exc:
-            sys.stderr.write("%s refused: %s\n" % (AF_FAILED, type(exc).__name__))
+            sys.stderr.write("%s refused: %s\n" % (AF_FAILED, _why(exc)))
             return 2
     if not out.get("ok") or not out.get("key"):
         sys.stderr.write("%s refused: %s\n" % (AF_FAILED, out.get("code") or "no key returned"))
@@ -251,7 +283,7 @@ def call_link(url, key, rotate):
         headers={"content-type": "application/json", "User-Agent": STUDIO_USER_AGENT,
                  "x-ds-key": key},
     )
-    with urllib.request.urlopen(req, timeout=NETWORK_BUDGET_S) as resp:
+    with _open_studio(req) as resp:
         return json.loads(resp.read().decode("utf-8") or "{}")
 
 
@@ -270,7 +302,7 @@ def cmd_link(a):
         try:
             out = call_link(url, key, rotate)
         except Exception as exc:
-            sys.stderr.write("%s refused: %s\n" % (AF_FAILED, type(exc).__name__))
+            sys.stderr.write("%s refused: %s\n" % (AF_FAILED, _why(exc)))
             return 2
         if not out.get("link"):
             if out.get("exists") and not link and not rotate:
