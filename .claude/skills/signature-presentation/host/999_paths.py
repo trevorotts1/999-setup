@@ -394,6 +394,29 @@ def runner_env(project: Path, run: Path, api_docs: Optional[str] = None,
     """
     child = env(project, run, api_docs=api_docs, base=base)
     child["PRESENTATION_HOST"] = host_name(child)
+    # Skill 74 for the new builder only (env() above is unchanged, so the old
+    # engine behaves exactly as it did): prompt_policy.find_adapter() honours
+    # KIE_LIVE_ADAPTER_PATH, then OpenClaw roots a clean 999 install never
+    # has. 999 installs Skill 74 under the config skills root (helper-deps),
+    # so name it there. A value the person already set wins, broken included
+    # -- find_adapter fails closed on it, exactly as it would on its own.
+    if "KIE_LIVE_ADAPTER_PATH" not in child:
+        skills_roots = []
+        if child.get("OPENCLAW_SKILLS_DIR"):
+            skills_roots.append(Path(child["OPENCLAW_SKILLS_DIR"]))
+        if child.get("CLAUDE_CONFIG_DIR"):
+            skills_roots.append(Path(child["CLAUDE_CONFIG_DIR"]) / "skills")
+        skills_roots += [Path.home() / ".claude-nine" / "skills",
+                         Path.home() / ".claude" / "skills",
+                         SKILL_ROOT.resolve().parent,
+                         SKILL_ROOT.resolve().parents[2]
+                         / "installer-registration" / "helpers"]
+        for root in skills_roots:
+            candidate = root / "74-kie-live-adapter" / "scripts" / "kie_live_adapter.py"
+            if candidate.is_file():
+                child["KIE_LIVE_ADAPTER_PATH"] = str(candidate)
+                child.setdefault("OPENCLAW_SKILLS_DIR", str(root))
+                break
     # One page address, two names: the OpenClaw door reads PRESENTATION_PAGE_BASE.
     child.setdefault("PRESENTATION_DECISION_BASE_URL", child.get("PRESENTATION_PAGE_BASE", ""))
     docs = find_api_docs(project, api_docs)
