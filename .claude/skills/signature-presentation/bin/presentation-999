@@ -747,6 +747,11 @@ def _runner_mode(mode, opts, forwarded) -> int:
     if not opts["--run-dir"]:
         return _die(f"{mode} needs --run-dir, the folder of the run")
     run = Path(opts["--run-dir"]).expanduser().resolve()
+    if mode == "--start" and not (run / "RUN.json").is_file():
+        try:  # a finished interview is made into a run here, so a refusal is said right away
+            _runner("run_folder").ensure_run_from_interview(run)
+        except (FileNotFoundError, ValueError) as exc:
+            return _die(str(exc))
     if not (run / "RUN.json").is_file():
         return _die("that folder is not a run yet. Finish the questions first")
     if mode == "--status":
