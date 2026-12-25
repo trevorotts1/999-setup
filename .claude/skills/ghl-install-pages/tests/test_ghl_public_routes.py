@@ -271,7 +271,8 @@ ALLOWED_RAW_LINES = {
     'GHL_SERVICES_ORIGIN = "https://services.leadconnectorhq.com"',
     '``POST services.leadconnectorhq.com/medias/upload-file`` with',
     'req = urllib.request.Request(url, data=body, method="POST")',
-    '_opener = opener or (lambda r, t: urllib.request.urlopen(r, timeout=t))',
+    '_opener = opener or (lambda r, t: _open_keyed(r, timeout=t))',
+    'return urllib.request.urlopen(request, *args, **kwargs)',  # inside _safe_http(), the shared safe opener
     '``POST services.leadconnectorhq.com/medias/folder`` with',
     'REST_SERVICES = "rest_services"          # raw HTTPS services.leadconnectorhq.com',
     '"""Identify builder-origin routes (backend.leadconnectorhq.com).',
@@ -318,7 +319,8 @@ class TestNoReintroducedRawREST:
         for function in (gm.upload_media, gm.create_media_folder):
             source = inspect.getsource(function)
             assert source.count("urllib.request.Request(") == 1, function.__name__
-            assert source.count("urlopen(") == 1, function.__name__
+            assert source.count("_open_keyed(") == 1, function.__name__
+            assert "urlopen(" not in source, function.__name__
         source = inspect.getsource(fr._get_json)
         assert source.count("urllib.request.Request(") == 1
         assert inspect.getsource(fr._default_opener).count("urlopen(") == 1
@@ -327,7 +329,7 @@ class TestNoReintroducedRawREST:
         import inspect
         source = inspect.getsource(gm.list_media)
         assert "urllib.request.Request(" not in source
-        assert "urlopen(" not in source
+        assert "urlopen(" not in source and "_open_keyed(" not in source
         assert "client.list_media_files" in source
 
     def test_the_client_is_the_only_transport_owner(self):

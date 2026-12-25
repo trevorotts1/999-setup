@@ -7,16 +7,21 @@ Two local servers stand in for the service and for the second address. Made-up k
 Run: python3 -I tests/test_safe_http.py
 """
 import importlib.util
+import io
+import json
 import os
+import re
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -176,6 +181,172 @@ class SafeHttp(unittest.TestCase):
         with safe_http.open_download(self.second.url + "/f", timeout=5) as resp:
             self.assertEqual(b"second", resp.read())
 
+    def test_the_alarm_mail_tool_hands_its_key_to_no_second_address(self):
+        spec = importlib.util.spec_from_file_location("mail", os.path.join(ROOT, "tools", "boss-heartbeat-mail.py"))
+        mail = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mail)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        account = os.path.join(tmp.name, "account.json")
+        pem = subprocess.run(["openssl", "genrsa", "2048"], check=True, capture_output=True, text=True).stdout
+        with open(account, "w") as handle:
+            json.dump({"client_email": "box@example.test", "private_key": pem}, handle)
+        request = urllib.request.Request
+
+        def run(token_code, send_code):
+            def answer(h):
+                code = token_code if h.path == "/token" else send_code
+                h.reply(code, json.dumps({"access_token": KEY}).encode(), Location=self.second.url + h.path)
+            google = self.site(answer)
+            with mock.patch.object(mail, "TOKEN_URL", google.url + "/token"), \
+                    mock.patch("urllib.request.Request", lambda url, *args, **kwargs: request(
+                        url.replace("https://gmail.googleapis.com", google.url), *args, **kwargs)), \
+                    mock.patch.dict(os.environ, GOOGLE_SA_KEY_FILE=account), \
+                    mock.patch("sys.argv", ["mail", "--from", "a@example.test", "--to", "b@example.test", "--subject", "s"]), \
+                    mock.patch("sys.stdin", io.StringIO("the boss is silent")), \
+                    mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+                rc = mail.main()
+                return rc, sys.stderr.getvalue(), google.got
+
+        rc, _, got = run(200, 200)
+        self.assertEqual((0, "Bearer " + KEY), (rc, got[1][2]["Authorization"]))
+        for code in (301, 302, 303, 307, 308):
+            for codes, said in (((200, code), "mail: send failed: HTTPError\n"),
+                                ((code, 200), "mail: token request failed: HTTPError\n")):
+                with self.subTest(token=codes[0], send=codes[1]):
+                    rc, told, _ = run(*codes)
+                    self.assertEqual(1, rc)
+                    self.assertIn(said, told)
+                    self.assertEqual([], self.second.got, "the second address was called")
+
+
+# ── Guard: a NEW sender with a key needs the shared opener, or a listed reason ────────────────
+
+PLACES = os.path.join(ROOT, "tests", "safe_http_places.txt")
+_SKIP_DIRS = {".git", "node_modules", "__pycache__", ".pytest_cache", ".venv", "venv"}
+_PY_SENDERS = (
+    ("urlopen", re.compile(r"\burlopen\s*\(")),
+    ("build_opener", re.compile(r"\bbuild_opener\s*\(")),
+    ("requests", re.compile(r"\brequests\.(?:request|get|post|put|patch|delete|head|options)\s*\(")),
+    ("requests_session", re.compile(r"\brequests\.Session\s*\(")),
+)
+_JS_SENDER = re.compile(r"(?<![\w.$])fetch\s*\(")
+_CURL = re.compile(r"(?:^|[\s;|&(])curl\b")
+_CURL_FOLLOWS = re.compile(r"(?:\s-L\b|\s--location\b|\s-[A-Za-z]*L[A-Za-z]*(?:\s|$))")
+_GIT_HELPER = re.compile(r"credential\.helper=!")
+
+def _is_test(rel):
+    parts = rel.split("/")
+    if any(part in ("tests", "test", "__tests__", "fixtures", "__pycache__") for part in parts[:-1]):
+        return True
+    name = parts[-1]
+    return (name.startswith("test_") or name.endswith("_test.py") or ".test." in name
+            or name.startswith("test-") or name.endswith("-test.py"))
+
+def _code_files(tree, exts):
+    found = []
+    for dirpath, dirnames, filenames in os.walk(tree):
+        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
+        for name in filenames:
+            if not name.endswith(exts):
+                continue
+            path = os.path.join(dirpath, name)
+            if os.path.islink(path):
+                continue
+            rel = os.path.relpath(path, tree).replace(os.sep, "/")
+            if not _is_test(rel):
+                found.append((rel, path))
+    return sorted(found)
+
+def _without_opener_loader(text):
+    """Yield (lineno, line, skipped). The canonical _safe_http() loader body is the opener itself."""
+    skipping = False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if "def _safe_http():" in line:
+            skipping = True
+        elif skipping and line.strip() and not line[0].isspace():
+            skipping = False
+        yield lineno, line, skipping
+
+def sender_hits(tree):
+    """Every raw sender in tree's non-test code: (relative path, kind, line number)."""
+    hits = []
+    for rel, path in _code_files(tree, (".py", ".sh")):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        for lineno, line, skipped in _without_opener_loader(text):
+            snippet = line.strip()
+            if skipped or not snippet or snippet.startswith("#"):
+                continue
+            for kind, pattern in _PY_SENDERS:
+                if pattern.search(line):
+                    hits.append((rel, kind, lineno))
+            if rel.endswith(".sh") and _CURL.search(line) and _CURL_FOLLOWS.search(line):
+                hits.append((rel, "curl_redirect", lineno))
+            if _GIT_HELPER.search(line):
+                hits.append((rel, "git_credential_helper", lineno))
+    for rel, path in _code_files(tree, (".js", ".mjs", ".ts", ".tsx", ".jsx")):
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+        for lineno, line in enumerate(lines, 1):
+            snippet = line.strip()
+            if snippet and not snippet.startswith(("//", "*")) and _JS_SENDER.search(line):
+                hits.append((rel, "fetch", lineno))
+    return hits
+
+def allowed_places(path=PLACES):
+    allowed = {}
+    with open(path, encoding="utf-8") as handle:
+        for lineno, line in enumerate(handle, 1):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 4 or not parts[3].strip() or not parts[2].isdigit():
+                raise AssertionError("bad safe_http_places.txt line %d: %r" % (lineno, line))
+            key = (parts[0], parts[1])
+            count, why = int(parts[2]), parts[3]
+            if key in allowed:
+                raise AssertionError("duplicate safe_http_places.txt row: %r" % (key,))
+            allowed[key] = (count, why)
+    return allowed
+
+def unlisted(hits, allowed):
+    """Rows in hits that the allow-list does not cover (missing row, or count over the allowance)."""
+    counts = Counter((path, kind) for path, kind, _ in hits)
+    return ["%s %s: %d sender(s), allowed %d" % (path, kind, count, allowed.get((path, kind), (0, ""))[0])
+            for (path, kind), count in sorted(counts.items())
+            if count > allowed.get((path, kind), (0, ""))[0]]
+
+class NoNewKeyedSender(unittest.TestCase):
+    def test_every_raw_sender_in_the_tree_is_listed_with_a_reason(self):
+        allowed = allowed_places()
+        bad = unlisted(sender_hits(ROOT), allowed)
+        self.assertEqual([], bad,
+                         "a raw sender with no allowed place in tests/safe_http_places.txt (use the shared "
+                         "opener, or add the place and why): " + "; ".join(bad))
+
+    def test_a_new_keyed_sender_is_reported(self):
+        with tempfile.TemporaryDirectory() as tree:
+            with open(os.path.join(tree, "new_sender.py"), "w", encoding="utf-8") as handle:
+                handle.write('import urllib.request\nurllib.request.urlopen(urllib.request.Request(url, '
+                             'headers={"Authorization": "Bearer x"}))\n')
+            with open(os.path.join(tree, "new_page.js"), "w", encoding="utf-8") as handle:
+                handle.write('fetch(url, { headers: { Authorization: "Bearer x" } });\n')
+            with open(os.path.join(tree, "new_download.sh"), "w", encoding="utf-8") as handle:
+                handle.write('curl -L -H "Authorization: Bearer x" "$url"\n')
+            with open(os.path.join(tree, "safe_opener.py"), "w", encoding="utf-8") as handle:
+                handle.write('def _safe_http():\n    return urllib.request.urlopen(request, *args, **kwargs)\n\n_open_keyed = _safe_http().open_keyed\n')
+            hits = sender_hits(tree)
+            self.assertEqual({("new_sender.py", "urlopen"), ("new_page.js", "fetch"), ("new_download.sh", "curl_redirect")},
+                             {(path, kind) for path, kind, _ in hits})
+            allowed = {key: (1, "listed") for key in
+                       {("new_sender.py", "urlopen"), ("new_page.js", "fetch"), ("new_download.sh", "curl_redirect")}}
+            self.assertEqual(3, len(unlisted(hits, {})))
+            self.assertEqual([], unlisted(hits, allowed))
+            # an allowed count is never a blanket permit: one over the allowance is reported
+            allowed[("new_sender.py", "urlopen")] = (0, "no")
+            self.assertEqual([("new_sender.py urlopen: 1 sender(s), allowed 0")], unlisted(hits, allowed))
 
 if __name__ == "__main__":
     unittest.main()

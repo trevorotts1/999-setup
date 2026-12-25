@@ -46,7 +46,7 @@ const srv = http.createServer((req, res) => {
 });
 srv.listen(0, "127.0.0.1", () => process.stdout.write(String(srv.address().port)));
 EOF
-cp "$COMMON/nine-router-api.mjs" "$FAKE/common/"
+cp "$COMMON/nine-router-api.mjs" "$COMMON/safe-fetch.mjs" "$FAKE/common/"
 node "$FAKE/router.mjs" > "$FAKE/port.txt" 2> "$FAKE/router.err" &
 RPID=$!
 sleep 1

@@ -72,8 +72,10 @@ check() { # check <name> <function-source> <invocation> <expect: nostore|store>
 MT="$(extract_fn "$TOOLS/merge-train.sh" remote_git)"
 RL="$(extract_fn "$TOOLS/release.sh" remote_git)"
 WT="$(extract_fn "$TOOLS/watch-tick.sh" sw_net)"
-# the empty-reset arg removed: the pre-fix shape, used as the control
-nores() { printf '%s\n' "$1" | sed -E 's/ -c credential\.helper= \\$/ \\/'; }
+. "$TOOLS/safe-git.sh" || { echo "FAIL  tools/safe-git.sh is missing"; exit 1; }
+# the empty-reset arg replaced by a harmless one: the pre-fix shape, used as the control
+NORES='for i in "${!SAFE_GIT[@]}"; do [ "${SAFE_GIT[$i]}" != credential.helper= ] || SAFE_GIT[$i]=advice.detachedHead=false; done'
+nores() { [ -z "$1" ] || printf '%s\n%s\n' "$NORES" "$1"; }
 
 MTCALL='OPTOK=tok123; remote_git -C "'$T'/work" push -q "'$URL'" main:refs/heads/BRANCH'
 check "T1 merge-train.sh remote_git (shipped)" "$MT" "$MTCALL" nostore
@@ -86,11 +88,13 @@ check "C1 merge-train.sh without the reset (control)" "$(nores "$MT")" "$MTCALL"
 check "C2 release.sh without the reset (control)" "$(nores "$RL")" "$MTCALL" store
 check "C3 watch-tick.sh without the reset (control)" "$(nores "$WT")" "$WTCALL" store
 
-# the source shape: in every tool file, each token helper is preceded by the empty reset in the same git call
+# the source shape: the token helper stands in safe-git.sh, preceded by the empty reset, and every tool file uses that one
+if awk '/credential\.helper=!f\(\)/ { n++; if (prev !~ /-c credential\.helper= *\\?$/) bad=1 } { prev=$0 } END { exit bad || !n }' "$TOOLS/safe-git.sh"; then
+  ok "S safe-git.sh: every token credential helper follows an empty credential.helper= reset"
+else no "S safe-git.sh: a token credential helper is not preceded by an empty credential.helper= reset"; fi
 for f in merge-train.sh release.sh watch-tick.sh; do
-  if awk '/credential\.helper=!f\(\)/ { if (prev !~ /-c credential\.helper= *\\?$/) bad=1 } { prev=$0 } END { exit bad }' "$TOOLS/$f"; then
-    ok "S $f: every token credential helper follows an empty credential.helper= reset"
-  else no "S $f: a token credential helper is not preceded by an empty credential.helper= reset"; fi
+  if grep -qF '"${SAFE_GIT[@]}"' "$TOOLS/$f" && ! grep -qF 'credential.helper=!' "$TOOLS/$f"; then ok "S $f: the token goes through SAFE_GIT only"
+  else no "S $f: a token credential helper of its own, or SAFE_GIT is not used"; fi
 done
 
 [ "$FAILS" -eq 0 ] && { echo "ALL TOKEN-HELPER KEYCHAIN CHECKS PASSED"; exit 0; } || { echo "$FAILS TOKEN-HELPER KEYCHAIN CHECK(S) FAILED"; exit 1; }

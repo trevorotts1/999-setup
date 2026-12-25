@@ -1,0 +1,115 @@
+# Every raw sender left in this repository, and why each one may stay.
+#
+# tests/test_safe_http.py fails when a sender appears here without a row (a new sender with a key
+# goes red), or when a file/kind has more senders than its allowed count. It also fails on a row
+# with an empty reason. Scan scope: non-test .py/.sh (urlopen, build_opener, requests verbs,
+# requests.Session), non-test .js/.mjs/.ts/.tsx/.jsx (fetch), non-test .sh (redirect-following
+# curl), and any custom credential.helper=! token helper. The canonical _safe_http() loader body
+# (copied from shared-utils/README.md) is the opener itself and is skipped by the scan.
+#
+# Columns (tab separated): path  kind  allowed_count  why
+.claude/skills/blackceo-signature-page/scripts/agnes_route.py	urlopen	1	NOT KEYED: receipt download, plain urlopen with no headers or key
+.claude/skills/blackceo-signature-page/scripts/ship_run_events.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/blackceo-signature-page/scripts/stage_gate.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/blackceo-signature-page/scripts/validate_install.py	urlopen	2	NOT KEYED: public founder-photo and page GETs, User-Agent header only
+.claude/skills/conversational-ai-system/templates/zhc-pixel/zhc-pixel.template.js	fetch	1	NOT KEYED: anonymous pixel POST, credentials omit, no token in the browser bundle
+.claude/skills/convert-and-flow-operator/tools/engine/cli_anything/gohighlevel/internal/transport.py	requests_session	1	SAFE: requests.Session with max_redirects = 0
+.claude/skills/convert-and-flow-operator/tools/engine/cli_anything/gohighlevel/utils/ghl_client.py	requests_session	1	SAFE: module _SESSION has max_redirects = 0
+.claude/skills/council-of-wise-elders/runtime/public/chamber/chamber-live.js	fetch	4	NOT KEYED: same-origin council UI calls, accept header only; browsers do not send cookies to another origin
+.claude/skills/council-of-wise-elders/runtime/public/chamber/chamber-shell.js	fetch	2	NOT KEYED: same-origin council UI calls, accept header only; browsers do not send cookies to another origin
+.claude/skills/drama-song-ad-factory/mini-app/service/src/index.js	fetch	1	NOT A CALL: Cloudflare Worker fetch handler definition (async fetch(request, env)), not a request
+.claude/skills/drama-song-ad-factory/mini-app/service/src/page-read.js	fetch	2	SAFE: redirect: 'manual' on both page-reading fetches (PR 654)
+.claude/skills/drama-song-ad-factory/mini-app/ui/admin/lib/admin_page.js	fetch	2	SAFE: redirect: 'manual' on both admin page fetches (PR 654)
+.claude/skills/drama-song-ad-factory/mini-app/ui/service-client.js	fetch	1	SAFE: redirect: 'manual' on the one keyed studio call (PR 654)
+.claude/skills/drama-song-ad-factory/mini-app/ui/studio.js	fetch	2	SAFE: the keyed read-page fetch has redirect: 'error' (PR 654); the other is a keyless sample-image fetch(src)
+.claude/skills/drama-song-ad-factory/mini-app/video-link-delivery/video_link_delivery.py	urlopen	1	NOT KEYED: GET download of the finished video, no headers or key
+.claude/skills/drama-song-ad-factory/scripts/core/agnes_dispatch/agnes_dispatch.py	urlopen	1	SAFE: Authorization added with add_unredirected_header, so a redirect never carries it
+.claude/skills/drama-song-ad-factory/scripts/core/cc_sync.py	build_opener	1	SAFE: local _NoRedirect opener (PR 654)
+.claude/skills/drama-song-ad-factory/scripts/core/engine/deliver.py	build_opener	1	SAFE: local _NoRedirect opener
+.claude/skills/drama-song-ad-factory/scripts/core/engine/eyes.py	build_opener	1	SAFE: local _NoRedirect opener (PR 654)
+.claude/skills/drama-song-ad-factory/scripts/core/research_engine/gather.py	urlopen	1	NOT KEYED: public research page GET, read-only
+.claude/skills/drama-song-ad-factory/scripts/qc_static_checks.py	urlopen	1	NOT A CALL: quoted sample text inside a static-check self-test
+.claude/skills/drama-song-ad-factory/shared-bridge/checks/run_checks.py	urlopen	1	NOT KEYED: studio health GET, no key
+.claude/skills/drama-song-ad-factory/shared-bridge/studio_bridge.py	build_opener	3	SAFE: local _NoRedirect() opener
+.claude/skills/drama-studio/prove/prove_user_agent.py	urlopen	3	NOT KEYED: local studio health / User-Agent probes, no key
+.claude/skills/drama-studio/studio.py	build_opener	1	SAFE: local _NoRedirect opener
+.claude/skills/drama-studio/studio_bridge.py	build_opener	3	SAFE: local _NoRedirect() opener
+.claude/skills/drama-studio/studio_check.py	build_opener	1	SAFE: local _NoRedirect opener
+.claude/skills/email-engine/index/build-and-publish.sh	curl_redirect	1	DOWNLOAD: curl -L of the public index archive, Accept header only, no key
+.claude/skills/email-engine/index/provision-email-index.sh	curl_redirect	1	DOWNLOAD: curl -L of the public index archive, Accept header only, no key
+.claude/skills/email-engine/mc_board.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/ghl-install-pages/tools/ghl_builder.py	urlopen	1	NOT KEYED: verify_url GET, User-Agent only
+.claude/skills/ghl-install-pages/tools/ghl_bulk_workflow_enroll.py	requests_session	1	SAFE: _session() helper sets max_redirects = 0 on every request session
+.claude/skills/ghl-install-pages/tools/ghl_funnels_read.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/ghl-install-pages/tools/ghl_github_archive.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/ghl-install-pages/tools/ghl_image_stage.py	urlopen	1	NOT KEYED: CDN re-fetch GET, User-Agent only
+.claude/skills/ghl-install-pages/tools/ghl_route_gaps.py	urlopen	2	NOT A CALL: guard-marker strings, not a request
+.claude/skills/ghl-install-pages/tools/ghl_selector_drift_probe.py	urlopen	1	NOT KEYED: public page GET, no headers or key
+.claude/skills/ghl-install-pages/tools/ghl_survey_builder.py	urlopen	1	NOT KEYED: status GET, User-Agent only
+.claude/skills/ghl-install-pages/tools/ghl_vercel.py	urlopen	1	NOT KEYED: _fetch_with_headers embeddability GET, User-Agent only
+.claude/skills/ghl-install-pages/tools/playwright_recipes/contact_field_dependencies.py	requests	1	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding (marked UNDETERMINED/NONE there); follow-up on both sides
+.claude/skills/ghl-install-pages/tools/playwright_recipes/delivery.py	requests	2	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding (delivery.py:805 marked UNDETERMINED/NONE there); follow-up on both sides
+.claude/skills/ghl-install-pages/tools/playwright_recipes/radio_dependencies.py	requests	1	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding; follow-up on both sides
+.claude/skills/nine-router-setup/scripts/common/nine-router-api.mjs	fetch	1	NOT KEYED: local router /api/health GET with no headers
+.claude/skills/nine-router-setup/scripts/common/safe-fetch.mjs	fetch	2	SAFE: the shared JavaScript opener itself (fetchKeyed redirect manual; fetchDownload builds a new request without the key)
+.claude/skills/nine-router-setup/scripts/macos/install-node.sh	curl_redirect	3	DOWNLOAD: public nodejs.org download, no key
+.claude/skills/nine-router-setup/scripts/setup-macos.sh	curl_redirect	2	DOWNLOAD: public GitHub CLI release download, no key
+.claude/skills/signature-funnel/scripts/kie74_receipt.py	requests	1	NOT A CALL: quoted receipt text
+.claude/skills/signature-funnel/scripts/mc_board.py	urlopen	1	copy of an onboarding file that onboarding's XMAS-REDIRECT repaired; follows the onboarding sync after onboarding merges
+.claude/skills/signature-presentation/intake/interview-app/bridge/intake_bridge.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/_skill48_ghl_media.py	urlopen	3	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/build_deck.py	build_opener	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/build_deck.py	urlopen	4	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/build_infographic.py	urlopen	2	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/cc_board.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/ghl_video.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/kie_generate.py	urlopen	2	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation-notify.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/approvals.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/capacity.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/credit_preflight.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/dispatcher.py	urlopen	3	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/persona_service/resources/helpers/llm_score.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/phases.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/research_web.py	build_opener	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/presentation_job/research_web.py	urlopen	2	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/runner/doors/claude.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/runner/lanes/page_install.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/runner/lanes/speech.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/runner/tools/measure_writers.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/runner/writer_client.py	urlopen	2	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/speech_build_harness.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/synthesize_full_speech.py	urlopen	1	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/signature-presentation/scripts/workbook_builder.py	urlopen	2	vendored Presentations copy (signature-presentation/VENDORED.md); onboarding repaired its source; follows the presentation sync after onboarding merges
+.claude/skills/spec-protocol/tools/publish.sh	curl_redirect	1	DOWNLOAD: public URL status check, no key
+.claude/skills/spec-protocol/tools/safe-git.sh	git_credential_helper	1	SAFE: the shared git opener (empty credential.helper= reset plus the one-call token helper)
+.claude/skills/spec-protocol/tools/self-update.sh	curl_redirect	1	DOWNLOAD: public self-update archive, no key headers
+.claude/skills/ultimate-funnel-ai/paired/paired_adapter.py	build_opener	1	SAFE: local _NoRedirect opener
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/approvals/cc_child.py	build_opener	1	SAFE: local _SameAddress opener
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/media/media_review.py	urlopen	1	copy of onboarding's 86-ultimate-funnel-ai file; onboarding's XMAS-REDIRECT repaired it; follows the onboarding sync
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/media/media_upload.py	urlopen	1	NOT KEYED: check_link GET, User-Agent only
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/bridge.py	urlopen	1	copy of onboarding's 86-ultimate-funnel-ai file; onboarding's XMAS-REDIRECT repaired it; follows the onboarding sync
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/desk.py	build_opener	2	SAFE: local SameAddress opener
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/desk.py	urlopen	5	NOT KEYED: public Google Fonts / CSS / image GETs, User-Agent only
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/intake/website.py	urlopen	1	NOT KEYED: public website GET, https checked by the caller
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/workorders/post_card.py	build_opener	1	SAFE: local _SameAddress opener
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/experiments/finish/finish.py	urlopen	1	NOT KEYED: public read-back GET, User-Agent only
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/releases/restore/recovery.py	urlopen	1	NOT KEYED: public read-back GET, User-Agent only
+.claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/studio/design_import/figma.py	build_opener	1	SAFE: local _NoRedirect opener
+.claude/skills/ultimate-funnel-ai/studio/door.py	build_opener	1	SAFE: local _NoRedirect opener
+installer-registration/helpers/46-kie-callback-relay/box-kv-poller.js	fetch	1	pinned onboarding helper copy (helper-dependencies.json); onboarding repaired it; pins-follow re-vendors after onboarding merges
+installer-registration/helpers/46-kie-callback-relay/kie-slide-submitter.js	fetch	2	pinned onboarding helper copy (helper-dependencies.json); onboarding repaired it; pins-follow re-vendors after onboarding merges
+installer-registration/helpers/46-kie-callback-relay/worker/src/index.js	fetch	1	NOT A CALL: Cloudflare Worker fetch handler definition (async fetch(request, env, ctx)), not a request
+installer-registration/helpers/74-kie-live-adapter/scripts/kie_live_adapter.py	build_opener	1	pinned onboarding helper copy; onboarding repaired the default no-redirect opener; pins-follow re-vendors after onboarding merges
+installer-registration/helpers/shared-utils/client_intake/palette_help.py	urlopen	1	NOT KEYED: public GET, scheme checked above
+installer-registration/helpers/shared-utils/signature_launch/launch_events.py	urlopen	1	pinned onboarding helper copy (helper-dependencies.json); onboarding repaired it; pins-follow re-vendors after onboarding merges
+installer-registration/helpers/shared-utils/signature_launch_contract/approval_record.py	urlopen	1	pinned onboarding helper copy (helper-dependencies.json); onboarding repaired it; pins-follow re-vendors after onboarding merges
+scripts/price-sync.py	urlopen	1	NOT KEYED: public npm registry GET, no key
+shared-bridge/studio_bridge.py	build_opener	3	SAFE: local _NoRedirect() opener
+shared-utils/client_intake/palette_help.py	urlopen	1	NOT KEYED: public GET, scheme checked above (pinned copy of onboarding)
+shared-utils/ghl/products_prices.py	build_opener	1	copy of onboarding shared-utils (pinned in helper-dependencies.json); onboarding repaired it; follows the onboarding sync
+shared-utils/ghl/recipe_transport.py	urlopen	1	copy of onboarding shared-utils (pinned in helper-dependencies.json); onboarding repaired it; follows the onboarding sync
+shared-utils/safe_http.py	build_opener	1	the shared Python opener itself: open_keyed refuses every redirect; open_download follows without the key
+shared-utils/safe_http.py	urlopen	2	NOT A CALL: module docstring text, not calls
+shared-utils/signature_launch/launch_events.py	urlopen	1	copy of onboarding shared-utils (pinned in helper-dependencies.json); onboarding repaired it; follows the onboarding sync
+shared-utils/signature_launch_contract/approval_record.py	urlopen	1	copy of onboarding shared-utils (pinned in helper-dependencies.json); onboarding repaired it; follows the onboarding sync

@@ -52,6 +52,18 @@ OUT="$(GH_TOKEN=tok123 "${SAFE_GIT[@]}" ls-remote "$MOVED" 2>&1)"; RC=$?
 [ ! -e "$T/second.log" ] && ok "SAFE_GIT: the second address is never called" || no "SAFE_GIT: the second address was called ($(tr '\n' ' ' < "$T/second.log"))"
 if [ $RC -ne 0 ] && grep -q 302 <<<"$OUT" && ! grep -q tok123 <<<"$OUT"; then ok "SAFE_GIT: git stops with a plain error (rc=$RC: $OUT)"; else no "SAFE_GIT: rc=$RC: $OUT"; fi
 
+# the functions of the three tools that send the token, cut out of their files (as test-token-helper-keychain.sh does)
+sends() { # sends <tool file> <function> <call>
+  local src; src="$(awk -v n="$2" '$0 ~ "^"n"\\(\\) *\\{" {p=1} p {print} p && /^\}/ {exit}' "$HERE/../tools/$1")"
+  rm -f "$T/second.log"
+  OUT="$( (eval "$src"; eval "$3") 2>&1)"; RC=$?
+  if [ -n "$src" ] && [ $RC -ne 0 ] && grep -q 302 <<<"$OUT" && [ ! -e "$T/second.log" ]; then ok "$1 $2: stops at a redirect, the second address is never called"
+  else no "$1 $2: rc=$RC second address: $(tr '\n' ' ' < "$T/second.log" 2>/dev/null): $OUT"; fi
+}
+sends merge-train.sh remote_git 'OPTOK=tok123; remote_git ls-remote "$MOVED"'
+sends release.sh remote_git 'OPTOK=tok123; remote_git ls-remote "$MOVED"'
+sends watch-tick.sh sw_net 'RP_TOK=(1); RP_ROOT=("$T"); SW_TOKEN=tok123; SWEEP_NET_TIMEOUT=30; sw_net 0 ls-remote "$MOVED"'
+
 # no redirect: a push with the token lands, through perl's alarm too (how watch-tick.sh runs it)
 mkdir "$T/srv"; git init -q --bare "$T/srv/r.git"; git -C "$T/srv/r.git" config http.receivepack true
 git init -q "$T/work"; git -C "$T/work" -c user.email=t@example.test -c user.name=t commit -q --allow-empty -m init

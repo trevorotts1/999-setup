@@ -69,6 +69,28 @@ if (!dir) {
     }
     assert.deepEqual(second.got, [], "the second address was called");
 
+    // the scripts that send a key: every request of theirs stops at a redirect
+    const { NineRouterClient } = await import("../scripts/common/nine-router-api.mjs");
+    const models = await import("../scripts/common/resolve-models.mjs");
+    const front = await moved(307, `${second.url}/x`);
+    const client = new NineRouterClient(front.url);
+    client.useCliToken(KEY);
+    client.apiKey = KEY;
+    const real = globalThis.fetch;
+    globalThis.fetch = (url, init) => real(String(url).replace(/^https:\/\/[^/]+/, front.url), init);
+    for (const [name, send] of Object.entries({
+      createProvider: () => client.createProvider({ apiKey: KEY }), login: () => client.login(KEY),
+      listServedModels: () => client.listServedModels(), chat: () => client.chat("m"), chatOpenAI: () => client.chatOpenAI("m"),
+      resolveDeepSeek: () => models.resolveDeepSeek(KEY), resolveOllama: () => models.resolveOllama(KEY),
+      resolveAgnes: () => models.resolveAgnes(KEY), resolveOpenRouter: () => models.resolveOpenRouter(KEY),
+    })) {
+      front.got.length = 0;
+      await assert.rejects(send(), /HTTP 307: the address answered with a redirect/, name);
+      assert.ok(JSON.stringify(front.got).includes(KEY), `${name}: the first address still gets the key`);
+      assert.deepEqual(second.got, [], `${name}: the second address was called`);
+    }
+    globalThis.fetch = real;
+
     // method, body, headers, answer, errors and time limit stay the caller's
     const plain = await site((res) => res.writeHead(404, { "X-Told": "yes" }).end("no such thing"));
     const told = await fetchKeyed(`${plain.url}/a?b=1`, { method: "PATCH", headers: keyed, body: "body" });
