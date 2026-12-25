@@ -1,0 +1,100 @@
+# The front door: what a session does with a run
+
+For claude-nine and plain Claude Code. `presentation-999` below is
+`bin/presentation-999` in this skill folder. The builder is one program that runs in the
+background. This session starts it, shows how it is going, and shows its questions. That
+is all it does.
+
+## Start it, or carry on with it
+
+    presentation-999 --start --run-dir <RUN_DIR>
+
+It works on a run that was started here, in OpenClaw, or anywhere else. Finished work is
+never made twice. If the builder is already running, nothing new is started.
+
+**Never write slides, prompts, copy or the speech yourself, and never start helper agents
+to write them.** The builder makes each piece with one direct call to the writer, many at
+once. Helper agents are only for a few judgment jobs.
+
+## Show the person how it is going
+
+    presentation-999 --status --run-dir <RUN_DIR>
+
+Run it when the session starts, each time the person writes, and after every answer. It
+gives JSON:
+
+- **`progress`**: one line. Show it word for word.
+- **`questions`**: every open question. For each one, call the question box tool,
+  `AskUserQuestion`, with the object of the same name. When that object is `null`, or the
+  tool is not there, show the `print` words instead: they end with "Type A, B or C."
+- **`newest_error`**: show `message` once, word for word, when its `t` is new. It says
+  what happened, what to do and what is safe. Add no codes and no file paths.
+
+## Save the answer
+
+    presentation-999 --decide --run-dir <RUN_DIR> --id <id> --unit <unit> --choice <letter>
+
+Use the letter the person picked, or the words the person typed. Never answer for the
+person, and never pick "publish" or a money question on your own. The first answer wins.
+If the person already answered somewhere else, this prints "Already answered: B." Show
+that line and go on. A box that is still open on the screen can be left alone.
+
+## When nobody is typing
+
+The builder sends a notice on this computer when a question opens: "Your deck needs you.
+Tap to answer." The link in it opens the question with its pictures and takes the answer
+with no session open. Its address comes from `PRESENTATION_DECISION_BASE_URL` (or
+`PRESENTATION_PAGE_BASE`). A computer with no desktop shows no notice; the card and the
+next `--status` do.
+
+While the builder is running, `--status` shows the question but no page link. The link
+arrives in the notice the builder sends when the question opens, and nowhere else, so
+keep that notice. When the builder is not running, `--status` sends the notice itself
+and shows the link.
+
+## What keeps a run going
+
+The first time a run starts, the skill starts a small helper beside the builder. The two
+check on each other every 60 seconds. If the builder stops, the helper starts it again
+within 60 seconds, and the run goes on from the same spot. Finished work is never made
+twice.
+
+The skill also sets up this computer's own timer for a restart: launchd on a Mac, a
+systemd user timer or a crontab line on Linux. On a Mac it is written to your Launch
+Agents folder and begins working at your next login. After a restart the timer brings the
+helper back, and the helper brings the builder back. On a computer with no timer, the
+helper still brings the builder back while the computer is on.
+
+If the builder keeps stopping before it finishes anything, after three stops in a row it
+waits 10 minutes between starts and asks you one question: "I keep having to restart and
+I am not getting further." The first time it finishes a piece, the question closes by
+itself.
+
+## Who does the writing
+
+- **claude-nine:** the local router at `ANTHROPIC_BASE_URL`. The builder asks it for a
+  DeepSeek Direct model first and an OpenRouter model second. No key is looked for.
+  `presentation-999 --models` shows the picks from the router's live list, for free.
+  The second pick is an OpenRouter model even when the router lists an Ollama flash
+  model first. `openrouter_is_second` says whether that held.
+- **Plain Claude Code:** `DEEPSEEK_API_KEY` first, then `OPENROUTER_API_KEY`. Each one is
+  taken from the session (put it in the `env` part of `~/.claude/settings.json`), or from
+  the person's own `API docs.md`. With neither, the build still starts and asks one
+  question about it.
+
+## Written down for the next person who works on this
+
+- **The question box.** Its exact name is `AskUserQuestion`: read on 24 December 2026 in
+  the Claude Code tools page and in the installed build 2.1.355. Its shape is from the
+  Agent SDK page "Handle approvals and user input": `questions`, each with `question`,
+  `header` (12 letters at most), `multiSelect` and two to four `options` with a `label`
+  and a `description`. Helper agents cannot use it. Not tried yet in a live session.
+- **Where plain Claude Code keeps a writer key.** We found no setting made for it. The
+  `env` part of `settings.json` is the place. The settings page says it sets variables
+  "for every session and its subprocesses", so the builder gets them.
+- **How this copy is made.** By `scripts/sync_presentations_to_999.py` in
+  `openclaw-onboarding`, never by hand. `VENDORED.md` has the source commit. Only these
+  are 999's own: `host/`, `bin/presentation-999`, `tests/`, and the front door lines in
+  `SKILL.md`.
+- **How the tests here run.** `python3 -m pytest .claude/skills/signature-presentation/tests`
+  from the top of the repository. No GitHub check runs them yet.
