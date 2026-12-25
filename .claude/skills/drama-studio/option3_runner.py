@@ -166,7 +166,7 @@ def plan_command(rec, root, order_id, launcher=None):
 def assert_scoped(argv):
     for a in argv:
         if a in FORBIDDEN_FLAGS:
-            raise ValueError("refused: %s may never appear in the Option-3 command" % a)
+            raise ValueError("refused: %s may never appear in the background run's command" % a)
     return True
 
 

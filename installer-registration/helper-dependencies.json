@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T12:01:06Z",
+  "generatedAt": "2026-12-25T14:47:18Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -204,14 +204,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.16",
+      "version": "v2.1.17",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 22,
-      "sizeBytes": 342035,
-      "treeSha256": "2bcb678a4137520fa0f083bd7ad2eace487caa73eaed518cefc0e972946133f2",
-      "skillMdSha256": "15be0f37a42ee699536650f516b5c16af554a2e5bcccc9b49c1d06862232eae1"
+      "sizeBytes": 342361,
+      "treeSha256": "139c1f4d7d483c510148cd8435a50b89557a0d407ae71d0369b60fc98ce35863",
+      "skillMdSha256": "ab5cf053aa6c2a9c22015656efc5117a745d301396e28874265040f53ef923f2"
     },
     {
       "id": "68",
@@ -236,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.28",
+      "version": "v1.1.29",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
       "fileCount": 43,
-      "sizeBytes": 907709,
-      "treeSha256": "7a69520ce82807b9c6d88fe0dd8d61be07c74102a8f6de425855b00e5b8a6336",
-      "skillMdSha256": "4a8899e73d360a73ddd532e4077b6ff35796b5b51e40d7afe132449e367159b4"
+      "sizeBytes": 907885,
+      "treeSha256": "b58a552bd608df56bf3a5c98c93e45ecfdaf36ab630c34cd88ffebe8b9f12266",
+      "skillMdSha256": "a8fd1ea8e030f9ca0e59801d30c0bafe091d94cd95f50e7b5057f67f8c23c886"
     },
     {
       "id": "46",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:95a610818619",
+      "version": "sha256:b200fbed5ee7",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 282,
-      "sizeBytes": 2519477,
-      "treeSha256": "95a61081861933afc146c67c79d9aac4a27dcbe503de638fe4c30dcbe444d35d",
+      "sizeBytes": 2522703,
+      "treeSha256": "b200fbed5ee78cf1539440b7df8ad1c06b95b5fada2e5b436e575b8d1bb9136d",
       "skillMdSha256": null,
       "files": [
         {
@@ -496,7 +496,7 @@
         {
           "path": "signature_launch/design/blocks/close/close.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/close/close.css",
-          "sha256": "b2f816d09339b2ddb58182aa447aa2629132226eb4e9dccf03818c4b749d1b69"
+          "sha256": "d25814bafeb4487198bf3176153245847f887260bdccd4cd2fcef77f6f13ca6c"
         },
         {
           "path": "signature_launch/design/blocks/close/close.py",
@@ -546,7 +546,7 @@
         {
           "path": "signature_launch/design/blocks/close/tests/test_close.py",
           "sourcePath": "shared-utils/signature_launch/design/blocks/close/tests/test_close.py",
-          "sha256": "80cbb0754c7b541d3065c9f6ccc2fd98e56cede968b0aebaa6dfa1e363148c6e"
+          "sha256": "01a8a10df4406d2b8cbe0f0b83ced0eafc07957bba4a8bb2d75dada13d2fd314"
         },
         {
           "path": "signature_launch/design/blocks/offer/blocks.json",
@@ -751,12 +751,12 @@
         {
           "path": "signature_launch/design/blocks/story/blocks.json",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/blocks.json",
-          "sha256": "8b13b850c6d3f1d1d126761669322d5c6c7492e467375b03284fa16bd5044709"
+          "sha256": "8c28f6b09645c5b5916c31daed3997bd6fc1ae3b1b1ae77ee04c816b448b44e4"
         },
         {
           "path": "signature_launch/design/blocks/story/story.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/story.css",
-          "sha256": "7aea6a8bc18ab61949ca03489677bf0492ff1441e53adfe76cda75856bc0770b"
+          "sha256": "a82a90cd12b8bdf5a5da705b1dbdd746cf100b38f7a2e64155439cde530ff123"
         },
         {
           "path": "signature_launch/design/blocks/story/story.py",
@@ -821,7 +821,7 @@
         {
           "path": "signature_launch/design/blocks/story/tests/test_story.py",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/tests/test_story.py",
-          "sha256": "9400363940c2c6547d8cc25233abd6e6fb2960931d47c1cd476dcd15c56940fb"
+          "sha256": "0db103646e879a61f36c2a450a6ab2f2a5bd158ee1dbc16f60bd1fddbb94669d"
         },
         {
           "path": "signature_launch/design/brand_loader/README.md",
@@ -866,7 +866,7 @@
         {
           "path": "signature_launch/design/conversion/conversion_plan.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_plan.py",
-          "sha256": "3ca73ce19b6163778efe2bfc2c1bc5a399e73c3cb7abe5f6f5a4e0a88982844c"
+          "sha256": "806476531a775e158a03cca56e086d7e068a0cd259c76a3cecca73e81f16513d"
         },
         {
           "path": "signature_launch/design/conversion/rules.json",
@@ -881,7 +881,7 @@
         {
           "path": "signature_launch/design/conversion/tests/test_conversion.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/tests/test_conversion.py",
-          "sha256": "3ac1da02b7abd0920af529f2ec0628c8e340a47b4ba4a906bf0ffe218e05f3c0"
+          "sha256": "1882f68d05e93509644418df3ae806cd0d26947044d2c69bd07ab0185afb43a6"
         },
         {
           "path": "signature_launch/design/deadline_display/README.md",

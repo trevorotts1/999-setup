@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# studio_check.py — the Drama Studio check-in, the SessionStart hook and the watcher (U13, U14).
+# studio_check.py — the Drama Studio check-in, the start-up check and the watcher (U13, U14).
+# Nothing starts either of the last two by itself any more (R-POP-1, R-POP-2): no hook, no monitor.
 #
 # Usage:
-#   studio_check.py --hook                 # the SessionStart hook (reads the hook JSON on stdin)
-#   studio_check.py --desktop              # the heartbeat job's desktop notice (opt-in only)
+#   studio_check.py --hook                 # the start-up check (reads the hook JSON on stdin)
 #   studio_check.py --watch [--every N] [--once] [--option N]   # the Option-2 watcher (U14)
 #   studio_check.py --claim ORDER_ID       # record an order as picked up (claimed), U14
 #   studio_check.py --order                # the fresh order check for /drama-studio start:
@@ -19,7 +19,6 @@
 # THE RULES THIS FILE OWNS (JOINT PLAN section 3.10, rows U13 and U14):
 #   1  the terminal notice prints once per order per session, and only on a real start
 #      (the hook matches source=startup; a resume or a clear prints nothing)
-#   2  a desktop notice happens ONLY when the client opted in — off otherwise
 #   4  the hook is SILENT on any error, exit 0
 #   4a the hook skips the network check when the last check was less than 60 seconds ago
 #   U14-a OPTION — the watcher acts for Option 2 alone. Option 1 is the default; anything
@@ -45,7 +44,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import threading
 import time
@@ -65,7 +63,6 @@ STUDIO_USER_AGENT = "drama-studio-client/2.7.48 (+https://studio.zerohumanworkfo
 
 NOTICE_PREFIX = "Drama Studio: "
 LINK_HINT = "Type /drama-studio to start it."
-DESKTOP_BODY = "Open Claude Code to start your video"
 STATE_DIR_NAME = ".drama-studio"
 MARKERS = ("SKILL.md", os.path.join("hooks", "hooks.json"))
 AF_ROOT = "AF-DS-ROOT"
@@ -249,13 +246,8 @@ def fetch_line():
     return fetch_checkin().get("line")
 
 
-def check_network():
-    """The network call, inside its own 3-second budget."""
-    return run_budget(fetch_line, NETWORK_BUDGET_S)
-
-
 def check_network_full():
-    """The watcher's network call: the whole check-in body, same 3-second budget."""
+    """The network call: the whole check-in body, inside its own 3-second budget."""
     return run_budget(fetch_checkin, NETWORK_BUDGET_S)
 
 
@@ -318,50 +310,6 @@ def run_hook(sd, stdin_text, root=None):
         return run_budget(lambda: hook_work(sid, sd), HOOK_BUDGET_S)
     except BaseException:
         return None
-
-
-# ---------------------------------------------------------------- the desktop notice
-def _default_sink(body):
-    if sys.platform == "darwin":
-        subprocess.run(
-            ["osascript", "-e", 'display notification "%s" with title "Drama Studio"' % body],
-            check=False, timeout=NETWORK_BUDGET_S,
-        )
-    # Linux/Windows: no default sink. Set DRAMA_STUDIO_DESKTOP_CMD to name one.
-
-
-def desktop_notify(sd, sink_cmd=None):
-    """Rule 2: nothing happens unless the client opted in. Returns the body or None."""
-    st = load_state(sd)
-    if not st.get("desktop_opt_in"):
-        return None
-    order = parse_order(st.get("cached_line"))
-    if not order:
-        try:
-            line = check_network()
-        except BaseException:
-            return None
-        st["cached_line"] = line
-        st["last_check_at"] = time.time()
-        save_state(sd, st)
-        order = parse_order(line)
-    if not order:
-        return None
-    oid, _title = order
-    if (st.get("desktop_fired") or {}).get(oid):
-        return None
-    body = DESKTOP_BODY
-    cmd = sink_cmd if sink_cmd is not None else os.environ.get("DRAMA_STUDIO_DESKTOP_CMD")
-    try:
-        if cmd:
-            subprocess.run(["sh", "-c", cmd, "--", body], check=False, timeout=NETWORK_BUDGET_S)
-        else:
-            _default_sink(body)
-    except Exception:
-        pass
-    st.setdefault("desktop_fired", {})[oid] = True
-    save_state(sd, st)
-    return body
 
 
 # ---------------------------------------------------------------- the Option-2 watcher (U14)
@@ -498,7 +446,6 @@ def order_check():
 def main(argv):
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("--hook", action="store_true")
-    ap.add_argument("--desktop", action="store_true")
     ap.add_argument("--watch", action="store_true")
     ap.add_argument("--every", type=float, default=120.0)
     ap.add_argument("--once", action="store_true")
@@ -543,12 +490,6 @@ def main(argv):
             sys.stdout.write(out + "\n")
         return 0
 
-    if a.desktop:
-        out = desktop_notify(sd)
-        if out:
-            sys.stdout.write(out + "\n")
-        return 0
-
     if a.claim is not None:
         if not re.match(r"^\S+$", a.claim):
             sys.stderr.write("%s --claim needs one order id\n" % AF_ARGS)
@@ -568,7 +509,7 @@ def main(argv):
     if a.watch:
         return run_watch(sd, a.option, a.every, a.once)
 
-    sys.stderr.write("%s need one of --hook, --desktop, --watch, --claim, --order, --print-root, --print-state\n" % AF_ARGS)
+    sys.stderr.write("%s need one of --hook, --watch, --claim, --order, --print-root, --print-state\n" % AF_ARGS)
     return 2
 
 
