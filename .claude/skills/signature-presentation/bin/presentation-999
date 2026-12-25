@@ -225,7 +225,9 @@ def _person_messages(path, sid):
                 continue
             if row.get("promptSource") not in ("typed", "queued"):
                 continue
-            out.append({"id": uid, "time": ts, "texts": [content], "kind": "typed", "pos": pos})
+            out.append({"id": uid, "time": ts, "kind": "typed", "pos": pos,
+                        "verbatim": content,
+                        "answers": [{"question": None, "text": content}]})
         elif (isinstance(content, list) and len(content) == 1 and isinstance(content[0], dict)
               and content[0].get("type") == "tool_result" and "origin" not in row
               and "promptSource" not in row
@@ -237,9 +239,12 @@ def _person_messages(path, sid):
                 continue
             if not isinstance(result.get("questions"), list) or not result.get("questions"):
                 continue
-            texts = [a for a in answers.values() if isinstance(a, str) and a.strip()]
-            if len(texts) == len(answers):
-                out.append({"id": uid, "time": ts, "texts": texts, "kind": "pick", "pos": pos})
+            picked = [{"question": q, "text": a} for q, a in answers.items()
+                      if isinstance(q, str) and isinstance(a, str) and a.strip()]
+            if len(picked) == len(answers):
+                out.append({"id": uid, "time": ts, "kind": "pick", "pos": pos,
+                            "verbatim": "\n".join(p["text"] for p in picked),
+                            "answers": picked})
     return out
 
 def _ledger_data(run):
@@ -303,21 +308,100 @@ def _accepts(driver, text):
     return _norm_words(text) in {"ok", "okay", "good", "yes", "accept", "accept the defaults",
                                   "looks good", "fine", "sure"}
 
-def _sig_stored(driver, qid, helper, record_text):
-    if _norm_words(record_text) == _norm_words(helper):
-        return str(helper).strip()
-    labels = {}
+def _sig_value(driver, qid, text):
+    """Canonical signature value derived from one text (record or helper)."""
+    t = str(text or "").strip()
+    if not t:
+        return None
     if qid == "sp_mode":
-        labels = {"quick (short answers)": "QUICK",
-                  "in-depth (one follow-up per answer)": "IN-DEPTH"}
-    elif qid == "signature_frame" and driver is not None:
-        try:
-            spec = driver._frame_selection_spec() or {}
-            labels = {_norm_words(v): str(k) for k, v in (spec.get("value_labels") or {}).items()}
-        except Exception:  # noqa: BLE001
-            labels = {}
-    value = labels.get(_norm_words(record_text))
-    return value if value is not None and _norm_words(value) == _norm_words(helper) else None
+        labels = {_norm_words(v): k for v, k in (
+            ("QUICK (short answers)", "QUICK"), ("QUICK", "QUICK"),
+            ("IN-DEPTH (one follow-up per answer)", "IN-DEPTH"),
+            ("IN-DEPTH", "IN-DEPTH"), ("in depth", "IN-DEPTH"))}
+        return labels.get(_norm_words(t))
+    if qid == "signature_frame":
+        if t.casefold() in ("rulebook", "vault", "quest", "original"):
+            return t.casefold()
+        labels = {}
+        if driver is not None:
+            try:
+                spec = driver._frame_selection_spec() or {}
+                labels = {_norm_words(v): str(k)
+                          for k, v in (spec.get("value_labels") or {}).items()}
+            except Exception:  # noqa: BLE001
+                labels = {}
+        return labels.get(_norm_words(t))
+    return t
+
+def _driver_prompt(row, answers):
+    """The prompt --next prints for this row, box_prompts included."""
+    prompt = str((row or {}).get("prompt") or "")
+    if row and row.get("with") and row.get("box_prompts"):
+        rv = answers.get(row["with"])
+        if rv is not None and row["box_prompts"].get(str(rv)):
+            prompt = str(row["box_prompts"][str(rv)])
+    return prompt
+
+def _sig_prompt(driver, qid):
+    if driver is None:
+        return ""
+    try:
+        if qid == "sp_mode":
+            return str(getattr(driver, "_SP_MODE_PROMPT", "") or "")
+        if qid == "signature_frame":
+            return str((driver._frame_selection_spec() or {}).get("prompt") or "")
+        if qid.endswith("_more"):
+            return str(getattr(driver, "_SP_FOLLOWUP_PROMPT", "") or "")
+        for sq in (driver._load_sp_spec() or {}).get("questions") or []:
+            if sq.get("id") == qid:
+                return str(sq.get("prompt") or "")
+    except Exception:  # noqa: BLE001 -- no prompt: no pick can be matched
+        return ""
+    return ""
+
+def _name_key(text):
+    return _norm_words(str(text or "").replace("_", " "))
+
+def _typed_part(text, qid, row, taken):
+    """Whole answer part of a typed message for qid, or None.
+
+    One line is the whole message (or its whole answer after a matching
+    "name:"). Several lines are several answers: the named line for qid,
+    else the taken-th numbered/plain line. Never words inside a line.
+    Returns (part, is_separate_part)."""
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    if not lines:
+        return None, False
+    # A leading number ("1. ", "2) ", "3: ") is a separator, not answer text.
+    lines = [(m.group(1).strip() if m else ln) for ln in lines
+             for m in [re.match(r"\s*(?:\d+\s*[.)]\s+|\d+\s*:\s+|\d+\s*-\s+)(.+?)\s*$", ln)]]
+    wanted = {_name_key(qid)}
+    if row:
+        wanted |= {_name_key(row.get(k)) for k in ("label", "prompt") if row.get(k)}
+        wanted |= {_name_key(v) for v in (row.get("box_prompts") or {}).values()}
+    wanted.discard("")
+    for line in lines:
+        if ":" in line:
+            name, rest = line.split(":", 1)
+            if _name_key(name) in wanted and rest.strip():
+                return rest.strip(), len(lines) > 1
+    if len(lines) > 1:
+        def _named(line):
+            if ":" not in line:
+                return False
+            name, rest = line.split(":", 1)
+            return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9 _-]{0,79}", name.strip())
+                        and rest.strip())
+        if all(_named(ln) for ln in lines):
+            return None, False
+        numbered = []
+        for line in lines:
+            m = re.match(r"\s*(?:\d+\s*[.)]\s*|\d+\s*-\s*)(.+?)\s*$", line)
+            numbered.append(m.group(1).strip() if m and m.group(1).strip() else None)
+        if all(numbered):
+            return (numbered[taken], True) if taken < len(numbered) else (None, False)
+        return (lines[taken], True) if taken < len(lines) else (None, False)
+    return lines[0], False
 
 def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=""):
     """Check the helper's --answer claim against the person's record messages.
@@ -335,7 +419,7 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
         return None, None
     ledger = _ledger_data(run)
     used = _used_ids(ledger)
-    asked_dt = _parse_ts((ledger.get("asked_at") or {}).get(qid)) if not sig else None
+    asked_dt = _parse_ts((ledger.get("asked_at") or {}).get(qid))
     answers = _prior_answers(ledger)
     driver = _driver_module()
     rows_by_id, row = {}, None
@@ -348,38 +432,75 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
             return "the question list cannot be read, so this answer cannot be proven", None
         if row is None:
             return f"there is no question {qid!r} to answer", None
-    asked_pos = _question_position(record_path, sid, qid) if record_path and not sig else None
+    asked_pos = _question_position(record_path, sid, qid) if record_path else None
+    has_proof = asked_dt is not None or asked_pos is not None
+    prompt = ""
+    if not sig and qid != "defaults_review":
+        prompt = _driver_prompt(row, answers)
+    elif sig:
+        prompt = _sig_prompt(driver, qid)
     matches = []
     for cand in candidates:
         cand_dt = _parse_ts(cand["time"])
         if cand_dt is None:
             continue
-        if asked_dt is not None and cand_dt < asked_dt and not (
-                asked_pos is not None and cand.get("pos", -1) > asked_pos):
-            continue
-        for record_text in cand["texts"]:
+        taken = sum(1 for e in _ledger_entries(ledger) if isinstance(e, dict)
+                    and str(e.get("owner_msg_id") or e.get("default_accepted_msg_id") or "") == cand["id"])
+        for picked in cand.get("answers") or []:
+            record_text = picked["text"]
+            separate = False
+            if cand["kind"] == "pick":
+                box_q = str(picked.get("question") or "")
+                if not prompt or _norm_words(box_q) != _norm_words(prompt):
+                    continue
+                part = record_text.strip()
+                separate = len(cand.get("answers") or []) > 1
+            else:
+                part, separate = _typed_part(record_text, qid, row, taken)
+                if part is None:
+                    continue
+            # Timing proof: the message must come after the question was
+            # asked. A later separated part of a message already proven for
+            # an earlier question inherits that first proof (the whole
+            # message was written after that question was asked).
+            inherits = taken > 0 and separate
+            if not inherits:
+                if not has_proof:
+                    continue
+                if asked_dt is not None and asked_pos is not None:
+                    if cand_dt < asked_dt and not cand.get("pos", -1) > asked_pos:
+                        continue
+                elif asked_dt is not None:
+                    if cand_dt < asked_dt:
+                        continue
+                elif cand.get("pos", -1) <= asked_pos:
+                    continue
             stored = None
-            fragment = False
             if sig:
-                stored = _sig_stored(driver, qid, helper, record_text)
+                stored = _sig_value(driver, qid, part)
+                helper_value = _sig_value(driver, qid, helper)
+                if stored is None or helper_value is None or _norm_words(stored) != _norm_words(helper_value):
+                    stored = None
             elif qid == "defaults_review":
-                if _accepts(driver, record_text) and _accepts(driver, helper):
-                    stored = str(helper).strip()
+                if _accepts(driver, part) and _accepts(driver, helper):
+                    stored = part.strip()
             else:
                 stored_helper = _stored_value(driver, row, helper, answers, rows_by_id)
-                stored = _stored_value(driver, row, record_text, answers, rows_by_id)
-                if stored is not None and stored_helper is not None and stored == stored_helper:
-                    pass
-                elif (cand["kind"] == "typed" and stored_helper is not None
-                      and _norm_words(helper) and _norm_words(helper) in _norm_words(record_text)):
-                    stored, fragment = stored_helper, True
-                else:
+                stored = _stored_value(driver, row, part, answers, rows_by_id)
+                if stored is None or stored_helper is None or stored != stored_helper:
                     stored = None
             if stored:
-                matches.append({"cand": cand, "stored": stored, "fragment": fragment,
-                                "record_text": record_text})
+                matches.append({"cand": cand, "stored": stored, "separate": separate,
+                                "record_text": cand.get("verbatim", record_text),
+                                "part_text": part})
                 break
     if not matches:
+        if not has_proof:
+            return (f"there is no record that the question {qid} was asked before "
+                    f"that message, so this answer cannot be proven; nothing was "
+                    f"saved. Ask the question with --next (or --sig-next for a "
+                    f"signature question) first, then the person answers, "
+                    f"then try again"), None
         return (f"no message from the person in this session record matches the answer "
                 f"to {qid}; nothing was saved. Type the answer or pick it in the "
                 f"question box, then try again"), None
@@ -397,7 +518,7 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
     if chosen is None:
         for match in matches:
             before = prev_values.get(match["cand"]["id"], [])
-            if qid == "defaults_review" or (before and match["stored"] not in before):
+            if qid == "defaults_review" or (before and match.get("separate")):
                 chosen, reuse = match, True
                 break
     if chosen is None:
@@ -410,24 +531,25 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
         requester = opts_owner
     else:
         requester = chosen["cand"]["id"]
-    if qid == "defaults_review":
-        row_text = chosen["record_text"]
-    elif reuse:
+    # row_text is the form the provenance check compares, derived from the
+    # record alone (never the helper's text); record_text keeps the
+    # person's words word for word beside it, in its own field.
+    if reuse and qid != "defaults_review":
         combined = list(prev_values.get(chosen["cand"]["id"], []))
-        if chosen["stored"] not in combined:
-            combined.append(chosen["stored"])
+        combined.append(chosen["stored"])
         row_text = " ".join(combined)
     else:
         row_text = chosen["stored"]
     plan = {"qid": qid, "sig": sig, "msg_id": chosen["cand"]["id"],
             "time": chosen["cand"]["time"], "stored": chosen["stored"],
+            "record_text": chosen["record_text"], "part_text": chosen["part_text"],
             "row_text": row_text, "reuse": reuse, "requester": requester}
     return None, plan
 
 def _inbound_path(run):
     return Path(run) / "working" / "interview" / "inbound_messages.jsonl"
 
-def _write_inbound(run, msg_id, chat_id, text, received_at):
+def _write_inbound(run, msg_id, chat_id, text, received_at, record_text=None):
     path = _inbound_path(run)
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -439,14 +561,15 @@ def _write_inbound(run, msg_id, chat_id, text, received_at):
                 continue
             if isinstance(obj, dict):
                 rows.append(obj)
+    extra = {} if record_text is None else {"record_text": record_text}
     for existing in rows:
         if str(existing.get("msg_id") or existing.get("id") or "") == msg_id:
             existing.update({"msg_id": msg_id, "chat_id": chat_id, "text": text,
-                             "received_at": received_at})
+                             "received_at": received_at, **extra})
             break
     else:
         rows.append({"msg_id": msg_id, "chat_id": chat_id, "text": text,
-                     "received_at": received_at})
+                     "received_at": received_at, **extra})
     tmp = path.with_suffix(".tmp")
     tmp.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     tmp.replace(path)
@@ -706,7 +829,7 @@ def main(argv=None) -> int:
             inbound = _inbound_path(run)
             snapshot = inbound.read_bytes() if inbound.is_file() else None
             _write_inbound(run, plan["msg_id"], plan["requester"],
-                           plan["row_text"], plan["time"])
+                           plan["row_text"], plan["time"], plan.get("record_text"))
             cmd = ([sys.executable, str(driver), "--run-dir", str(run)] + forwarded
                    + ["--owner-msg-id", plan["msg_id"]])
             rc = subprocess.run(cmd, env=child_env).returncode

@@ -356,5 +356,158 @@ class InterviewFinishTests(unittest.TestCase):
         self.assertNotIn(doc["question_id"], entries)
 
 
+    # --- second round: the record alone proves, whole answers only ----------
+    def walk_to(self, target_qid):
+        for _ in range(60):
+            doc = self.next_question()
+            if doc.get("question_id") == target_qid:
+                return doc
+            self.assertTrue(doc.get("question_id"), doc)
+            r, _uid, _w = self.answer_one(doc, "typed")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.fail(f"question {target_qid} never came")
+
+    def pick_multi(self, pairs, ts=None):
+        uid, auid, tuid = new_uuid(), new_uuid(), new_uuid()
+        ts = ts or now_iso()
+        questions = [{"question": q, "header": "Your deck", "multiSelect": False,
+                      "options": [{"label": a, "description": "A choice"}]}
+                     for q, a in pairs]
+        self.record.append({
+            "type": "assistant", "isSidechain": False,
+            "uuid": auid, "timestamp": ts, "sessionId": self.record.sid,
+            "message": {"role": "assistant", "content": [{
+                "type": "tool_use", "id": tuid, "name": "AskUserQuestion",
+                "input": {"questions": questions}}]},
+        })
+        self.record.append({
+            "type": "user", "isSidechain": False,
+            "uuid": uid, "timestamp": ts, "sessionId": self.record.sid,
+            "sourceToolAssistantUUID": auid,
+            "toolUseResult": {"questions": questions,
+                              "answers": {q: a for q, a in pairs},
+                              "annotations": {}},
+            "message": {"role": "user", "content": [{
+                "type": "tool_result", "tool_use_id": tuid,
+                "content": "\n".join(a for _q, a in pairs)}]},
+        })
+        return uid
+
+    def test_i_do_not_want_a_voice_recording_does_not_prove_voice(self):
+        doc = self.walk_to("deliverables")
+        uid = self.record.typed("I do not want a voice recording")
+        r = self.door("--answer", "deliverables", "voice")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("deliverables", self.ledger().get("entries") or {})
+        self.assertNotIn(uid, [row["msg_id"] for row in self.inbound_rows()])
+
+    def test_yesterday_does_not_prove_yes(self):
+        doc = self.walk_to("pick_for_me")
+        self.assertEqual(doc["question_id"], "pick_for_me")
+        uid = self.record.typed("yesterday")
+        r = self.door("--answer", "pick_for_me", "yes")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("pick_for_me", self.ledger().get("entries") or {})
+        self.assertNotIn(uid, [row["msg_id"] for row in self.inbound_rows()])
+
+    def test_pick_from_a_box_that_asked_something_else_does_not_count(self):
+        doc = self.next_question()
+        _val, words = self.choose(doc)
+        self.record.pick("Shall I install the tool?", words)
+        r = self.door("--answer", doc["question_id"], words)
+        self.assert_refused_nothing_saved(doc, r)
+
+    def test_box_with_two_interview_questions_counts_each_for_its_own(self):
+        doc = self.next_question()
+        _val, word1 = self.choose(doc)
+        word2 = "Grow a calm business"
+        uid = self.pick_multi([(doc["prompt"], word1),
+                               ("What is it about? Tell me like you would tell a friend.", word2)])
+        r1 = self.door("--answer", doc["question_id"], word1)
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        doc2 = self.next_question()
+        self.assertEqual(doc2["question_id"], "topic")
+        r2 = self.door("--answer", "topic", word2)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        entries = self.ledger().get("entries") or {}
+        self.assertEqual(entries["presentation_type"]["value"], "from_scratch")
+        self.assertEqual(entries["topic"]["value"], "Grow a calm business")
+        rows = self.inbound_rows()
+        self.assertEqual([row["msg_id"] for row in rows], [uid])
+        self.assertEqual(rows[0].get("record_text"), f"{word1}\n{word2}")
+        self.assertEqual(rows[0]["text"], "from_scratch Grow a calm business")
+
+    def test_three_answers_on_three_lines(self):
+        doc = self.next_question()
+        _val, word1 = self.choose(doc)
+        word2, word3 = "Grow a calm business", "Solo founders"
+        whole = f"{word1}\n{word2}\n{word3}"
+        uid = self.record.typed(whole)
+        r1 = self.door("--answer", doc["question_id"], word1)
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        doc2 = self.next_question()
+        self.assertEqual(doc2["question_id"], "topic")
+        r2 = self.door("--answer", "topic", word2)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        doc3 = self.next_question()
+        self.assertEqual(doc3["question_id"], "audience")
+        r3 = self.door("--answer", "audience", word3)
+        self.assertEqual(r3.returncode, 0, r3.stdout + r3.stderr)
+        entries = self.ledger().get("entries") or {}
+        self.assertEqual(entries["presentation_type"]["value"], "from_scratch")
+        self.assertEqual(entries["topic"]["value"], "Grow a calm business")
+        self.assertEqual(entries["audience"]["value"], "Solo founders")
+        rows = self.inbound_rows()
+        self.assertEqual([row["msg_id"] for row in rows], [uid])
+        self.assertEqual(rows[0].get("record_text"), whole)
+        self.assertEqual(rows[0]["text"], "from_scratch Grow a calm business Solo founders")
+
+    def test_sentence_with_two_choices_does_not_prove_either(self):
+        doc = self.next_question()
+        _val, words = self.choose(doc)
+        self.record.typed("I need A brand-new talk and My Signature talk (100+ slides)")
+        r = self.door("--answer", doc["question_id"], words)
+        self.assert_refused_nothing_saved(doc, r)
+
+    def test_message_with_no_asked_at_is_refused(self):
+        doc = self.next_question()
+        led = self.ledger()
+        (led.get("asked_at") or {}).pop(doc["question_id"], None)
+        path = self.run / "working" / "interview" / "intake_ledger.json"
+        path.write_text(json.dumps(led), encoding="utf-8")
+        _val, words = self.choose(doc)
+        self.record.typed(words)
+        r = self.door("--answer", doc["question_id"], words)
+        self.assert_refused_nothing_saved(doc, r)
+        self.assertIn("was asked", r.stderr)
+
+    def test_helper_may_not_shorten_a_free_text_answer(self):
+        doc = self.walk_to("topic")
+        uid = self.record.typed("Grow a calm business slowly")
+        r = self.door("--answer", "topic", "Grow a calm business")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("topic", self.ledger().get("entries") or {})
+        self.assertNotIn(uid, [row["msg_id"] for row in self.inbound_rows()])
+
+    def test_row_keeps_record_text_word_for_word(self):
+        doc = self.next_question()
+        r, uid, words = self.answer_one(doc, "typed")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rows = self.inbound_rows()
+        self.assertEqual([row["msg_id"] for row in rows], [uid])
+        self.assertEqual(rows[0].get("record_text"), words)
+        self.assertEqual(rows[0]["text"], "from_scratch")
+
+    def test_numbered_answer_line_counts(self):
+        doc = self.next_question()
+        _val, words = self.choose(doc)
+        uid = self.record.typed(f"1. {words}")
+        r = self.door("--answer", doc["question_id"], words)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        rows = self.inbound_rows()
+        self.assertEqual([row["msg_id"] for row in rows], [uid])
+        self.assertEqual(rows[0].get("record_text"), f"1. {words}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
