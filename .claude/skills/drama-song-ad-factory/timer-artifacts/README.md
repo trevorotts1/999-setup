@@ -45,7 +45,7 @@ container.
 
 A Mac that is asleep runs nothing. It goes on within a minute of waking.
 
-Test: `python3 -m pytest tests/test_ds_u15b.py` (scratch home, stand-ins for `launchctl`
+Test: `python3 -m pytest scripts/ds_tests/test_ds_u15a.py` (scratch home, stand-ins for `launchctl`
 and `crontab`; nothing real is loaded).
 
 The rest of this page is the order bridge's timer.

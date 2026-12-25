@@ -1,3 +1,20 @@
+# TWIN-SYNC receipt — U41 (the two copies match, 2026-12-25)
+
+The whole copy, not only `scripts/core/`, follows the onboarding commit that
+`references/twin-sync-fingerprints.json` names under `studio_bridge_twin.canonical.base_sha`, and so do
+the three bridge files in the `drama-studio` skill. The copy step, the compare, and the list of what may
+differ with the reason for each are in `tests/test_ds_u41.py`.
+
+What this copy had and onboarding never took is gone, because `references/parity-contract.md` wants the
+same files on both sides. All of it is in this repository's history (`5c7e2c57`, `8f98cf32`, `edf43007`):
+
+- `scripts/core/beat_sheet/` `emotion_track.py`, `model.py`, `severity_levels.py`,
+  `story_script_checks.py`, and `scripts/core/retake_manager/` `action_scope.py`, `blast_policy.py`,
+  `remake_rules.py`: nothing imported them.
+- the story clips in `scripts/proof_run/run_proof.py`: onboarding mended the same stage its own way.
+- `tests/test_master_provenance_h12.py`: onboarding's is in `scripts/core/final_assembler/`.
+- the line on `client_message` in `references/cli-contract.md`: true, and onboarding should take it.
+
 # TWIN-SYNC receipt — DSF-009 (music-stage clean-install fix, 2026-10-20)
 
 Unit `DSF-009` (drama-stage fix batch): the 999 twin of skill 75 re-synced from the merged
