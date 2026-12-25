@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T11:13:45Z",
+  "generatedAt": "2026-12-25T11:14:07Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:79b67ca53f7f",
+      "version": "sha256:95a610818619",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 282,
-      "sizeBytes": 2509472,
-      "treeSha256": "79b67ca53f7f0e0ac60930fd76f538c4e4ed10a6962aff8775c09fbd8be5bbb0",
+      "sizeBytes": 2519477,
+      "treeSha256": "95a61081861933afc146c67c79d9aac4a27dcbe503de638fe4c30dcbe444d35d",
       "skillMdSha256": null,
       "files": [
         {
@@ -481,7 +481,7 @@
         {
           "path": "signature_launch/design/assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/assemble.py",
-          "sha256": "92b6cb3bd49e92dd27da6195379c8703eddf6f328d2ab76d2a9e50ce914c5ecc"
+          "sha256": "e9eefe50677db9414b9d9c5dc390c8f49fc6d3e9b875548920fe43298da2dc0c"
         },
         {
           "path": "signature_launch/design/blocks/BLOCK-IDS.json",
@@ -496,7 +496,7 @@
         {
           "path": "signature_launch/design/blocks/close/close.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/close/close.css",
-          "sha256": "174fcdf18ca61dc4961825857afe421b787a0438a87481c0c14a677186220970"
+          "sha256": "b2f816d09339b2ddb58182aa447aa2629132226eb4e9dccf03818c4b749d1b69"
         },
         {
           "path": "signature_launch/design/blocks/close/close.py",
@@ -556,7 +556,7 @@
         {
           "path": "signature_launch/design/blocks/offer/offer.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/offer.css",
-          "sha256": "d74e3364fc80f7810f2c2c88aef05d6f88e838c62c54d2e46cb8ea51cdb7bc42"
+          "sha256": "4dcc69b376f9f5738e0dd94809d4c61b3ed1b31faff508eddde5a8fc4b564d1f"
         },
         {
           "path": "signature_launch/design/blocks/offer/offer.py",
@@ -651,7 +651,7 @@
         {
           "path": "signature_launch/design/blocks/offer/tests/test_offer.py",
           "sourcePath": "shared-utils/signature_launch/design/blocks/offer/tests/test_offer.py",
-          "sha256": "0fb57cf7d016bf8d3d4d137d6eb2187bc9b2a0ae139aec01a4536aa2067aebd9"
+          "sha256": "9a56a03c38f14a7a3ca3e4401b700ab50f01292de7c320d145ea0682d0c153e1"
         },
         {
           "path": "signature_launch/design/blocks/opening/__init__.py",
@@ -756,7 +756,7 @@
         {
           "path": "signature_launch/design/blocks/story/story.css",
           "sourcePath": "shared-utils/signature_launch/design/blocks/story/story.css",
-          "sha256": "def712e6de9158945105c4abb0932cd71960282c0d902b40f22a56f88366052c"
+          "sha256": "7aea6a8bc18ab61949ca03489677bf0492ff1441e53adfe76cda75856bc0770b"
         },
         {
           "path": "signature_launch/design/blocks/story/story.py",
@@ -866,7 +866,7 @@
         {
           "path": "signature_launch/design/conversion/conversion_plan.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_plan.py",
-          "sha256": "575c233a22eef086d5da4584e209315d8782a30c8ee4ce67bdb2c3b15379f431"
+          "sha256": "3ca73ce19b6163778efe2bfc2c1bc5a399e73c3cb7abe5f6f5a4e0a88982844c"
         },
         {
           "path": "signature_launch/design/conversion/rules.json",
@@ -881,7 +881,7 @@
         {
           "path": "signature_launch/design/conversion/tests/test_conversion.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/tests/test_conversion.py",
-          "sha256": "c8f1ca9752211fa43ec02f6869f16fe92fea09ace7a90f95bc8e138f79dc684e"
+          "sha256": "3ac1da02b7abd0920af529f2ec0628c8e340a47b4ba4a906bf0ffe218e05f3c0"
         },
         {
           "path": "signature_launch/design/deadline_display/README.md",
@@ -931,7 +931,7 @@
         {
           "path": "signature_launch/design/interest_popup/README.md",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/README.md",
-          "sha256": "579e886539c0fb11383298f841e9559ede1a23879762c1fbd0a99cf58cadcce7"
+          "sha256": "2ad124bfcbaeff13a3d03576163a37e6fe5ec7f2e8a3532371fb263d85bceb30"
         },
         {
           "path": "signature_launch/design/interest_popup/__init__.py",
@@ -941,17 +941,17 @@
         {
           "path": "signature_launch/design/interest_popup/component.json",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/component.json",
-          "sha256": "df5e1231066aa38eff2be3a06e21731125808f80e72b3b925c4e163cacfa4db0"
+          "sha256": "28c9027559a89855ebbca8a722d64b3fef03a3bb34f314c85691e9571a56d3eb"
         },
         {
           "path": "signature_launch/design/interest_popup/interest_popup.js",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/interest_popup.js",
-          "sha256": "3dd182dbef56edbf330bcc90be7d2b0ff2a5a843e440721b66971ac99b5cb11d"
+          "sha256": "dfec2e5844a692a6e118bfde558784410a5cc4b90a451518de38af6414dd11a9"
         },
         {
           "path": "signature_launch/design/interest_popup/interest_popup.py",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/interest_popup.py",
-          "sha256": "ec9e4928e1a05c50e18c62f68069f1a75241283ab5a9842c0ea62fdf2f3ddc75"
+          "sha256": "df62149eee92ee41a898a86776db8704ae246d8d8bc861ea45ee15415d537929"
         },
         {
           "path": "signature_launch/design/interest_popup/tests/__init__.py",
@@ -961,12 +961,12 @@
         {
           "path": "signature_launch/design/interest_popup/tests/js_harness.js",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/tests/js_harness.js",
-          "sha256": "b5c9dfeba6712ba3c50d4bcd9e40918ff66b58b25a3b1f237cd4a8af1417b480"
+          "sha256": "08b5f4c6080aee5721abf70da8ea8dfd6c6690eb151c4a7e90504aa0e22a39d8"
         },
         {
           "path": "signature_launch/design/interest_popup/tests/test_interest_popup.py",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/tests/test_interest_popup.py",
-          "sha256": "cd99e6cfd32bfe0c433e5ebe983edfeea30ef48dd44d93cf43ca442c3f4218b9"
+          "sha256": "dbeab4eac06e36175c55c9be70bf1134146fddca080cdd3e1874ca9f51ba3174"
         },
         {
           "path": "signature_launch/design/learning/README.md",
@@ -1036,7 +1036,7 @@
         {
           "path": "signature_launch/design/recipes/README.md",
           "sourcePath": "shared-utils/signature_launch/design/recipes/README.md",
-          "sha256": "51b2c9660e891048f15f5acbf75af0c74996e11630162c25a9f00dd9af78866a"
+          "sha256": "2457270ce28cec86da6514326d25dbc9ef05c9896b0f46a2b60bce6b91cb58d1"
         },
         {
           "path": "signature_launch/design/recipes/__init__.py",
@@ -1051,7 +1051,7 @@
         {
           "path": "signature_launch/design/recipes/recipes.py",
           "sourcePath": "shared-utils/signature_launch/design/recipes/recipes.py",
-          "sha256": "fa015dff1e408f7e1dad8b9c65da6b4228549428c0b7da382fcad72ac1031756"
+          "sha256": "467d9417941661783a02a129f8a3b29c8cc559ba995fa2a0d4728709daabc57b"
         },
         {
           "path": "signature_launch/design/recipes/tests/__init__.py",
@@ -1061,7 +1061,7 @@
         {
           "path": "signature_launch/design/recipes/tests/test_recipes.py",
           "sourcePath": "shared-utils/signature_launch/design/recipes/tests/test_recipes.py",
-          "sha256": "e455be9720e2cf926619f89a9ee9519d41bc52ec5ee93529b338bf744c2b287b"
+          "sha256": "2014892489a704edd6295410d1f4b8e7de01534cdb492a21cde99dbcfa7598c8"
         },
         {
           "path": "signature_launch/design/tests/fixtures/brand_incomplete.json",
@@ -1091,7 +1091,7 @@
         {
           "path": "signature_launch/design/tests/test_assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
-          "sha256": "fce8b9f04190f2988521e4f472f63d1bd8a0426125990fa2600c01ddb6ee679c"
+          "sha256": "37f29212b3a41d27793607ee51b40594edc0e5362cf663ae7b519e9c5eb81a4a"
         },
         {
           "path": "signature_launch/design/tests/test_layouts_in_browser.py",
