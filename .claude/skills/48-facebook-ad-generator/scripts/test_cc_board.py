@@ -52,7 +52,7 @@ class _FakeResp:
 
 
 class _Recorder:
-    """Stand-in for urllib.request.urlopen. Captures requests and replays a queue
+    """Stand-in for cc_board._open_keyed. Captures requests and replays a queue
     of (status, payload) responses; a response may be an Exception to raise."""
 
     def __init__(self):
@@ -106,11 +106,11 @@ class FailSoftTest(unittest.TestCase):
 class AuthAndContractTest(unittest.TestCase):
     def setUp(self):
         self.rec = _Recorder()
-        self._orig = cc_board.urllib.request.urlopen
-        cc_board.urllib.request.urlopen = self.rec
+        self._orig = cc_board._open_keyed
+        cc_board._open_keyed = self.rec
 
     def tearDown(self):
-        cc_board.urllib.request.urlopen = self._orig
+        cc_board._open_keyed = self._orig
 
     def _verify_signature(self, request):
         """Recompute the signature exactly as the route handler does."""

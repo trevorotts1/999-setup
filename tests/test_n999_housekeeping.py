@@ -530,6 +530,12 @@ class UltimateFunnelRegistration(unittest.TestCase):
         self.assertIn("linux", closure["paired"]["platforms"])
 
 
+class SafeHttp(unittest.TestCase):
+    def test_a_key_follows_no_redirect(self):
+        got = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "tests", "test_safe_http.py")],
+                             capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+
 
 class StandaloneRegistration(unittest.TestCase):
     """F57: the standalone pack is registered in the same three files and the count moved with it."""
