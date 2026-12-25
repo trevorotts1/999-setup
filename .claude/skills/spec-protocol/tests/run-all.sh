@@ -17,6 +17,7 @@ run bash "$SP/tools/install-hooks.sh" --selftest
 run bash "$HERE/test-settings-lock.sh"
 run bash "$HERE/test-merge-train-union.sh"
 run bash "$HERE/test-token-helper-keychain.sh"
+run bash "$HERE/test-safe-git.sh"
 run bash "$SP/tools/width.sh" --selftest
 run node "$SP/scripts/common/width.mjs" --selftest
 run bash "$SP/tools/capacity-resolver.sh" --selftest
