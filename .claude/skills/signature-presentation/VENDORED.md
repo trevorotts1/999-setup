@@ -6,9 +6,9 @@ byte copy. Do not edit it here: a local edit is drift, and `--check` fails
 on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
-- Source ref: `given on the command line`
-- Source commit: `019b5c4888c0c6076ad26c7e7fca0a1e74712bcb`
-- Source version (S51 `skill-version.txt`): `v2.1.15`
+- Source ref: `HEAD`
+- Source commit: `4a83ba671a5c0ffc4254df1643458349e6a07205`
+- Source version (S51 `skill-version.txt`): `v2.1.17`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
   - `23-ai-workforce-blueprint/templates/role-library/presentations/scripts/` (excluding `tests/`)
@@ -20,8 +20,8 @@ on it. Refresh by re-running the sync from the source commit below.
   - `universal-sops/presentation-design-system/`, `presentation-image-library/`,
     `presentation-slide-craft/` (the master QC ruleset included)
   - `shared-utils/kie_prompt_enforcer.py`, `prompt_policy.py`, `kie_prompt_gates.json`
-- Files vendored: 572
-- Tree digest: `sha256:2e8da9042ea7635faff704c1ca932819f7270bcf3f5659e356dbec5921e70950`
+- Files vendored: 778
+- Tree digest: `sha256:86d2c93febb78972758f95c3d17371ae8f0f11276c7a306f178a9b897c940f6c`
 
 The digest is the generator's: SHA-256 over the newline-terminated,
 path-sorted lines `<file sha256>  <relative path>`, relative to this root.

@@ -17,7 +17,17 @@ MODES
                 missing, naming each missing tool exactly as the canon does
   --interview   run the department's intake driver in this chat; forwards
                 --next / --answer ID TEXT / --complete / --signature ...
-  --build       run the vendored bin/presentation door (passes args through)
+  --build       run the vendored bin/presentation door (passes args through).
+                With PRESENTATION_ENGINE=new it does what --start does
+
+THE NEW RUNNER (host/FRONT-DOOR.md says how a session uses these). Each needs
+--run-dir, except --models. A folder outside this project is fine.
+  --start       start the builder in the background on a run folder, or carry on
+                with one that was started anywhere else; prints the status. The first
+                start sets up the watchdog twin and this computer's reboot timer.
+  --status      progress, open questions and the newest error, as JSON
+  --decide      save the person's answer: --id ID --unit UNIT --choice LETTER
+  --models      which writing models the local router would use (free, read only)
 
 GLOBAL OPTIONS (any position)
   --project-dir DIR   the user's chosen project folder (default: current dir)
@@ -27,16 +37,19 @@ GLOBAL OPTIONS (any position)
   --api-docs FILE     the user's own API docs.md (default: search project dir,
                       <project>/docs, ~/Downloads, ~)
 
-EXIT CODES: 0 ok / plan, 1 dependency gate failed, 2 usage or path error,
-3+ propagated from the driver or the door.
+EXIT CODES: 0 ok / plan, 1 dependency gate failed or the builder did not start,
+2 usage or path error, 3+ propagated from the driver or the door.
 """
 from __future__ import annotations
 
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 HOST_DIR = Path(__file__).resolve().parent.parent / "host"
@@ -44,7 +57,9 @@ if str(HOST_DIR) not in sys.path:
     sys.path.insert(0, str(HOST_DIR))
 host = importlib.import_module("999_paths")
 
-MODES = ("--plan", "--deps", "--interview", "--build")
+RUNNER_MODES = ("--start", "--status", "--decide", "--models")
+MODES = ("--plan", "--deps", "--interview", "--build") + RUNNER_MODES
+START_WAIT_SECONDS = 20
 GLOBALS = ("--project-dir", "--run-dir", "--owner-msg-id", "--api-docs")
 USAGE = __doc__
 
@@ -98,6 +113,658 @@ def _run_dir_for(opts, project, create):
         host.ensure_run_dir(run)
     return run
 
+# --- session-record bridge (M15) ---------------------------------------------
+# The person's own message is read from this Claude Code session's record and
+# written to working/interview/inbound_messages.jsonl, the channel record
+# approvals.resolve_owner_message reads. The text always comes from the
+# record; the helper's --answer text is only a claim checked against it.
+
+_NO_SESSION_LINE = ("presentation-999: no Claude Code session record is available "
+                    "here, so this interview cannot be finished here: answers "
+                    "taken here have no record of the person's own message to "
+                    "prove them with.")
+_DRIVER_CACHE = []
+
+def _norm_words(text):
+    return " ".join(str(text or "").split()).casefold()
+
+def _parse_ts(value):
+    try:
+        parsed = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+def _session_info():
+    """(session id, record path or None, ambiguous) for this process's session."""
+    sid = str(os.environ.get("CLAUDE_CODE_SESSION_ID") or "").strip()
+    if not sid or "/" in sid or "\\" in sid or sid in (".", ".."):
+        return "", None, False
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser()
+    try:
+        matches = sorted(p for p in (config / "projects").glob(f"*/{sid}.jsonl") if p.is_file())
+    except OSError:
+        return sid, None, False
+    if len(matches) == 1:
+        return sid, matches[0], False
+    if len(matches) > 1:
+        cwd = str(Path.cwd().resolve())
+        folders = {re.sub(r"[^A-Za-z0-9-]", "-", cwd), cwd.replace("/", "-").replace("\\", "-"),
+                   re.sub(r"[^A-Za-z0-9]", "-", cwd)}
+        for match in matches:
+            if match.parent.name in folders:
+                return sid, match, False
+        return sid, None, True
+    return sid, None, False
+
+def _read_rows(path):
+    if not path:
+        return []
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            rows.append(obj)
+    return rows
+
+def _question_position(path, sid, qid):
+    """Record position of the last --next output for qid (a Bash tool result
+    row naming the question), or None when the record holds no such row."""
+    found = None
+    for pos, row in enumerate(_read_rows(path)):
+        if row.get("type") != "user" or str(row.get("sessionId") or "") != sid:
+            continue
+        content = (row.get("message") or {}).get("content")
+        if isinstance(content, list):
+            for item in content:
+                if (isinstance(item, dict) and item.get("type") == "tool_result"
+                        and isinstance(item.get("content"), str)
+                        and f'"question_id": "{qid}"' in item["content"]):
+                    found = pos
+    return found
+
+def _person_messages(path, sid):
+    """Typed-by-a-person rows and AskUserQuestion picks, in record order."""
+    rows = _read_rows(path)
+    ask_ids = set()
+    for row in rows:
+        if row.get("type") != "assistant" or row.get("isSidechain") is not False:
+            continue
+        if str(row.get("sessionId") or "") != sid:
+            continue
+        content = (row.get("message") or {}).get("content")
+        if not isinstance(content, list):
+            continue
+        for item in content:
+            if (isinstance(item, dict) and item.get("type") == "tool_use"
+                    and item.get("name") == "AskUserQuestion" and item.get("id")):
+                ask_ids.add(str(item["id"]))
+    out = []
+    for pos, row in enumerate(rows):
+        if row.get("type") != "user" or row.get("isSidechain") is not False:
+            continue
+        if str(row.get("sessionId") or "") != sid:
+            continue
+        if row.get("isMeta") is True or row.get("isCompactSummary") is True or "scheduledTaskId" in row:
+            continue
+        uid, ts = str(row.get("uuid") or ""), str(row.get("timestamp") or "")
+        message = row.get("message")
+        if not uid or not ts or not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str) and content.strip():
+            origin = row.get("origin")
+            if not (isinstance(origin, dict) and origin.get("kind") == "human"):
+                continue
+            if row.get("promptSource") not in ("typed", "queued"):
+                continue
+            out.append({"id": uid, "time": ts, "kind": "typed", "pos": pos,
+                        "verbatim": content,
+                        "answers": [{"question": None, "text": content}]})
+        elif (isinstance(content, list) and len(content) == 1 and isinstance(content[0], dict)
+              and content[0].get("type") == "tool_result" and "origin" not in row
+              and "promptSource" not in row
+              and str(content[0].get("tool_use_id") or "") in ask_ids
+              and isinstance(content[0].get("content"), str)):
+            result = row.get("toolUseResult")
+            answers = result.get("answers") if isinstance(result, dict) else None
+            if not isinstance(answers, dict) or not answers:
+                continue
+            if not isinstance(result.get("questions"), list) or not result.get("questions"):
+                continue
+            picked = [{"question": q, "text": a} for q, a in answers.items()
+                      if isinstance(q, str) and isinstance(a, str) and a.strip()]
+            if len(picked) == len(answers):
+                out.append({"id": uid, "time": ts, "kind": "pick", "pos": pos,
+                            "verbatim": "\n".join(p["text"] for p in picked),
+                            "answers": picked})
+    return out
+
+def _ledger_data(run):
+    try:
+        obj = json.loads((Path(run) / "working" / "interview" / "intake_ledger.json")
+                         .read_text(encoding="utf-8"))
+        return obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+def _ledger_entries(ledger):
+    for group in ("entries", "sp_entries"):
+        entries = ledger.get(group)
+        if isinstance(entries, dict):
+            yield from entries.values()
+
+def _used_ids(ledger):
+    used = set()
+    for entry in _ledger_entries(ledger):
+        if isinstance(entry, dict):
+            for key in ("owner_msg_id", "default_accepted_msg_id"):
+                if entry.get(key):
+                    used.add(str(entry[key]))
+    return used
+
+def _prior_answers(ledger):
+    entries = ledger.get("entries") if isinstance(ledger.get("entries"), dict) else {}
+    return {k: (v.get("value") if isinstance(v, dict) else v)
+            for k, v in entries.items() if not str(k).startswith("_")}
+
+def _driver_module():
+    if _DRIVER_CACHE:
+        return _DRIVER_CACHE[0]
+    path = host.dept_scripts() / "deck-intake-driver.py"
+    try:
+        spec = importlib.util.spec_from_file_location("presentation999_driver_bridge", str(path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    except Exception:  # noqa: BLE001 -- no driver: no bridge, plain refusal follows
+        mod = None
+    _DRIVER_CACHE.append(mod)
+    return mod
+
+def _stored_value(driver, row, text, answers, rows_by_id):
+    if driver is None or row is None:
+        return None
+    try:
+        value, err = driver._normalize_new_answer(row, text, answers, rows_by_id)
+    except Exception:  # noqa: BLE001 -- a failed normalization proves nothing
+        return None
+    if err or isinstance(value, (dict, list)):
+        return None
+    return str(value)
+
+def _accepts(driver, text):
+    if driver is not None:
+        try:
+            return bool(driver._default_accepts(text))
+        except Exception:  # noqa: BLE001
+            pass
+    return _norm_words(text) in {"ok", "okay", "good", "yes", "accept", "accept the defaults",
+                                  "looks good", "fine", "sure"}
+
+def _sig_value(driver, qid, text):
+    """Canonical signature value derived from one text (record or helper)."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    if qid == "sp_mode":
+        labels = {_norm_words(v): k for v, k in (
+            ("QUICK (short answers)", "QUICK"), ("QUICK", "QUICK"),
+            ("IN-DEPTH (one follow-up per answer)", "IN-DEPTH"),
+            ("IN-DEPTH", "IN-DEPTH"), ("in depth", "IN-DEPTH"))}
+        return labels.get(_norm_words(t))
+    if qid == "signature_frame":
+        if t.casefold() in ("rulebook", "vault", "quest", "original"):
+            return t.casefold()
+        labels = {}
+        if driver is not None:
+            try:
+                spec = driver._frame_selection_spec() or {}
+                labels = {_norm_words(v): str(k)
+                          for k, v in (spec.get("value_labels") or {}).items()}
+            except Exception:  # noqa: BLE001
+                labels = {}
+        return labels.get(_norm_words(t))
+    return t
+
+def _driver_prompt(row, answers):
+    """The prompt --next prints for this row, box_prompts included."""
+    prompt = str((row or {}).get("prompt") or "")
+    if row and row.get("with") and row.get("box_prompts"):
+        rv = answers.get(row["with"])
+        if rv is not None and row["box_prompts"].get(str(rv)):
+            prompt = str(row["box_prompts"][str(rv)])
+    return prompt
+
+def _sig_prompt(driver, qid):
+    if driver is None:
+        return ""
+    try:
+        if qid == "sp_mode":
+            return str(getattr(driver, "_SP_MODE_PROMPT", "") or "")
+        if qid == "signature_frame":
+            return str((driver._frame_selection_spec() or {}).get("prompt") or "")
+        if qid.endswith("_more"):
+            return str(getattr(driver, "_SP_FOLLOWUP_PROMPT", "") or "")
+        for sq in (driver._load_sp_spec() or {}).get("questions") or []:
+            if sq.get("id") == qid:
+                return str(sq.get("prompt") or "")
+    except Exception:  # noqa: BLE001 -- no prompt: no pick can be matched
+        return ""
+    return ""
+
+def _name_key(text):
+    return _norm_words(str(text or "").replace("_", " "))
+
+def _unnumber(text):
+    return re.sub(r"^\d+\s*[.)]\s+|^\d+\s*:\s+", "", str(text or ""))
+
+def _typed_part(text, qid, row, all_names=None):
+    """Whole answer part of a typed message for qid, or None.
+
+    A typed message counts whole for one question: all its lines, nothing
+    cut off (a leading number may be cut only from a choice). It counts in
+    parts only when every non-empty line reads "name: answer" with a
+    question name, and then only the line naming qid counts. Plain and
+    numbered lines are never separate answers. For a multi question the
+    lines are its choices, joined here as the driver joins them.
+    Returns (part, is_separate_part)."""
+    raw = str(text or "")
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    if not lines:
+        return None, False
+    kind = (row or {}).get("kind", "") or (
+        "enum" if qid in ("sp_mode", "signature_frame") else "text")
+    wanted = {_name_key(qid)}
+    if row:
+        wanted |= {_name_key(row.get(k)) for k in ("label", "prompt") if row.get(k)}
+        wanted |= {_name_key(v) for v in (row.get("box_prompts") or {}).values()}
+    wanted.discard("")
+    def _named(line):
+        if ":" not in line:
+            return None
+        name, rest = line.split(":", 1)
+        if not rest.strip():
+            return None
+        nk = _name_key(name)
+        if all_names is not None:
+            return (nk, rest.strip()) if nk in all_names else None
+        return (nk, rest.strip()) if re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9 _-]{0,79}", name.strip()) else None
+    parsed = [_named(ln) for ln in lines]
+    if len(lines) > 1 and all(p is not None for p in parsed):
+        for nk, rest in parsed:
+            if nk in wanted:
+                return rest, True
+        return None, False
+    if len(lines) == 1 and all_names is not None and parsed[0] is not None:
+        nk, rest = parsed[0]
+        if nk in wanted:
+            return rest, False
+        if nk in all_names:
+            return None, False
+    if kind == "multi":
+        joiner = row.get("joiner") or ","
+        return joiner.join(_unnumber(ln) for ln in lines), False
+    whole = raw.strip()
+    if len(lines) == 1 and kind in ("enum", "look"):
+        whole = _unnumber(lines[0])
+    return whole, False
+
+def _multi_join(text, row):
+    """Helper claim for a multi question as the driver reads it: choices
+    split on the joiner, a comma or a line break, joined on the joiner."""
+    joiner = row.get("joiner") or ","
+    raw = str(text or "")
+    tokens = raw.split(joiner) if joiner in raw else re.split(r"[,\n]", raw)
+    return joiner.join(_unnumber(t.strip()) for t in tokens if t.strip())
+
+def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=""):
+    """Check the helper's --answer claim against the person's record messages.
+
+    Returns (error, plan). plan carries the record message id to stamp and the
+    canonical stored value derived from the record text by the driver's own
+    normalization (so a picked label and its stored value agree)."""
+    verb = qid = helper = None
+    sig = False
+    for i, token in enumerate(forwarded):
+        if token in ("--answer", "--sig-answer") and i + 2 < len(forwarded):
+            verb, qid, helper, sig = token, forwarded[i + 1], forwarded[i + 2], token == "--sig-answer"
+            break
+    if verb is None or "--operator-contract" in forwarded:
+        return None, None
+    ledger = _ledger_data(run)
+    used = _used_ids(ledger)
+    asked_dt = _parse_ts((ledger.get("asked_at") or {}).get(qid))
+    answers = _prior_answers(ledger)
+    driver = _driver_module()
+    rows_by_id, row = {}, None
+    if not sig and qid != "defaults_review":
+        try:
+            rows = driver._rows_sorted(driver.load_question_schema()) if driver else []
+            rows_by_id = {q["id"]: q for q in rows}
+            row = rows_by_id.get(qid)
+        except Exception:  # noqa: BLE001 -- missing schema: nothing can be proven
+            return "the question list cannot be read, so this answer cannot be proven", None
+        if row is None:
+            return f"there is no question {qid!r} to answer", None
+    all_names = None
+    if rows_by_id:
+        all_names = set()
+        for r in rows_by_id.values():
+            for k in ("id", "label", "prompt"):
+                if r.get(k):
+                    all_names.add(_name_key(r[k]))
+            all_names |= {_name_key(v) for v in (r.get("box_prompts") or {}).values()}
+        all_names.discard("")
+    asked_pos = _question_position(record_path, sid, qid) if record_path else None
+    has_proof = asked_dt is not None or asked_pos is not None
+    prompt = ""
+    if not sig and qid != "defaults_review":
+        prompt = _driver_prompt(row, answers)
+    elif sig:
+        prompt = _sig_prompt(driver, qid)
+    matches = []
+    for cand in candidates:
+        cand_dt = _parse_ts(cand["time"])
+        if cand_dt is None:
+            continue
+        taken = sum(1 for e in _ledger_entries(ledger) if isinstance(e, dict)
+                    and str(e.get("owner_msg_id") or e.get("default_accepted_msg_id") or "") == cand["id"])
+        for picked in cand.get("answers") or []:
+            record_text = picked["text"]
+            separate = False
+            if cand["kind"] == "pick":
+                box_q = str(picked.get("question") or "")
+                if not prompt or _norm_words(box_q) != _norm_words(prompt):
+                    continue
+                part = record_text.strip()
+                separate = len(cand.get("answers") or []) > 1
+            else:
+                part, separate = _typed_part(record_text, qid, row, all_names)
+                if part is None:
+                    continue
+            # Timing proof: the message must come after the question was
+            # asked. A later separated part of a message already proven for
+            # an earlier question inherits that first proof (the whole
+            # message was written after that question was asked).
+            inherits = taken > 0 and separate
+            if not inherits:
+                if not has_proof:
+                    continue
+                if asked_dt is not None and asked_pos is not None:
+                    if cand_dt < asked_dt and not cand.get("pos", -1) > asked_pos:
+                        continue
+                elif asked_dt is not None:
+                    if cand_dt < asked_dt:
+                        continue
+                elif cand.get("pos", -1) <= asked_pos:
+                    continue
+            stored = None
+            if sig:
+                stored = _sig_value(driver, qid, part)
+                helper_value = _sig_value(driver, qid, helper)
+                if stored is None or helper_value is None or _norm_words(stored) != _norm_words(helper_value):
+                    stored = None
+            elif qid == "defaults_review":
+                if _accepts(driver, part) and _accepts(driver, helper):
+                    stored = part.strip()
+            else:
+                helper_text = helper
+                if row and row.get("kind") == "multi":
+                    helper_text = _multi_join(helper, row)
+                stored_helper = _stored_value(driver, row, helper_text, answers, rows_by_id)
+                stored = _stored_value(driver, row, part, answers, rows_by_id)
+                if (stored is None or stored_helper is None
+                        or _norm_words(stored) != _norm_words(stored_helper)):
+                    stored = None
+            if stored:
+                matches.append({"cand": cand, "stored": stored, "separate": separate,
+                                "record_text": cand.get("verbatim", record_text),
+                                "part_text": part})
+                break
+    if not matches:
+        if not has_proof:
+            return (f"there is no record that the question {qid} was asked before "
+                    f"that message, so this answer cannot be proven; nothing was "
+                    f"saved. Ask the question with --next (or --sig-next for a "
+                    f"signature question) first, then the person answers, "
+                    f"then try again"), None
+        return (f"no message from the person in this session record matches the answer "
+                f"to {qid}; nothing was saved. Answer this one question by itself, "
+                f"or pick it in the question box, then try again"), None
+    prev_values = {}
+    for entry in _ledger_entries(ledger):
+        if isinstance(entry, dict):
+            for key in ("owner_msg_id", "default_accepted_msg_id"):
+                if entry.get(key) and isinstance(entry.get("value"), str):
+                    prev_values.setdefault(str(entry[key]), []).append(entry["value"])
+    chosen, reuse = None, False
+    for match in matches:
+        if match["cand"]["id"] not in used:
+            chosen = match
+            break
+    if chosen is None:
+        for match in matches:
+            before = prev_values.get(match["cand"]["id"], [])
+            if qid == "defaults_review" or (before and match.get("separate")):
+                chosen, reuse = match, True
+                break
+    if chosen is None:
+        return (f"that message from the person was already used for another answer; "
+                f"nothing was saved for {qid}"), None
+    saved = host.load_owner(run)
+    if saved:
+        requester = saved
+    elif opts_owner and any(c["id"] == opts_owner for c in candidates):
+        requester = opts_owner
+    else:
+        requester = chosen["cand"]["id"]
+    # row_text is the form the provenance check compares, derived from the
+    # record alone (never the helper's text); record_text keeps the
+    # person's words word for word beside it, in its own field.
+    if reuse and qid != "defaults_review":
+        combined = list(prev_values.get(chosen["cand"]["id"], []))
+        combined.append(chosen["stored"])
+        row_text = " ".join(combined)
+    else:
+        row_text = chosen["stored"]
+    plan = {"qid": qid, "sig": sig, "msg_id": chosen["cand"]["id"],
+            "time": chosen["cand"]["time"], "stored": chosen["stored"],
+            "record_text": chosen["record_text"], "part_text": chosen["part_text"],
+            "row_text": row_text, "reuse": reuse, "requester": requester}
+    return None, plan
+
+def _inbound_path(run):
+    return Path(run) / "working" / "interview" / "inbound_messages.jsonl"
+
+def _write_inbound(run, msg_id, chat_id, text, received_at, record_text=None):
+    path = _inbound_path(run)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                rows.append(obj)
+    extra = {} if record_text is None else {"record_text": record_text}
+    for existing in rows:
+        if str(existing.get("msg_id") or existing.get("id") or "") == msg_id:
+            existing.update({"msg_id": msg_id, "chat_id": chat_id, "text": text,
+                             "received_at": received_at, **extra})
+            break
+    else:
+        rows.append({"msg_id": msg_id, "chat_id": chat_id, "text": text,
+                     "received_at": received_at, **extra})
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    tmp.replace(path)
+
+def _entry_stamped(run, qid, msg_id, sig):
+    entry = (_ledger_data(run).get("sp_entries" if sig else "entries") or {}).get(qid)
+    return isinstance(entry, dict) and str(entry.get("owner_msg_id") or "") == msg_id
+
+def _stamp_same_message(run, qid, msg_id):
+    path = Path(run) / "working" / "interview" / "intake_ledger.json"
+    ledger = _ledger_data(run)
+    changed = False
+    for entry in _ledger_entries(ledger):
+        if isinstance(entry, dict) and msg_id in (str(entry.get("owner_msg_id") or ""),
+                                                  str(entry.get("default_accepted_msg_id") or "")):
+            if entry.get("from_same_message") is not True:
+                entry["from_same_message"] = True
+                changed = True
+    current = (ledger.get("entries") or {}).get(qid)
+    if isinstance(current, dict) and current.get("from_same_message") is not True:
+        current["from_same_message"] = True
+        changed = True
+    if changed:
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
+        tmp.replace(path)
+
+# --- the new runner (U28a) --------------------------------------------------
+
+def _runner(name):
+    """One module of the vendored runner package, scripts/runner/."""
+    scripts = str(host.dept_scripts())
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    return importlib.import_module("runner." + name)
+
+def _question(decision, door, link):
+    """One open question: words to print, and the host question box filled in."""
+    choices = [c for c in decision.get("choices") or [] if isinstance(c, dict)]
+    choices.sort(key=lambda c: c.get("key") != decision.get("recommended"))
+    box = None
+    if 2 <= len(choices) <= 4:  # the box takes two to four options
+        box = {"questions": [{
+            "question": decision.get("question"), "header": "Your deck", "multiSelect": False,
+            "options": [{"label": f"{c.get('key')}. {c.get('label')}",
+                         "description": "Recommended" if c.get("key") == decision.get("recommended")
+                         else "Another choice"} for c in choices]}]}
+    return {"id": decision.get("id"), "unit": decision.get("unit"),
+            "print": door.decision_text(decision, link=link), door.QUESTION_BOX_TOOL: box}
+
+def _newest_error(run):
+    """The newest message a person should see: {t, message}. Never the code or the detail."""
+    try:
+        lines = (run / "errors.log").read_text(encoding="utf-8").splitlines()
+        row = json.loads(lines[-1])
+        return {"t": row.get("t"), "message": row.get("message")}
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+def _status(run):
+    door = _runner("doors.claude")
+    running = _runner("watchdog").runner_alive(run)
+    state = json.loads((run / "RUN.json").read_text(encoding="utf-8")).get("state")
+    page = os.environ.get("PRESENTATION_DECISION_BASE_URL") or os.environ.get(
+        "PRESENTATION_PAGE_BASE") or ""
+    # A running builder sends its own notices. With none running, this sends them.
+    links = {} if running else {(n["id"], n["unit"]): n["link"]
+                                for n in door.notify_open_decisions(run, base_url=page)}
+    progress = door.progress_line(run) or "Building now."
+    if not running and state not in ("done", "stopped_by_you"):
+        progress = ("The builder is not running right now. Start it again and it goes on "
+                    "from the same spot. Finished work is kept.")
+    return {"state": state, "running": running, "progress": progress,
+            "questions": [_question(d, door, links.get((d.get("id"), d.get("unit")), "")
+                                    if page else "")
+                          for d in _runner("decisions").Decisions(run).current(open_only=True)],
+            "newest_error": _newest_error(run)}
+
+def _start(project, run, api_docs) -> int:
+    """Start the builder in the background, or say that it is already running."""
+    if _runner("watchdog").runner_alive(run):
+        print(json.dumps(_status(run), indent=2))
+        return 0
+    door = _runner("doors.claude")
+    try:
+        child_env = host.runner_env(project, run, api_docs)
+        which = child_env["PRESENTATION_HOST"]
+        wrapper = importlib.import_module("watchdog_first_run").RUNNER_ENTRY
+
+        def spawn(argv, **more):
+            # The vendored door names the runner as [python, -m, runner.doors.claude, ...];
+            # the 999 wrapper runs the same builder and adds the watchdog keeper (U9b).
+            forwarded = (list(argv[3:]) if list(argv[1:3]) == ["-m", "runner.doors.claude"]
+                         else list(argv[1:]))
+            return subprocess.Popen([sys.executable, str(wrapper), *forwarded, "--host", which], **more)
+
+        # start_runner names the folder and the router; the door also needs the host.
+        child = door.start_runner(
+            run, host=which, settings_path=host.settings_file(child_env), env=child_env,
+            spawn=spawn)
+    except (door.DoorError, RuntimeError) as exc:
+        return _die(str(exc), 1)
+    switch = _runner("engine_switch")
+    (run / switch.PID_FILE).write_text(f"{child.pid}\n", encoding="utf-8")  # the other doors look here
+    give_up = time.monotonic() + START_WAIT_SECONDS
+    while child.poll() is None and not _runner("watchdog").runner_alive(run):
+        if time.monotonic() > give_up:
+            return _die("the builder is slow to start. Look again in a minute with --status", 1)
+        time.sleep(0.1)
+    print(json.dumps(_status(run), indent=2))
+    return 0 if child.poll() in (None, 0) else 1
+
+def _decide(run, forwarded) -> int:
+    given = dict(zip(forwarded[::2], forwarded[1::2]))
+    if len(forwarded) != 6 or set(given) != {"--id", "--unit", "--choice"}:
+        return _die("--decide needs --id ID --unit UNIT --choice LETTER")
+    door, decisions = _runner("doors.claude"), _runner("decisions")
+    try:
+        saved = door.answer_from_terminal(run, given["--id"], given["--unit"], given["--choice"])
+    except decisions.AlreadyAnswered as late:
+        print(late)
+        return 0
+    except ValueError:
+        return _die("that does not answer an open question. Look at --status and try again")
+    print(f"Saved your answer: {saved['answer']}.")
+    return 0
+
+def _runner_mode(mode, opts, forwarded) -> int:
+    if mode == "--models":
+        door = _runner("doors.claude")
+        try:
+            address = door.router_address(settings_path=host.settings_file())
+            report = door.router_report(address)
+            # P7: OpenRouter is second. The router names its OpenRouter models "openrouter/...".
+            report["openrouter_is_second"] = report["next_id"].startswith("openrouter/")
+            print(json.dumps(report, indent=2))
+        except door.DoorError as exc:
+            return _die(str(exc), 1)
+        return 0
+    if not opts["--run-dir"]:
+        return _die(f"{mode} needs --run-dir, the folder of the run")
+    run = Path(opts["--run-dir"]).expanduser().resolve()
+    if mode == "--start" and not (run / "RUN.json").is_file():
+        try:  # a finished interview is made into a run here, so a refusal is said right away
+            _runner("run_folder").ensure_run_from_interview(run)
+        except (FileNotFoundError, ValueError) as exc:
+            return _die(str(exc))
+    if not (run / "RUN.json").is_file():
+        return _die("that folder is not a run yet. Finish the questions first")
+    if mode == "--status":
+        print(json.dumps(_status(run), indent=2))
+        return 0
+    if mode == "--decide":
+        return _decide(run, forwarded)
+    # The person's keys are found from this project, even when the run was started at another
+    # door and sits outside it. Then the run's own parent folder holds the workspace link.
+    project = host.project_dir(opts["--project-dir"])
+    docs = host.find_api_docs(project, opts["--api-docs"])
+    return _start(project if host.under(run, project) else run.parent, run, docs and str(docs))
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -112,9 +779,18 @@ def main(argv=None) -> int:
         return _die(str(exc))
     mode, forwarded = _take_mode(rest)
     if mode is None:
-        return _die("choose one of --plan, --deps, --interview, --build")
+        return _die("choose one of " + ", ".join(MODES))
     if any(token in MODES for token in forwarded) and mode != "--build":
         return _die("only one mode may be selected")
+    if mode == "--build" and _runner("engine_switch").engine() == "new":
+        mode = "--start"
+    if mode in RUNNER_MODES:
+        try:
+            return _runner_mode(mode, opts, forwarded)
+        except ModuleNotFoundError as exc:
+            if exc.name != "fcntl":  # the run lock; Windows does not have it
+                raise
+            return _die("the new builder needs a Mac or a Linux computer. Use --build here", 1)
 
     project = host.project_dir(opts["--project-dir"])
     if not project.is_dir():
@@ -135,9 +811,46 @@ def main(argv=None) -> int:
         print(json.dumps(host.plan(project, run, owner,
                                    opts["--api-docs"]), indent=2))
         return 0
-    if opts["--owner-msg-id"]:
+
+    sid, session_path, ambiguous = _session_info()
+    bridge = mode == "--interview" and bool(sid)
+    is_answer = any(t in forwarded for t in ("--answer", "--sig-answer"))
+    plan = None
+    if mode == "--interview" and ambiguous and is_answer:
+        return _die("more than one session record carries this session id; "
+                    "refusing to guess which one is yours. Nothing was saved")
+    if bridge:
+        candidates = _person_messages(session_path, sid)
+        candidate_ids = {c["id"] for c in candidates}
+        given_owner = opts["--owner-msg-id"]
+        if given_owner and given_owner not in candidate_ids:
+            print(f"presentation-999: --owner-msg-id {given_owner} is not in this "
+                  f"session record; ignoring it.", file=sys.stderr)
+        saved_owner = host.load_owner(run)
+        if saved_owner:
+            if given_owner and given_owner != saved_owner and given_owner in candidate_ids:
+                print("presentation-999: keeping the run's requester id for the "
+                      "whole run; ignoring --owner-msg-id for requester identity.",
+                      file=sys.stderr)
+            owner = saved_owner
+        elif given_owner and given_owner in candidate_ids:
+            owner = given_owner
+            host.save_owner(run, owner)
+        else:
+            owner = ""
+        if is_answer and "--operator-contract" not in forwarded:
+            error, plan = _bridge_match(run, forwarded, given_owner, candidates,
+                                        session_path, sid)
+            if error:
+                return _die(error)
+            if plan:
+                owner = plan["requester"]
+                host.save_owner(run, owner)
+    elif opts["--owner-msg-id"]:
         host.save_owner(run, opts["--owner-msg-id"])
-    if mode == "--interview" and not owner:
+    if mode == "--interview" and not bridge:
+        print(_NO_SESSION_LINE, file=sys.stderr)
+    if mode == "--interview" and not owner and not bridge:
         return _die("--interview needs --owner-msg-id (the Claude Code session's "
                     "own user message id); it is recorded as the run's requester "
                     "identity and is never recovered from an OpenClaw folder")
@@ -152,6 +865,29 @@ def main(argv=None) -> int:
             return _die("--interview needs a driver verb (--next, --answer ID TEXT, "
                         "--complete, --signature ...)")
         driver = host.dept_scripts() / "deck-intake-driver.py"
+        if plan:
+            inbound = _inbound_path(run)
+            snapshot = inbound.read_bytes() if inbound.is_file() else None
+            _write_inbound(run, plan["msg_id"], plan["requester"],
+                           plan["row_text"], plan["time"], plan.get("record_text"))
+            # The driver sees the record's own part (joined for a multi
+            # question), never the helper's claim text.
+            fwd = list(forwarded)
+            for i, tok in enumerate(fwd):
+                if tok in ("--answer", "--sig-answer") and i + 2 < len(fwd):
+                    fwd[i + 2] = plan["part_text"]
+                    break
+            cmd = ([sys.executable, str(driver), "--run-dir", str(run)] + fwd
+                   + ["--owner-msg-id", plan["msg_id"]])
+            rc = subprocess.run(cmd, env=child_env).returncode
+            if rc != 0 and not _entry_stamped(run, plan["qid"], plan["msg_id"], plan["sig"]):
+                if snapshot is None:
+                    inbound.unlink(missing_ok=True)
+                else:
+                    inbound.write_bytes(snapshot)
+            elif plan["reuse"] and plan["qid"] != "defaults_review":
+                _stamp_same_message(run, plan["qid"], plan["msg_id"])
+            return rc
         cmd = [sys.executable, str(driver), "--run-dir", str(run)] + forwarded
         return subprocess.run(cmd, env=child_env).returncode
 
@@ -161,6 +897,10 @@ def main(argv=None) -> int:
     args = list(forwarded)
     if "--run-dir" not in args and not any(a.startswith("--run-dir=") for a in args):
         args = ["--run-dir", str(run)] + args
+    # Name this tree's engine: the workspace link points outside the shim, so the
+    # vendored resolver refuses to find it by itself.
+    if not any(a.split("=", 1)[0] == "--scripts-dir" for a in args):
+        args = ["--scripts-dir", str(host.dept_scripts())] + args
     print(f"presentation-999: vendored dept {host.skill_root()}; run {run}; "
           f"notify file-queue {Path(run) / 'working' / 'outbox.jsonl'}",
           file=sys.stderr, flush=True)
