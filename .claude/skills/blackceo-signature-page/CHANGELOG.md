@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 1.3.53 - 2026-12-25 - 999 synced with onboarding 1.3.53
+
+- Neutral files re-synced from onboarding 3f0f336f7 by `scripts/sync_launch_family_to_999.py`. Onboarding's own entries after 1.3.50 say what each change does.
+
 ## 1.3.50 - 2026-12-25 - 999 synced with onboarding 1.3.50
 
 - Neutral files re-synced from onboarding b99c546b6 by `scripts/sync_launch_family_to_999.py`. Onboarding's own entries after 1.3.48 say what each change does.
