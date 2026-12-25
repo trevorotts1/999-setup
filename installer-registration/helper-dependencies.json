@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T14:47:18Z",
+  "generatedAt": "2026-12-25T22:14:56Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -220,14 +220,14 @@
       "role": "KIE/Suno audio request contract, model selection, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.3.10",
+      "version": "v2.3.11",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/68-kie-audio",
       "installPath": "skills/68-kie-audio",
       "fileCount": 21,
-      "sizeBytes": 262821,
-      "treeSha256": "47d0386d15dc61e0348d0f06cfcde3f67e6c08b5e867f7506722e283df0580ad",
-      "skillMdSha256": "f4ce3000c885bcd51bfc546943c48ecafa7f9a9824e1052b565a9be986954d1f"
+      "sizeBytes": 268446,
+      "treeSha256": "a7e088175b603be3f6f236e06251925ec96aef69a36b3954f147786d7b80c03a",
+      "skillMdSha256": "996cb9af7a7f8c968247f8f2f65b6baff8fd44a64f7650d9b312c0770b8f8f5f"
     },
     {
       "id": "74",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:b200fbed5ee7",
+      "version": "sha256:f89ca4000b07",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 282,
-      "sizeBytes": 2522703,
-      "treeSha256": "b200fbed5ee78cf1539440b7df8ad1c06b95b5fada2e5b436e575b8d1bb9136d",
+      "sizeBytes": 2527980,
+      "treeSha256": "f89ca4000b071b684f15e3d1ff3748b643d848360182ddf02a4a963dda2b0460",
       "skillMdSha256": null,
       "files": [
         {
@@ -1601,12 +1601,12 @@
         {
           "path": "signature_launch_contract/approval-record.schema.json",
           "sourcePath": "shared-utils/signature_launch_contract/approval-record.schema.json",
-          "sha256": "9ba47925e1cc6361836859352d45c2bb1d33bf5ff76613fe121be528f8dfd530"
+          "sha256": "d48782ea3348ac4f0f7012a833b1cdb1e2558572b922c3ca74c4e39076792afc"
         },
         {
           "path": "signature_launch_contract/approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/approval_record.py",
-          "sha256": "608e2ba7649fbfc501c4c7d062ac9119db48ae686467791a9bfbc01411db0e79"
+          "sha256": "196e8e736076018068249cb29e023f8e837504dd7b54f40f4a8c7ee0f513dae5"
         },
         {
           "path": "signature_launch_contract/billing.py",
@@ -1626,7 +1626,7 @@
         {
           "path": "signature_launch_contract/command-center-launch-contract.v2.json",
           "sourcePath": "shared-utils/signature_launch_contract/command-center-launch-contract.v2.json",
-          "sha256": "4932d9d13871b3bd2dc1a021d031a9fc66c7ba88b7a54969d15f0bad409959f3"
+          "sha256": "e21340b767950b29472aa5485580d2e783312858622108286e3d36f6a923177e"
         },
         {
           "path": "signature_launch_contract/fixtures/7figurepreneur.json",
@@ -1666,7 +1666,7 @@
         {
           "path": "signature_launch_contract/tests/test_approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_approval_record.py",
-          "sha256": "cf03be829c4311b58b532755e3c6407225cac690235e3b2cbf94f5d3e22fa22f"
+          "sha256": "e4c7dacaea287c126389428d8a6e246532c8ebfe3c8b7532455ee9095248e700"
         },
         {
           "path": "signature_launch_contract/tests/test_billing.py",
