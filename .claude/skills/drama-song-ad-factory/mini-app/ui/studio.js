@@ -141,6 +141,16 @@ const state = {
   orders: [],
   order: null,          // the project on screen
   questions: [],        // from getQuestions()
+  parts: [],            // U19 — the card's four parts, {n, name}
+  given: {},            // U19 — the confirmed answers of the card, by question id
+  edits: {},            // U19 — what is on the screen and not confirmed yet, by id
+  prices: null,         // U19 — session.prices: the model lists' prices with links
+  pages: {},            // U19 — pasted link -> "reading", "failed", "skipped" or what was found
+  samples: {},          // U19 — sample file -> a promise: is it there?
+  allSounds: false,     // U19 — "Show all 18" was tapped
+  toolsOpen: false,     // U19 — "Which tools?" is open
+  filesOnTheWay: 0,     // U19 — uploads in flight; the answer waits for them
+  fileNames: {},        // U19 — upload id -> the file's own name, for this visit
   visible: [],          // those questions that are on now (shows_when), in card order
   visibleFrom: null,    // the questions list `visible` was built from
   qIndex: 0,            // which question screen
@@ -150,7 +160,9 @@ const state = {
   replies: [],          // what the box replays: option number, or the typed text
   agnesRemembered: "unknown",   // session.agnes_remembered — "yes", "no", "unknown"
   agnesProgress: null,          // session.agnes_progress — the Agnes job's record
+  ownPlanLine: "",              // T04-23 — session.own_plan_line; "" = the own plan is no choice here
   locked: false,
+  editingFromPlan: false, // U20 — a question opened from a plan line returns to the plan
   sending: false,       // Lock it in is in flight — a second tap sends nothing
   orderId: null,        // S75-071 — ONE id for the recap on screen, until accepted
   // U-Z11 — the order a "Continue" on a needs_you order came from. Locking in
@@ -161,6 +173,7 @@ const state = {
   uploadIds: [],
   uploadLines: [],
   delivery: null,
+  episodeAfter: null,   // U59 — the order id of the episode this order goes on from
   sessionFailure: null, // S75-077 — "link" (the service refused the key) or "unreachable"
   // S75-073 — what the project page is showing and what it last drew.
   staleLine: "",        // stale_page_line the service sent with the order, if it sent one
@@ -292,6 +305,366 @@ function shapeScreens(questions, answers, agnesRemembered) {
   return out;
 }
 
+// ── U19 — the 16-question card (questions.json, a `kind` on every question) ──
+// The chat reads the same file with questionnaire.py; the path, the recommended
+// answers and the choice numbers below follow that file's rules, so one order
+// means the same thing in both places. Every word drawn is the file's own.
+//
+//   state.given[id]  what the client CONFIRMED: {n, text, more}
+//   state.edits[id]  what is on the screen and not confirmed yet
+//
+// Both are kept by question id, never by position, so a question that appears
+// or goes away (Permission, Where) cannot move an answer onto another one.
+//
+// On the wire an answer is "<n>. <option text>", or the typed text, and, when
+// it has details, a second line of JSON: the story, the rows, the ticked items.
+const isCard = () => state.questions.some((q) => q && q.kind);
+const byId = (id) => state.questions.find((q) => q.id === id);
+const pickOf = (id) => (state.given[id] ? state.given[id].n : undefined);
+
+const cardNeeds = (q) => {
+  const rule = q.shows_when || {};
+  const met = (c) => (c.in || []).includes(pickOf(c.question));
+  if (rule.any) return rule.any.some(met);
+  if (rule.all) return rule.all.every(met);
+  return true;
+};
+
+/** The questions this client is asked: file order, Permission right after who
+ *  stars and Where right after the shape (questionnaire.path). */
+function cardPath() {
+  const out = [];
+  for (const q of state.questions) {
+    if (q.extra) continue;
+    out.push(q);
+    const extra = { who_stars: "permission", shape: "where" }[q.id];
+    const next = extra && byId(extra);
+    if (next && cardNeeds(next)) out.push(next);
+  }
+  return out;
+}
+
+/** The question as it stands for the answers so far, its choices numbered. */
+function shaped(q) {
+  const tv = pickOf("video_kind") === 2 && q.variants && q.variants.tv;
+  const from = tv || (q.show_all ? { ...q, options: q.show_all.options } : q);
+  return {
+    ...q,
+    question: from.question || q.question,
+    voicesEach: Boolean(tv && tv.per_character),
+    options: (from.options || []).map((o, k) => ({ ...o, n: k + 1 }))
+      // R-VID-6: Ultra is not a choice until the model list holds its price.
+      .filter((o) => !o.requires_price || priced(o.requires_price)),
+  };
+}
+const priced = (level) => Boolean(state.prices && state.prices.quality && state.prices.quality[level]);
+
+/** The web address in what the client typed, as they typed it, or "". */
+export function addressIn(text) {
+  for (const token of String(text || "").split(/[\s,;]+/)) {
+    const word = token.replace(/^[()[\]<>"']+|[()[\]<>"'.!?:]+$/g, "");
+    const marked = /^(https?:\/\/|www\.)/i.test(word) || word.includes("/");
+    // "kids.They love it" is a missing space, not a page.
+    if (word.includes("@") || !(marked || /^[a-z0-9.-]+$/.test(word))) continue;
+    try {
+      const { hostname } = new URL(/^https?:\/\//i.test(word) ? word : `https://${word}`);
+      if (/\.[a-z][a-z0-9-]+$/.test(hostname)) return word;
+    } catch { /* not an address */ }
+  }
+  return "";
+}
+
+const typedIn = (id) => (state.given[id] && state.given[id].text) || "";
+const pageLink = () => addressIn(typedIn("offer")) || addressIn(typedIn("link"));
+const pageFacts = () => {
+  const read = state.pages[pageLink()];
+  return read && typeof read === "object" ? read : {};
+};
+const lengthChosen = () => {
+  const q = byId("length");
+  return ((q && q.options[pickOf("length") - 1]) || {}).seconds || null;
+};
+
+/** The recommended answer, or null when only the client can give one
+ *  (questionnaire.recommended_answer). */
+function recommended(q) {
+  const { options } = shaped(q);
+  const choose = (n) => {
+    const o = options.find((x) => x.n === n);
+    return o ? { n, text: o.text } : null;
+  };
+  if (q.no_recommended_answer) return null;
+  if (q.kind === "two-part") {
+    return { more: { items: options.filter((o) => o.recommended).map((o) => o.text), spend: "recommended" } };
+  }
+  if (q.recommended_from === "link") return { text: addressIn(typedIn("offer")) || q.fallback_recommendation };
+  if (q.kind === "text") return pageFacts().audience ? { text: pageFacts().audience } : null;
+  if (q.recommended_from === "page") {
+    const wanted = String(pageFacts().action || (pageFacts().has_price ? "buy now" : "")).toLowerCase();
+    return choose((options.find((o) => o.text.toLowerCase() === wanted) || { n: 1 }).n);
+  }
+  if (q.recommended_by_length_s) {
+    const n = q.recommended_by_length_s[lengthChosen()];
+    if (n) return choose(n);
+  }
+  const tv = pickOf("video_kind") === 2;
+  if (q.character_hints && !tv) {
+    const first = ((state.given.characters || {}).more || {}).rows || [];
+    const words = ` ${Object.values(first[0] || {}).join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+    const [woman, man] = ["woman", "man"].map((who) => q.character_hints[who].some((w) => words.includes(` ${w} `)));
+    if (woman || man) return choose(woman && man ? 3 : woman ? 1 : 2);
+  }
+  if (q.recommended_fallback) return choose(q.recommended_fallback[tv ? "tv" : "music"]);
+  const flagged = options.find((o) => o.recommended);
+  return flagged ? choose(flagged.n) : null;
+}
+
+/** What is on the screen for this question: what the client changed, else what
+ *  they confirmed before, else the recommended answer, already picked. */
+function editOf(q) {
+  const edit = state.edits[q.id];
+  if (edit && (edit.n == null || offers(q, edit))) return edit;
+  return (fits(q) && state.given[q.id]) || recommended(q) || {};
+}
+function touch(q, change) { state.edits[q.id] = { ...editOf(q), ...change }; }
+function touchMore(q, change) { touch(q, { more: { ...(editOf(q).more || {}), ...change } }); }
+
+/** A confirmed choice still counts only while the card offers it: a TV drama's
+ *  "Hopeful" is not an answer to a music video's sound. It is kept, not wiped,
+ *  so going back to the first choice brings it back. */
+const fits = (q) => Boolean(state.given[q.id]) && offers(q, state.given[q.id]);
+const offers = (q, a) => q.kind === "text" || q.kind === "two-part"
+  || shaped(q).options.some((o) => o.n === a.n && o.text === a.text);
+
+const starsThemselves = () => {
+  const row = (byId("characters") || {}).rows || {};
+  return ((row.star_fills_row_one_when || {}).who_stars || []).includes(pickOf("who_stars"));
+};
+
+/** The answer to keep: the pick, and only those details that belong to it. */
+function finished(q, edit) {
+  if (q.kind === "text") return { text: String(edit.text || "").trim() };
+  const option = shaped(q).options.find((o) => o.n === edit.n);
+  if (q.kind !== "two-part" && !option) return null;
+  const had = edit.more || {};
+  const more = {};
+  const keep = (name, value) => { if (value && (value.length || !Array.isArray(value))) more[name] = value; };
+  if (q.id === "story_source" && edit.n > 1) keep("story", String(had.story || "").trim());
+  if (q.id === "story_source") keep("episode_after", state.episodeAfter);
+  if (q.upload) keep(q.upload.id, had[q.upload.id]);
+  if (q.star_upload && q.star_upload.shows_for_options.includes(edit.n)) keep(q.star_upload.id, had[q.star_upload.id]);
+  if (q.rows) {
+    const rows = (had.rows || []).slice(0, edit.n).map(({ name, about, photo }) => (
+      { name: String(name || "").trim(), about: String(about || "").trim(), ...(photo ? { photo } : {}) }));
+    if (rows.some((row) => Object.values(row).some(Boolean))) more.rows = rows;
+  }
+  if (shaped(q).voicesEach) more.voices = voicesOf(edit);
+  if (q.quick_test && had.quick_test && had.quick_test.on) more.quick_test = had.quick_test;
+  if (q.which_tools && had.tools && Object.keys(had.tools).length) more.tools = had.tools;
+  if (q.id === "checkpoints" && edit.n === 4) more.show = had.show || STAGES;
+  if (q.kind === "two-part") Object.assign(more, { items: had.items || [], spend: had.spend || "recommended" });
+  return { ...(option ? { n: option.n, text: option.text } : {}), ...(Object.keys(more).length ? { more } : {}) };
+}
+const STAGES = ["script", "sound", "pictures"];
+const peopleCount = () => pickOf("characters") || 2;
+const voicesOf = (edit) => Array.from({ length: peopleCount() }, (_, k) =>
+  ((edit.more || {}).voices || [])[k] || (k === 0 && edit.n) || 1);
+
+function cardReply(q) {
+  if (!fits(q)) return "";
+  const a = state.given[q.id];
+  const shown = recommended(q);
+  const head = q.kind === "text" ? a.text
+    : q.kind !== "two-part" ? `${a.n}. ${a.text}`
+      : JSON.stringify(a.more) === JSON.stringify(shown.more) ? "Leave as shown" : "Changed";
+  return a.more ? `${head}\n${JSON.stringify(a.more)}` : head;
+}
+
+/** One reply back into an answer; null when this card no longer offers it. */
+function answerFrom(q, reply) {
+  if (q.kind === "text") return { text: reply };
+  const [head, ...rest] = reply.split("\n");
+  let more;
+  try { more = rest.length ? JSON.parse(rest.join("\n")) : undefined; } catch { return null; }
+  if (q.kind === "two-part") return more ? { more } : null;
+  // A video maker that is no choice any more goes back to the quality above it.
+  const { video_maker: maker, ...tools } = (more && more.tools) || {};
+  if (q.which_tools && maker && !videoMakers(q).some((c) => c.id === maker)) more = { ...more, tools };
+  const at = OPTION_REPLY.exec(head);
+  const o = at && shaped(q).options.find((x) => x.n === Number(at[1]) && x.text === at[2].trim());
+  return o ? { n: o.n, text: o.text, ...(more ? { more } : {}) } : null;
+}
+
+/** Saved answers, replayed one by one through the path they were given on. A
+ *  blank is a question still open. The first answer this card never offered
+ *  means it was given on another card: positions after it say nothing, so they
+ *  are asked again. An order names its questions (`ids`), so nothing shifts. */
+function hydrateCard(replies, ids) {
+  state.given = {};
+  state.edits = {};
+  for (const [k, reply] of (replies || []).entries()) {
+    const q = ids ? byId(ids[k]) : cardPath()[k];
+    if (!q || !reply) continue;
+    const answer = answerFrom(q, String(reply));
+    if (answer) state.given[q.id] = answer;
+    else if (!ids) break;
+  }
+  state.episodeAfter = ((state.given.story_source || {}).more || {}).episode_after || state.episodeAfter;
+  state.visible = cardPath();
+  state.visibleFrom = state.questions;
+  state.uploadIds = cardFiles();
+}
+
+/** Every file the confirmed answers name; the order sends exactly these. */
+function cardFiles(answerTo = (id) => state.given[id]) {
+  const named = ["who_stars", "characters"].flatMap((id) => {
+    const more = (answerTo(id) || {}).more || {};
+    return [...(more.product_photos || []), ...(more.star_photos || []), ...(more.rows || []).map((r) => r && r.photo)];
+  });
+  return [...new Set(named.filter(Boolean))];
+}
+/** The same, with what is on the screen now: what the next file is counted by. */
+const filesNow = () => cardFiles((id) => (byId(id) ? finished(byId(id), editOf(byId(id))) : null));
+
+// ── R-PRICE-1 — the price line, from the model list's prices and nothing else ─
+// (clip seconds x price for the size + pictures x price + song requests +
+// timings + the voice split) + 15 percent for remakes. The service sends the
+// prices, each with the link it came from; one without either is left out of
+// the sum and NAMED.
+const REMAKES = 0.15;
+const SONGS = 3;            // three songs to pick from, each with its word times
+const cents = (usd) => Math.round(usd * 100 + 1e-6) / 100;
+
+/** plan: {seconds, shapes, quality, pictures, tv, music} */
+export function estimate(prices, plan) {
+  const list = prices || {};
+  const level = (list.quality || {})[plan.quality] || {};
+  const left = [];
+  let usd = 0;
+  const add = (row, count, name) => {
+    if (!count) return;
+    if (row && row.usd > 0 && row.source_url) usd += row.usd * count;
+    else left.push(name);
+  };
+  add(level.second, plan.seconds * plan.shapes * (level.takes || 1), "video clips");
+  const noVideo = left.length > 0;
+  add(list.picture, plan.pictures, "pictures");
+  if (plan.tv) {
+    if (plan.music) add(list.song, 1, "music");
+    left.push("voices");    // the model list has no price for spoken lines
+  } else {
+    add(list.song, Math.ceil(SONGS / ((list.song || {}).takes_per_request || 1)), "songs");
+    add(list.timing, SONGS, "word times");
+    add(list.split, 1, "the voice split");
+  }
+  // The clips are most of the cost. A total without them would read as the
+  // price of the video, so there is no number at all until they are priced.
+  return { usd: noVideo || !usd ? null : cents(usd * (1 + REMAKES)), left };
+}
+
+const listed = (names) => (names.length > 1
+  ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join(""));
+
+/** "about $6.40, plus pictures" */
+export function priceWords({ usd, left }, after = "") {
+  if (usd == null) return `no price yet for ${listed(left)}`;
+  return `about $${usd.toFixed(2)}${after}${left.length ? `, plus ${listed(left)}` : ""}`;
+}
+
+/** The plan priced now. `change` is the choice being looked at. The picture
+ *  count is planner.py's own floor: a face and a body for each person, the
+ *  places, the product and one style picture. One place for every 45 seconds
+ *  is a start value; it gives the planner's worked examples (8 and 12). The next
+ *  episode has its pictures: only somebody or some place new costs one. */
+function planNow(change = {}) {
+  const tools = ((state.given.quality || {}).more || {}).tools || {};
+  const now = {
+    seconds: lengthChosen(),
+    shapes: pickOf("shape") === 3 ? 2 : 1,
+    quality: tools.video_maker || LEVELS[(pickOf("quality") || 1) - 1],
+    otherPictures: Boolean(tools.picture_maker),
+    tv: pickOf("video_kind") === 2,
+    music: !(pickOf("video_kind") === 2 && pickOf("sound") === 6),
+    ...change,
+  };
+  return { ...now, pictures: state.episodeAfter ? 0 : 2 * peopleCount() + Math.ceil(now.seconds / 45) + 1 + 1 };
+}
+const LEVELS = ["best", "lower-cost", "ultra"];
+/** The list prices the recommended picture maker; another one is "plus pictures". */
+const priceOf = (plan) => estimate(plan.otherPictures ? { ...state.prices, picture: null } : state.prices, plan);
+
+/** The hint on a choice that changes the cost, or "". */
+function hintFor(q, o) {
+  const edit = editOf(q);
+  const tools = (edit.more || {}).tools || {};
+  if (!o.price_hint) return "";
+  if (q.id === "length") return priceWords(priceOf(planNow({ seconds: o.seconds })));
+  if (!lengthChosen()) return "";
+  if (q.id === "shape") {
+    const one = priceOf(planNow({ shapes: 1 }));
+    if (o.n !== 3 || one.usd == null) return priceWords(one);
+    return `about $${cents(priceOf(planNow({ shapes: 2 })).usd - one.usd).toFixed(2)} more`;
+  }
+  return priceWords(priceOf(planNow({ quality: LEVELS[o.n - 1], otherPictures: Boolean(tools.picture_maker) })));
+}
+
+function quickTestWords(q, seconds) {
+  const edit = editOf(q);
+  const { test } = ((state.prices || {}).quality || {})[LEVELS[(edit.n || 1) - 1]] || {};
+  return test ? `about $${cents(test.usd * seconds).toFixed(2)}` : "no price yet for video clips";
+}
+
+/** The running line: what the answers so far come to. Nothing before a length. */
+function runningPrice() {
+  return lengthChosen() ? priceWords(priceOf(planNow()), " so far") : "";
+}
+
+/** The limit the client is shown: the estimate plus 25 percent. */
+function limitShown(q) {
+  const part = (q.parts || []).find((p) => p.type === "money") || {};
+  const { usd } = lengthChosen() ? priceOf(planNow()) : {};
+  return usd == null ? null : cents(usd * part.recommended_multiplier);
+}
+
+// ── R-UI-2 — paste a link and three answers fill in ──────────────────────────
+const COULD_NOT_READ = "We could not read that page. No problem - just type it.";
+const FILLED_FROM_PAGE = ["link", "audience", "action"];
+/** The client is promised 20 seconds. The service gives up at 17; this is for
+ *  a service that never answers at all. */
+const READ_LIMIT_MS = 19000;
+
+function readTheirPage(link) {
+  state.pages[link] = "reading";
+  const settle = (found) => {
+    if (state.pages[link] !== "reading") return;   // too late, or "type it myself"
+    state.pages[link] = found;
+    announce(found === "failed" ? COULD_NOT_READ : "We read your page. Keep these answers or change them.");
+    if (state.page === "questions") render();
+  };
+  const stop = new AbortController();
+  const timer = setTimeout(() => { settle("failed"); stop.abort(); }, READ_LIMIT_MS);
+  fetch("/api/studio/read-page", {
+    method: "POST",
+    redirect: "error",   // a followed redirect would carry the key to another address
+    headers: { "Content-Type": "application/json", "x-ds-key": readHash().key },
+    body: JSON.stringify({ url: link, choices: (byId("action") || { options: [] }).options.map((o) => o.text) }),
+    signal: stop.signal,
+  })
+    .then(async (res) => (res.ok ? await res.json() : "failed"))
+    .catch(() => "failed")
+    .then((found) => { clearTimeout(timer); settle(found); });
+}
+
+function pageReading(link) {
+  return [
+    el("h1", { text: "Reading your page ..." }),
+    el("p", { text: "This takes 20 seconds at most. Then the next three answers are filled in for you to check." }),
+    el("div", { class: "actions" }, [
+      secondary("I will type it myself", () => { state.pages[link] = "skipped"; render(); }),
+    ]),
+  ];
+}
+
 // The list rebuilt from the answers so far: the same walk `intake_card.
 // conversation()` takes, reply by reply, so a saved draft replays identically.
 export function visibleScreens(questions, replies = [], agnesRemembered = "unknown") {
@@ -381,6 +754,7 @@ function personalLink() {
 function setPage(id) {
   state.page = id;
   state.note = "";
+  if (id !== "questions") state.editingFromPlan = false;
   render();
   const { key } = readHash();
   const params = new URLSearchParams();
@@ -417,7 +791,8 @@ function renderProgress() {
   let label = `Step ${idx + 1} of ${PAGES.length}`;
   if (state.page === "questions") {
     const list = screens();
-    if (list.length) label = `Question ${Math.min(state.qIndex + 1, list.length)} of ${list.length}`;
+    const q = list[Math.min(state.qIndex, list.length - 1)];
+    if (list.length) label = `Question ${asked(q).indexOf(q) + 1} of ${asked(q).length}`;
   }
   document.getElementById("step-label").textContent = label;
 }
@@ -435,6 +810,7 @@ async function loadQuestions() {
     const out = await svc().getQuestions();
     const list = out && Array.isArray(out.questions) ? out.questions : [];
     state.questions = list;
+    state.parts = (out && out.parts) || [];
     if (!list.length) announce("The questions are not available right now. Nothing was lost — try again.");
   } catch (err) {
     announce(serviceMessage(err));
@@ -475,7 +851,8 @@ export function questionLabel(question) {
   return String((question && question.question) || "").trim().replace(SAMPLE_SENTENCE, "").trim();
 }
 
-function hydrateReplies(replies) {
+function hydrateReplies(replies, ids) {
+  if (isCard()) { hydrateCard(replies, ids); return; }
   // The list is rebuilt from these replies (SPEC B1), so every index below is
   // an index into the list on display, never into the whole export.
   const list = visibleScreens(state.questions, replies || [], state.agnesRemembered);
@@ -531,6 +908,7 @@ export function answerReply(question, pick, typedText) {
 
 function replyFor(i) {
   const q = state.visible[i];
+  if (q && q.kind) return cardReply(q);
   if (isTypedScreen(q)) return String(state.texts[i] || "").trim();
   return answerReply(q, state.picks[i], state.texts[i]);
 }
@@ -543,8 +921,14 @@ const currentReplies = () => state.visible.map((_, i) => replyFor(i));
  *  reads only the ids it knows the brief by. */
 const currentReplyIds = () => [...state.visible.map((q) => String((q && q.id) || "")), ""];
 
+/** The questions asked one after the other: all of them, or for the next episode
+ *  (R-SER-1) the two that are new, and one this card has no answer to any more. */
+const EPISODE_ASKS = ["story_source", "length"];
+const asked = (q) => (state.episodeAfter && !state.editingFromPlan
+  ? state.visible.filter((x) => x === q || EPISODE_ASKS.includes(x.id)) : state.visible);
+
 function firstUnanswered() {
-  for (let i = 0; i < state.visible.length; i++) if (!replyFor(i)) return i;
+  for (let i = 0; i < state.visible.length; i++) if (!replyFor(i) || onHold(state.visible[i])) return i;
   return state.visible.length;
 }
 
@@ -604,14 +988,19 @@ async function advance() {
   render();
 }
 
-async function startOrder() {
+async function startOrder({ fresh = false } = {}) {
   // A new order starts from nothing of the last one — its photos included.
   state.continueFrom = null;
+  state.editingFromPlan = false;
   state.uploadIds = [];
   state.uploadLines = [];
   await loadQuestions();
   if (!state.questions.length) { render(); return; }
+  // The last order went out from this page: the next one starts empty.
+  if (state.locked && isCard()) { state.locked = false; state.replies = []; state.episodeAfter = null; }
   hydrateReplies(state.replies);
+  // A half-done next episode opens again from Questions; a new video is not one.
+  if (fresh && state.episodeAfter) { state.episodeAfter = null; hydrateReplies([]); }
   state.replies = currentReplies();
   const next = firstUnanswered();
   if (next >= state.visible.length) { setPage("recap"); return; }
@@ -649,7 +1038,7 @@ function pageHome() {
   nodes.push(el("div", { class: "card" }, [
     el("h2", { text: "Start a drama video" }),
     el("p", { text: "Answer the studio's questions one screen at a time. Your answers save as you go, so you can close this page and come back." }),
-    el("div", { class: "actions" }, [primary("Order a new video", () => startOrder())]),
+    el("div", { class: "actions" }, [primary("Order a new video", () => startOrder({ fresh: true }))]),
   ]));
 
   if (state.optionLine) {
@@ -692,16 +1081,24 @@ function projectList() {
 
 /** U-Z08 — the PHOTOS screen's uploader, under its text box. Each file goes
  *  straight to the studio and its id is kept for the order; every accepted file
- *  leaves a line "Added: <name>" so the client sees what the studio has. */
-function photoUploadBox() {
+ *  leaves a line "Added: <name>" so the client sees what the studio has.
+ *  U19 — a box on the 16-question card gives its own words, how many files it
+ *  takes, the ids it `held()` already and where to `keep` the next one. */
+const MOST_FILES = 10;      // the service's own limit on one order
+function photoUploadBox({ id = "add-photo", label: words = "Add a photo, logo or voice note", max = MOST_FILES,
+  accept = ".jpg,.jpeg,.png,.heic,.webp,.mp3,.m4a,.wav,.mp4,.mov", held = null, keep = null } = {}) {
   const wrap = el("div", { class: "panel" });
-  const label = el("label", { for: "add-photo", text: "Add a photo, logo or voice note" });
-  const input = el("input", { id: "add-photo", type: "file", accept: ".jpg,.jpeg,.png,.heic,.webp,.mp3,.m4a,.wav,.mp4,.mov" });
+  const label = el("label", { for: id, text: words });
+  const input = el("input", { id, type: "file", accept });
+  input.multiple = Boolean(keep) && max > 1;
+  input.disabled = Boolean(keep && state.filesOnTheWay);
   const added = el("ul", { class: "upload-list" });
-  for (const text of state.uploadLines) added.append(el("li", { text }));
+  const lines = held ? held().map((one) => `Added: ${state.fileNames[one] || "your picture"}`) : state.uploadLines;
+  for (const text of lines) added.append(el("li", { text }));
   input.addEventListener("change", async () => {
     const files = [...(input.files || [])];
     if (!files.length) return;
+    if (keep) { await keepPictures(files, { id, max, held, keep }); return; }
     input.disabled = true;
     try {
       for (const file of files) {
@@ -726,6 +1123,30 @@ function photoUploadBox() {
   return wrap;
 }
 
+/** U19 — send the card's pictures. The answer cannot be confirmed while one is
+ *  on its way, so a quick tap on Next never leaves a picture behind. */
+async function keepPictures(files, { id, max, held, keep }) {
+  let said = "";
+  state.filesOnTheWay += 1;
+  redraw(id);
+  announce("Adding your picture ...");
+  for (const file of files) {
+    if (max > 1 && held().length >= max) { said = `This box holds ${max} pictures.`; break; }
+    if (filesNow().length >= MOST_FILES) { said = `One order holds ${MOST_FILES} files.`; break; }
+    try {
+      const { upload_id: got } = await sendFile(file, readHash().key);
+      state.fileNames[got] = file.name;
+      keep(got);
+      said = `Added: ${file.name}`;
+    } catch (err) {
+      said = err && err.message ? err.message : "That file could not be added. Please try again.";
+    }
+  }
+  state.filesOnTheWay -= 1;
+  if (state.page === "questions") redraw(id);
+  announce(said);
+}
+
 function answerBox(value, onInput, question) {
   const wrap = el("div", {});
   const id = "q-answer";
@@ -746,6 +1167,418 @@ function answerBox(value, onInput, question) {
   return wrap;
 }
 
+// ── U19 — one question of the card, on the screen ───────────────────────────
+/** Draw the page again and leave the focus on the control just used. */
+function redraw(id) {
+  const at = globalThis.scrollY;
+  render();
+  const control = document.getElementById(id);
+  if (control) control.focus();
+  if (globalThis.scrollTo) globalThis.scrollTo(0, at);
+}
+
+/** R-UI-4 — a picture for a look, a player for a sound or a voice, and only
+ *  when the file is in the sample folder: samples/<question>/<choice>.jpg|.mp3.
+ *  It is asked for once and stays hidden until it is there, so with no file the
+ *  choice is words only. (An iPhone loads no sound before a tap, so waiting for
+ *  the player itself to load would hide every sound on it.) */
+function sampleOf(q, option) {
+  const picture = q.id === "look";
+  if (!picture && q.id !== "sound" && q.id !== "voice") return null;
+  const name = option.text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const src = `/samples/${q.id}/${name}.${picture ? "jpg" : "mp3"}`;
+  const node = picture
+    ? el("img", { class: "sample", alt: `Sample of ${option.text}` })
+    : el("audio", { class: "sample", controls: true, preload: "metadata", "aria-label": `Sample of ${option.text}` });
+  node.hidden = true;
+  state.samples[src] ||= fetch(src).then((res) => res.ok, () => false);
+  state.samples[src].then((there) => {
+    if (!there) return;
+    node.setAttribute("src", src);
+    node.hidden = false;
+  });
+  return node;
+}
+
+/** A group of choices, one to pick. `price` gives the words beside a choice. */
+function choiceRows(q, { name = q.id, options, picked, best, price = () => "", pick }) {
+  return options.flatMap((o) => {
+    const id = `q-${name}-${o.n}`;
+    const input = el("input", { id, type: "radio", name: `q-${name}`, value: String(o.n) });
+    if (o.n === picked) input.checked = true;
+    input.addEventListener("change", () => { pick(o); redraw(id); });
+    const cost = price(o);
+    return [el("label", { class: "option", for: id }, [
+      input,
+      el("span", {}, [
+        el("span", { class: "label", text: o.text }),
+        o.n === best ? el("span", { class: "tag hint", text: " Recommended" }) : null,
+        o.detail ? el("span", { class: "hint", text: ` ${o.detail}` }) : null,
+        cost ? el("span", { class: "hint price", text: ` ${cost}` }) : null,
+      ].filter(Boolean)),
+    ]), sampleOf(q, o)].filter(Boolean);
+  });
+}
+
+function tickRow(id, text, { on, locked = false, detail = "", best = false }, change) {
+  const input = el("input", { id, type: "checkbox" });
+  input.checked = Boolean(on);
+  input.disabled = locked;
+  input.addEventListener("change", () => { change(Boolean(input.checked)); redraw(id); });
+  return el("label", { class: "option", for: id }, [input, el("span", {}, [
+    el("span", { class: "label", text }),
+    best ? el("span", { class: "tag hint", text: " Recommended" }) : null,
+    detail ? el("span", { class: "hint", text: ` ${detail}` }) : null,
+  ].filter(Boolean))]);
+}
+
+/** A labelled box. Typing never redraws the page. */
+function typeRow(id, words, value, change, { lines = 1, placeholder = null } = {}) {
+  const box = lines > 1
+    ? el("textarea", { id, rows: String(lines), autocomplete: "off", placeholder })
+    : el("input", { id, type: "text", autocomplete: "off", placeholder });
+  box.value = value;
+  box.addEventListener("input", () => change(box.value));
+  return [el("label", { for: id, text: words }), box];
+}
+
+// The browser's own speech-to-text. A browser without it gets no button, and
+// leaving the screen always stops the microphone.
+let listening = null;
+function stopListening() {
+  if (listening) listening.stop();
+  listening = null;
+}
+function microphone(box, change) {
+  const Listener = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  if (!Listener) return null;
+  const button = secondary("Speak instead of typing", () => {
+    if (listening) { stopListening(); return; }
+    const ear = new Listener();
+    ear.continuous = true;
+    ear.onresult = (event) => {
+      for (let k = event.resultIndex; k < event.results.length; k += 1) {
+        box.value = `${box.value} ${event.results[k][0].transcript.trim()}`.trim();
+      }
+      change(box.value);
+    };
+    ear.onerror = () => announce("The microphone did not work. You can type it instead.");
+    ear.onend = () => {
+      if (listening === ear) listening = null;
+      button.textContent = "Speak instead of typing";
+      button.setAttribute("aria-pressed", "false");
+    };
+    listening = ear;
+    button.textContent = "Stop listening";
+    button.setAttribute("aria-pressed", "true");
+    ear.start();
+  });
+  button.setAttribute("aria-pressed", "false");
+  return button;
+}
+
+function storyBox(q, edit, light) {
+  const script = edit.n === 5;
+  const change = (value) => { touchMore(q, { story: value }); light(); };
+  const [label, box] = typeRow("story", script ? "Paste your script here" : "Tell it here, in your own words",
+    (edit.more || {}).story || "", change, { lines: 8 });
+  if (!script) return [label, box, microphone(box, change)];
+  // The studio stores pictures, sound and video only, so a script file is read
+  // here and its words go in the box, where the client can see and fix them.
+  const input = el("input", { id: "script-file", type: "file", accept: ".txt,.md" });
+  input.addEventListener("change", async () => {
+    const [file] = input.files || [];
+    if (!file) return;
+    if (!/\.(txt|md)$/i.test(file.name)) {
+      announce("That file is not plain text. Open it, copy the words and paste them in the box.");
+      return;
+    }
+    box.value = await file.text();
+    change(box.value);
+    announce(`Added: ${file.name}`);
+  });
+  return [label, box, el("label", { for: "script-file", text: "Or pick a text file" }), input];
+}
+
+/** The picture box under a question; the ids it holds live in that answer. */
+function pictureBox(q, { id, label, max }, held, keep) {
+  return photoUploadBox({
+    id: `add-${id}`, label: `${label} (up to ${max})`, max, held, keep, accept: ".jpg,.jpeg,.png,.heic,.webp",
+  });
+}
+
+function peopleRows(q, edit) {
+  const rows = () => (editOf(q).more || {}).rows || [];
+  return Array.from({ length: edit.n || 0 }, (_, k) => {
+    const row = rows()[k] || {};
+    const star = k === 0 && starsThemselves();
+    const set = (change) => {
+      const all = Array.from({ length: Math.max(edit.n, rows().length) }, (__, j) => ({ ...(rows()[j] || {}) }));
+      Object.assign(all[k], change);
+      touchMore(q, { rows: all });
+    };
+    return el("div", { class: "panel person" }, [
+      el("p", { class: "label", text: star ? "Person 1 - your star. Their photos are already added." : `Person ${k + 1}` }),
+      ...typeRow(`person-${k + 1}-name`, "Name", row.name || "", (name) => set({ name })),
+      ...typeRow(`person-${k + 1}-about`, "A few words about them", row.about || "", (about) => set({ about }),
+        { placeholder: "34, tired but hopeful" }),
+      star ? null : pictureBox(q, { id: `person-${k + 1}-photo`, label: "Add a photo", max: 1 },
+        () => [(rows()[k] || {}).photo].filter(Boolean), (photo) => set({ photo })),
+    ].filter(Boolean));
+  });
+}
+
+function quickTest(q, edit) {
+  const test = (edit.more || {}).quick_test || { on: false };
+  const set = (change) => touchMore(q, { quick_test: { on: true, seconds: q.quick_test.sizes[0].seconds, ...test, ...change } });
+  const sizes = q.quick_test.sizes.map((s) => ({ n: s.seconds, text: s.text }));
+  return [
+    tickRow("quick-test", q.quick_test.label, { on: test.on, detail: "We show you a short one and ask before the full video." }, (on) => set({ on })),
+    ...(test.on ? choiceRows(q, {
+      name: "quick-test-size", options: sizes, picked: test.seconds,
+      price: (o) => quickTestWords(q, o.n), pick: (o) => set({ seconds: o.n }),
+    }) : []),
+  ];
+}
+
+/** The video makers this client may pick: Ultra with its price, their own plan
+ *  only where it is set up and its model-list entry is complete (T04-23). */
+const videoMakers = (q) => q.which_tools.video_maker.choices.filter((c) =>
+  (!c.shown_when_own_plan || state.ownPlanLine) && (!c.shown_when_priced || priced(c.shown_when_priced)));
+
+/** "Which tools?" — nothing in it has to be touched.
+ *  shortcut: the service is not told which other writing helpers answered, so
+ *  those choices are not offered here; draw them when the session carries that. */
+function whichTools(q, edit) {
+  const tools = (edit.more || {}).tools || {};
+  const { label, video_maker: video, writing_helper: writing, picture_maker: pictures, note } = q.which_tools;
+  const group = (name, part, choices, picked, pick) => [
+    el("p", { class: "label", text: part.heading }),
+    ...choiceRows(q, {
+      name, picked, pick: (o) => pick(o.id),
+      options: choices.map((c) => ({ ...c, n: c.id, text: c.recommended ? `${c.text} (recommended)` : c.text })),
+    }),
+  ];
+  const set = (name, value) => {
+    const { [name]: _, ...rest } = tools;
+    touchMore(q, { tools: value ? { ...rest, [name]: value } : rest });
+  };
+  const box = el("details", { open: state.toolsOpen }, [
+    el("summary", { text: label }),
+    el("p", { class: "hint muted", text: note }),
+    ...group("video-maker", video, videoMakers(q),
+      tools.video_maker || LEVELS[edit.n - 1], (id) => {
+        const level = LEVELS.indexOf(id);
+        if (level >= 0) touch(q, { n: level + 1, text: shaped(q).options.find((o) => o.n === level + 1).text });
+        set("video_maker", level >= 0 ? null : id);
+      }),
+    ...group("picture-maker", pictures, pictures.choices,
+      tools.picture_maker || pictures.choices.find((c) => c.recommended).id,
+      (id) => set("picture_maker", pictures.choices.find((c) => c.id === id).recommended ? null : id)),
+    el("p", { class: "label", text: writing.heading }),
+    el("p", { class: "hint", text: `${writing.fastest.text}. ${writing.fastest.detail}` }),
+  ]);
+  box.addEventListener("toggle", () => { state.toolsOpen = Boolean(box.open); });
+  return box;
+}
+
+function whatYouGet(q, edit, light) {
+  const more = edit.more || {};
+  const [ticks, money] = q.parts;
+  const limit = limitShown(q);
+  const shown = limit == null ? "" : `$${limit.toFixed(2)}`;
+  const value = edit.typedLimit != null ? edit.typedLimit
+    : typeof more.spend === "number" ? `$${more.spend.toFixed(2)}` : shown;
+  const change = (typed) => {
+    const amount = /^\$?\s*(\d{1,6}(?:\.\d{1,2})?)$/.exec(typed.trim().replace(/,/g, ""));
+    // null = not an amount: Next stays dark until it is one or the box is empty.
+    const spend = !typed.trim() || typed.trim() === shown ? "recommended" : amount && Number(amount[1]) > 0 ? Number(amount[1]) : null;
+    touch(q, { typedLimit: typed, more: { ...(editOf(q).more || {}), spend } });
+    light();
+  };
+  return [
+    el("p", { class: "label", text: ticks.label }),
+    ...q.options.map((o, k) => tickRow(`get-${k + 1}`, o.text,
+      { on: (more.items || []).includes(o.text), locked: o.locked, detail: o.detail, best: o.recommended },
+      (on) => touchMore(q, {
+        items: q.options.map((x) => x.text).filter((t) => (t === o.text ? on : (more.items || []).includes(t))),
+      }))),
+    ...typeRow("spend", money.label, value, change),
+    el("p", { class: "hint muted", text: limit == null
+      ? "There is no price yet to work a limit out from. Type one, or leave it empty and we will ask you before we spend."
+      : money.note }),
+  ];
+}
+
+const wordCount = (text) => String(text || "").trim().split(/\s+/).filter(Boolean).length;
+
+/** Is there an answer to go on with? With nothing recommended, three words are
+ *  one, and so is the page link itself. */
+function canGoOn(q) {
+  const edit = editOf(q);
+  if (state.filesOnTheWay) return false;
+  if (q.kind === "text") {
+    return wordCount(edit.text) >= (recommended(q) ? 1 : 3) || (q.id === "offer" && Boolean(addressIn(edit.text)));
+  }
+  return q.kind === "two-part" ? (edit.more || {}).spend !== null : Boolean(finished(q, edit));
+}
+
+/** The service's own limits (page-api.js): a plain answer, one with details. */
+const LONGEST = { plain: 2000, detailed: 20000 };
+
+async function confirmAnswer(q, edit) {
+  const before = state.given[q.id];
+  state.given[q.id] = finished(q, edit);
+  const over = cardReply(q).length - (state.given[q.id].more ? LONGEST.detailed : LONGEST.plain);
+  if (over > 0) {
+    if (before) state.given[q.id] = before; else delete state.given[q.id];
+    state.note = `That is ${over} letters too long to save. Make it a little shorter.`;
+    announce(state.note);
+    render();
+    return;
+  }
+  state.edits[q.id] = edit;
+  state.note = "";
+  state.visible = cardPath();
+  state.replies = currentReplies();
+  state.uploadIds = cardFiles();
+  await saveDraft();
+  if (onHold(q)) {
+    state.note = "Your order is saved. Nothing starts until you have this person's OK.";
+    announce(state.note);
+    render();
+    return;
+  }
+  // U20 — a question opened from a plan line comes back to the plan with the
+  // new answer, instead of walking on through the questions it did not open.
+  if (state.editingFromPlan) { setPage("recap"); return; }
+  const next = state.episodeAfter ? firstUnanswered() : state.visible.indexOf(q) + 1;
+  if (next >= state.visible.length) { setPage("recap"); return; }
+  state.qIndex = next;
+  render();
+}
+
+/** "Not yet" keeps the order saved and starts nothing, so it is never done. */
+const onHold = (q) => Boolean(q && q.not_yet_stops && state.given[q.id] && state.given[q.id].n === 2);
+
+function pageCard(list) {
+  const i = Math.min(state.qIndex, list.length - 1);
+  const q = list[i];
+  const link = pageLink();
+  const waitsForPage = FILLED_FROM_PAGE.includes(q.id) && !fits(q);
+  if (waitsForPage && link && state.pages[link] === undefined) readTheirPage(link);
+  if (waitsForPage && state.pages[link] === "reading") return pageReading(link);
+
+  const now = shaped(q);
+  const edit = editOf(q);
+  const best = recommended(q);
+  const asks = asked(q);
+  const before = asks[asks.indexOf(q) - 1];
+  const next = primary(q === asks[asks.length - 1] ? "Read the recap" : "Next", () => confirmAnswer(q, editOf(q)));
+  const light = () => { next.disabled = !canGoOn(q); };
+  const pick = (o) => touch(q, { n: o.n, text: o.text });
+
+  const body = [];
+  if (q.kind === "text") {
+    body.push(...typeRow("q-answer", "Your answer, in your own words", edit.text || "",
+      (text) => { touch(q, { text }); light(); }, { lines: 3, placeholder: q.placeholder }));
+  } else if (q.kind === "two-part") {
+    body.push(...whatYouGet(q, edit, light));
+  } else if (now.voicesEach) {
+    voicesOf(edit).forEach((voice, k) => {
+      const name = ((((state.given.characters || {}).more || {}).rows || [])[k] || {}).name;
+      body.push(el("p", { class: "label", text: name || `Person ${k + 1}` }), ...choiceRows(q, {
+        name: `voice-${k + 1}`, options: now.options, picked: voice, best: best && best.n,
+        pick: (o) => {
+          const voices = voicesOf(editOf(q));
+          voices[k] = o.n;
+          touch(q, { n: voices[0], text: now.options[voices[0] - 1].text, more: { voices } });
+        },
+      }));
+    });
+  } else {
+    const folded = now.show_all && now.options.length === now.show_all.count && !state.allSounds
+      && !(edit.n > q.options.length);
+    body.push(...choiceRows(q, {
+      options: folded ? now.options.slice(0, q.options.length) : now.options,
+      picked: edit.n, best: best && best.n, price: (o) => hintFor(q, o),
+      pick: (o) => {
+        pick(o);
+        // A quality picked here replaces another video maker picked under it.
+        const { video_maker: _, ...tools } = (edit.more || {}).tools || {};
+        if (q.which_tools && edit.more) touchMore(q, { tools });
+      },
+    }));
+    if (folded) body.push(secondary(now.show_all.text, () => { state.allSounds = true; render(); }));
+    for (const o of now.options.filter((x) => x.sample)) {
+      body.push(el("p", { class: "hint" }, [
+        el("a", { href: o.sample, target: "_blank", rel: "noopener", text: `Watch a sample: ${o.text}` }),
+      ]));
+    }
+  }
+  if (q.id === "story_source" && edit.n > 1) body.push(...storyBox(q, edit, light));
+  for (const box of [q.upload, q.star_upload]) {
+    if (!box || (box.shows_for_options && !box.shows_for_options.includes(edit.n))) continue;
+    const held = () => (editOf(q).more || {})[box.id] || [];
+    body.push(pictureBox(q, box, held, (id) => touchMore(q, { [box.id]: [...held(), id] })));
+  }
+  if (q.rows) {
+    body.push(el("p", { class: "hint", text: "Leave a row empty and we write that person for you." }), ...peopleRows(q, edit));
+  }
+  if (q.quick_test) body.push(...quickTest(q, edit));
+  if (q.which_tools) body.push(whichTools(q, edit));
+  if (q.id === "checkpoints" && edit.n === 4) {
+    const show = () => (editOf(q).more || {}).show || STAGES;
+    body.push(...STAGES.map((stage) => tickRow(`show-${stage}`, stage[0].toUpperCase() + stage.slice(1),
+      { on: show().includes(stage) },
+      (on) => touchMore(q, { show: STAGES.filter((s) => (s === stage ? on : show().includes(s))) }))));
+  }
+
+  light();
+  const part = state.parts.find((p) => p.n === q.part);
+  const inPart = asks.filter((x) => x.part === q.part);
+  const cost = runningPrice();
+  const green = best ? el("button", { class: "btn go", type: "button", text: "Use the recommended answer" }) : null;
+  if (green) green.addEventListener("click", () => confirmAnswer(q, { ...editOf(q), typedLimit: null, ...best, more: { ...(editOf(q).more || {}), ...(best.more || {}), tools: {} } }));
+
+  return [
+    part ? el("p", { class: "part", text: `${part.name} - ${inPart.indexOf(q) + 1} of ${inPart.length}` }) : null,
+    el("h1", { text: state.episodeAfter && q.id === "story_source" ? "What happens in this episode?" : headingFor(q) }),
+    el("p", { class: "muted", text: `${asks.indexOf(q) + 1} of ${asks.length}. Your answer saves when you tap Next.` }),
+    waitsForPage && state.pages[link] === "failed" ? el("p", { class: "panel", text: COULD_NOT_READ }) : null,
+    el("div", { class: "card" }, [el("fieldset", { class: "options" }, [
+      el("legend", { text: now.question }),
+      el("p", { class: "hint muted", text: `Why we ask: ${q.why}` }),
+      q.hint ? el("p", { class: "hint", text: q.hint }) : null,
+      q.example ? el("p", { class: "hint", text: `Example: ${q.example}` }) : null,
+      ...body.filter(Boolean),
+      ...(q.notes || []).map((text) => el("p", { class: "hint", text })),
+    ].filter(Boolean))]),
+    cost ? el("p", { class: "running", text: `Your video: ${cost}` }) : null,
+    state.note ? el("p", { class: "inline-note", text: state.note }) : null,
+    el("div", { class: "actions" }, [
+      green,
+      next,
+      state.editingFromPlan
+        ? secondary("Back", () => { state.note = ""; setPage("recap"); })
+        : state.episodeAfter && before
+        ? secondary("Back", () => { state.note = ""; state.qIndex = list.indexOf(before); render(); })
+        : i > 0 && !state.episodeAfter
+        ? secondary("Back", () => { state.note = ""; state.qIndex = i - 1; render(); })
+        : secondary("Home", () => setPage("start")),
+    ].filter(Boolean)),
+  ].filter(Boolean);
+}
+
+/** One answer read back on the recap, in the card's own words. */
+function cardAnswerWords(q) {
+  if (!fits(q) || onHold(q)) return "not answered yet";
+  const { text, more } = state.given[q.id];
+  if (q.kind !== "two-part") return text;
+  const limit = more.spend === "recommended" ? limitShown(q) : more.spend;
+  return `${more.items.join(", ")}.${limit == null ? "" : ` Never over $${limit.toFixed(2)} without asking you.`}`;
+}
+
 function pageQuestions() {
   const list = screens();
   if (!list.length) {
@@ -755,6 +1588,8 @@ function pageQuestions() {
       el("div", { class: "actions" }, [secondary("Home", () => setPage("start"))]),
     ];
   }
+
+  if (isCard()) return pageCard(list);
 
   const i = Math.min(state.qIndex, list.length - 1);
   const q = list[i];
@@ -830,9 +1665,160 @@ function pageQuestions() {
     el("div", { class: "actions" }, [
       i > 0
         ? secondary("Back", () => { state.note = ""; state.qIndex = i - 1; render(); })
-        : secondary("Home", () => setPage("start")),
+        : secondary("Home", () => setPage("start")),   // legacy non-card recap path
       primary(i + 1 >= list.length ? "Read the recap" : "Next", () => advance()),
     ]),
+  ].filter(Boolean);
+}
+
+// ── U20 — the plan screen: the whole order in plain words ───────────────────
+// R-UI-1. Every visible question has at least one tappable line; tapping one
+// opens that question, and confirming the answer comes back here with it. The
+// only button that sends an order is "Lock it in". The page heading is kept as
+// "Read this back, then lock it in" so the legacy recap checks still find the
+// screen; the plan itself opens with "Here is your video.".
+const bare = (text) => String(text == null ? "" : text).trim().replace(/\.+$/, "");
+const lowerFirst = (text) => {
+  const s = String(text || "");
+  return /^[A-Z]([^A-Za-z]|[a-z])/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+};
+const answered = (id) => {
+  const q = byId(id);
+  return Boolean(q && fits(q));
+};
+const answerText = (id, fallback = "not answered yet") => {
+  const a = answered(id) ? state.given[id] : null;
+  return a ? String(a.text || fallback) : fallback;
+};
+
+function editPlanLine(qid) {
+  const at = screens().findIndex((q) => q && q.id === qid);
+  if (at < 0) return;
+  state.editingFromPlan = true;
+  state.note = "";
+  state.qIndex = at;
+  setPage("questions");
+}
+
+/** The spending limit the plan shows: the client's own number, or the
+ *  estimate times the card's recommended multiplier (25 percent), or null. */
+function planLimit() {
+  if (!answered("deliverables")) return null;
+  const more = state.given.deliverables.more || {};
+  if (typeof more.spend === "number") return cents(more.spend);
+  return limitShown(byId("deliverables"));
+}
+
+function planVoiceWords(tv) {
+  if (!tv) {
+    const v = answerText("voice");
+    if (v === "not answered yet") return v;
+    return v === "Both" ? "a woman and a man sing" : `${lowerFirst(v)} sings`;
+  }
+  if (!answered("voice")) return "not answered yet";
+  const a = state.given.voice;
+  const opts = shaped(byId("voice")).options;
+  const picks = (a.more || {}).voices || [a.n];
+  const rows = ((state.given.characters || {}).more || {}).rows || [];
+  return picks.map((n, k) => `${(rows[k] || {}).name || `Person ${k + 1}`}: ${(opts[n - 1] || {}).text || "not answered yet"}`).join("; ");
+}
+
+function pagePlan(list) {
+  const has = (id) => list.some((q) => q && q.id === id);
+  const txt = (text) => el("span", { text });
+  const btn = (qid, text) => {
+    const b = el("button", { class: "btn secondary plan-bit", type: "button", "data-change": qid, text });
+    b.addEventListener("click", () => editPlanLine(qid));
+    return b;
+  };
+  const lines = [];
+  const add = (...parts) => lines.push(el("p", { class: "plan-line" }, parts));
+
+  // What we are making: length, kind, offer and audience.
+  const kindRaw = answerText("video_kind");
+  const kind = kindRaw === "not answered yet" ? kindRaw : lowerFirst(bare(kindRaw.split(". ")[0]));
+  add(txt("A "), btn("length", answerText("length")), txt(" "), btn("video_kind", kind),
+    txt(" about "), btn("offer", bare(answerText("offer"))),
+    txt(", for "), btn("audience", bare(answerText("audience"))), txt("."));
+
+  // Where people go, what they do, and where the story comes from.
+  add(txt("People go to "), btn("link", bare(answerText("link"))),
+    txt(". At the end they should "), btn("action", lowerFirst(bare(answerText("action")))),
+    txt(". Story: "), btn("story_source", bare(answerText("story_source"))), txt("."));
+
+  // The people, the look, the shape, and where it will run.
+  const charWords = answered("characters") ? `${answerText("characters")} characters` : "not answered yet";
+  const lookWords = answered("look") ? `${answerText("look")} look` : "not answered yet";
+  const cast = [
+    btn("who_stars", bare(answerText("who_stars"))), txt(". "),
+    btn("characters", charWords), txt(". "),
+    btn("look", lookWords), txt(". "),
+    btn("shape", bare(answerText("shape"))), txt("."),
+  ];
+  if (has("where")) cast.push(txt(" Where it will run: "), btn("where", bare(answerText("where"))), txt("."));
+  add(...cast);
+
+  // The sound and the voice.
+  const tv = pickOf("video_kind") === 2;
+  if (tv) {
+    add(txt("The sound: "), btn("sound", bare(answerText("sound"))),
+      txt(". Voices: "), btn("voice", planVoiceWords(true)), txt("."));
+  } else {
+    add(btn("sound", bare(answerText("sound"))), txt(", "), btn("voice", planVoiceWords(false)), txt("."));
+  }
+
+  // Quality and what the client will see first.
+  const qualityWords = answered("quality") ? `${answerText("quality")} quality` : "not answered yet";
+  let checkpointWords = "not answered yet";
+  if (answered("checkpoints")) {
+    const a = state.given.checkpoints;
+    const show = (a.more || {}).show || STAGES;
+    if (a.n === 1) checkpointWords = tv
+      ? "You will see the script, the voices and music, and the pictures first"
+      : "You will see the script, the song choices and the pictures first";
+    else if (a.n === 2) checkpointWords = "You will see only the script first";
+    else if (a.n === 3) checkpointWords = "Nothing. Just send me the finished video";
+    else checkpointWords = `You will choose each one: ${show.join(", ")}`;
+  }
+  add(btn("quality", qualityWords), txt(". "), btn("checkpoints", checkpointWords), txt("."));
+  // R-VID-9 — the own plan is slower, and why: one line, only when they picked it.
+  if (planNow().quality === "own-plan") add(btn("quality", state.ownPlanLine));
+
+  // What the client gets, what it should cost, and the most it may spend.
+  const more = (answered("deliverables") && state.given.deliverables.more) || {};
+  const items = (more.items || []).map((s, k) => (k ? lowerFirst(s) : s)).join(", ");
+  add(btn("deliverables", `You get: ${items || "not answered yet"}.`));
+  const priced = priceOf(planNow());
+  const cost = priceWords(priced);
+  add(btn("length", priced.usd == null ? `We cannot show a price yet: ${cost}.` : `It should cost ${cost}.`));
+  const limit = planLimit();
+  add(btn("deliverables", limit == null
+    ? "We will ask you before we spend anything, because there is no price yet."
+    : `Never over $${limit.toFixed(2)} without asking you. It will never go over your limit.`));
+
+  // The quick test, when it is switched on.
+  const quick = ((answered("quality") && state.given.quality.more) || {}).quick_test;
+  if (quick && quick.on) {
+    const seconds = quick.seconds || ((byId("quality").quick_test || {}).sizes || [{}])[0].seconds;
+    const words = quickTestWords(byId("quality"), seconds);
+    add(btn("quality", /no price/.test(words)
+      ? `First we make a ${seconds}-second test and show it to you.`
+      : `First we make a ${seconds}-second test for ${words} and show it to you.`));
+  }
+
+  // Permission, only when the card asks it.
+  if (has("permission")) add(btn("permission", `Permission: ${answerText("permission")}`));
+
+  const replies = currentReplies();
+  const missing = replies.some((r, i) => !r || onHold(list[i]));
+  return [
+    el("h1", { text: "Read this back, then lock it in" }),
+    el("h2", { text: "Here is your video." }),
+    el("p", { class: "muted", text: "Tap any line to change it. Nothing is made until you tap Lock it in." }),
+    missing ? el("div", { class: "refusal", text: "One line is still empty. Tap it to answer before locking in." }) : null,
+    el("div", { class: "card" }, lines),
+    el("p", { class: "muted", text: "Locking it in sends your answers to the studio. Nothing starts before that." }),
+    missing ? null : el("div", { class: "actions" }, [lockInButton()]),
   ].filter(Boolean);
 }
 
@@ -851,6 +1837,9 @@ function pageRecap() {
   // kept in state until the order is accepted, so a second tap (or a retry
   // after an error) names the SAME order and the service stores it once.
   if (!state.orderId) state.orderId = newOrderId();
+  // U20 — the 16-question card gets the plain-words plan; an older export keeps
+  // the one-line-per-answer recap the version-0 checks expect.
+  if (isCard()) return pagePlan(list);
 
   // S75-059 — the recap says the question's plain wording and the option TEXT
   // the client picked ("The sound: R&B Flow"), never the upper-case label and
@@ -863,6 +1852,7 @@ function pageRecap() {
     (q && (q.title || questionLabel(q) || q.label)) || "Your answer").trim();
   const recapAnswer = (i) => {
     const q = list[i];
+    if (q.kind) return cardAnswerWords(q);
     if (isTypedScreen(q)) return String(state.texts[i] || "").trim() || "not answered yet";
     const pick = state.picks[i];
     const opt = q && pick ? (q.options || []).find((o) => String(o.n) === String(pick)) : null;
@@ -881,7 +1871,7 @@ function pageRecap() {
     li.append(b);
     return li;
   });
-  const missing = replies.some((r) => !r);
+  const missing = replies.some((r, i) => !r || onHold(list[i]));
 
   return [
     el("h1", { text: "Read this back, then lock it in" }),
@@ -967,7 +1957,8 @@ async function lockIn(button) {
 function pageReceived() {
   return [
     el("h1", { text: "Order received" }),
-    el("div", { class: "complete", text: "Your order is in. The studio picks it up within about two minutes and plays your answers back exactly as you gave them." }),
+    el("div", { class: "complete", text: "We have started. You can close this page. We will message you when we need you." }),
+    ...progressNodes(state.order),
     el("div", { class: "actions" }, [
       primary("See my project", () => setPage("approvals")),
       secondary("Back to home", () => setPage("start")),
@@ -1013,8 +2004,16 @@ export function projectSignature(order, staleLine, approvalItems) {
     .sort()
     .join(",");
   // U-Z11 — the note is part of what is drawn: a new reason under an unchanged
-  // state must still reach the page.
-  return `${(order && order.state) || ""}|${(order && order.note) || ""}|${staleLine || ""}|${versions}`;
+  // state must still reach the page. U20 — the progress block is part of it too,
+  // so a read that carries a newer block repaints the page.
+  const progress = order && order.agnes_progress && typeof order.agnes_progress === "object"
+    ? JSON.stringify(order.agnes_progress) : "";
+  // U59 — both delivery links are part of what is drawn: a wide link that
+  // arrives or changes under an unchanged state must still repaint the page.
+  // An order with no delivery keeps the signature it always had.
+  const delivery = order && order.delivery && order.delivery.url
+    ? `|${order.delivery.url}|${order.delivery.wide_url || ""}` : "";
+  return `${(order && order.state) || ""}|${(order && order.note) || ""}|${staleLine || ""}|${versions}|${progress}${delivery}`;
 }
 
 /** Every input and textarea drawn on the page, wherever it sits. */
@@ -1159,31 +2158,104 @@ async function cancelOrder(orderId) {
 }
 
 async function startAgain(order) {
+  await takeAnswers(order);
+  state.qIndex = Math.min(firstUnanswered(), Math.max(0, state.visible.length - 1));
+  setPage("recap");
+}
+
+/** The answers of an order, on the card again for a new one. */
+async function takeAnswers(order) {
   const kept = Array.isArray(order && order.replies) ? order.replies.filter((r) => typeof r === "string") : [];
   state.replies = kept;
   state.locked = false;
   state.sending = false;
   state.orderId = null;
+  state.episodeAfter = null;
   state.qIndex = 0;
   await loadQuestions();
-  hydrateReplies(state.replies);
-  state.qIndex = Math.min(firstUnanswered(), Math.max(0, state.visible.length - 1));
-  setPage("recap");
+  hydrateReplies(state.replies, order && order.reply_ids);
+  if (isCard()) state.replies = currentReplies();
+}
+
+/** U59 — "Make the next episode" (R-SER-1): a new order with every answer of the
+ *  finished one, and the finished one's id. The engine takes the bible, the
+ *  voices and the picture library from there, so no photo is sent again (the
+ *  uploads are gone by now). What the first episode was allowed to cost says
+ *  nothing here: the limit is this episode's own, shown on the last screen. */
+async function nextEpisode(order) {
+  await loadQuestions();
+  const story = byId("story_source");
+  if (!story) return;                      // loadQuestions() has said what is wrong
+  state.continueFrom = null;               // the finished order stays what it is
+  await takeAnswers(order);
+  state.episodeAfter = order.order_id;
+  const { who_stars: star, characters: cast, deliverables } = state.given;
+  if (star && star.more) { delete star.more.star_photos; delete star.more.product_photos; }
+  for (const row of (cast && cast.more && cast.more.rows) || []) delete row.photo;
+  if (deliverables) deliverables.more.spend = "recommended";
+  for (const id of EPISODE_ASKS) delete state.given[id];
+  state.visible = cardPath();
+  // An OK that was only about the story of the last episode is no OK for this one.
+  if (!state.visible.includes(byId("permission"))) delete state.given.permission;
+  state.uploadIds = cardFiles();
+  state.uploadLines = [];
+  state.replies = currentReplies();
+  state.qIndex = state.visible.indexOf(story);
+  setPage("questions");
+}
+
+/** Only an order of the 16-question card has the answers an episode goes on with. */
+const nextEpisodeCard = (order) => (((order && order.reply_ids) || []).includes("story_source")
+  ? el("div", { class: "card" }, [
+    el("h2", { text: "Is there more to tell?" }),
+    el("p", { text: "The people, the places, the voices and the look stay the same. You say what happens and how long it is." }),
+    el("div", { class: "actions" }, [primary("Make the next episode", () => nextEpisode(order))]),
+  ]) : null);
+
+// U22 — the one progress block, drawn from progress.py's own data:
+// progress.read(run_dir) / for_place("mini_app", block) gives
+// {run, done, total, bar, steps:[{name, says}], next, why}. The page draws
+// those fields unchanged, and the three labelled parts when `why` is set.
+function isProgressBlock(p) {
+  return Boolean(p && typeof p === "object" && Number.isFinite(Number(p.total)) && Array.isArray(p.steps));
+}
+
+function progressBlockNodes(p) {
+  if (!p || typeof p !== "object") return [];
+  if (!isProgressBlock(p)) {
+    // The older Agnes progress record (clips_done / clips_total) keeps its line.
+    const line = agnesProgressLine(p);
+    return line ? [el("p", { text: line })] : [];
+  }
+  const nodes = [
+    el("p", { class: "running", text: `Your video: ${p.done} of ${p.total} parts done   ${p.bar || ""}`.trimEnd() }),
+    el("ul", {}, (p.steps || []).map((s) => el("li", { text: `${s.name}: ${s.says}` }))),
+  ];
+  const why = p.why;
+  if (why && typeof why === "object") {
+    nodes.push(el("p", { text: `What went wrong: ${why.what_went_wrong || ""}` }));
+    nodes.push(el("p", { text: `What to do: ${why.what_to_do || ""}` }));
+    nodes.push(el("p", { text: `Getting back on track: ${why.back_on_track || ""}` }));
+  } else if (p.next) {
+    nodes.push(el("p", { text: String(p.next) }));
+  }
+  return nodes;
 }
 
 // The Agnes job's own record for this project (SPEC A11): the service reports
 // it per project — keyed by order id, or as the record itself when there is one
 // project — and until the service reports it at all, there is no line to show.
+// U20 — the order record's own agnes_progress is the freshest copy (getOrder).
 function progressFor(order) {
+  if (order && order.agnes_progress && typeof order.agnes_progress === "object") return order.agnes_progress;
   const all = state.agnesProgress;
   if (!all || typeof all !== "object") return null;
   if (order && order.order_id && all[order.order_id]) return all[order.order_id];
-  return Object.prototype.hasOwnProperty.call(all, "clips_total") ? all : null;
+  return Object.prototype.hasOwnProperty.call(all, "clips_total") || isProgressBlock(all) ? all : null;
 }
 
 function progressNodes(order) {
-  const line = agnesProgressLine(progressFor(order));
-  return line ? [el("p", { text: line })] : [];
+  return progressBlockNodes(progressFor(order));
 }
 
 function pageProject() {
@@ -1257,7 +2329,10 @@ function pageProject() {
         // reports `availability` beside the order, never as an order state).
         state.delivery = {
           masterUrl: url, clips: [], qrPayload: url,
-          availability: order.availability || "available",
+          availability: order.availability || "available", order,
+          // U59 — the wide copy, when the order carries one, rides along beside
+          // the tall one; with no wide link the delivery is exactly as before.
+          ...(order.delivery.wide_url ? { wideUrl: order.delivery.wide_url } : {}),
         };
         setPage("delivery");
       })]),
@@ -1316,22 +2391,36 @@ function pageDelivery() {
     return [
       el("h1", { text: "Your finished video" }),
       el("p", { text: "This download link ended 7 days after delivery. Your video is still in your own media library. Ask us for a fresh link." }),
-    ];
+      nextEpisodeCard(d.order),
+    ].filter(Boolean);
   }
+
+  // U59 — one finished video, or two: the tall one first and the wide one
+  // beside it, each under its own name with its own player and its own
+  // download. With only the tall link the screen is exactly as it was.
+  const wideUrl = d.wideUrl || (d.order && d.order.delivery && d.order.delivery.wide_url) || null;
+  const videos = [
+    { name: "The video, tall", url: d.masterUrl, file: "05 - Video Captioned.mp4" },
+    ...(wideUrl ? [{ name: "The video, wide", url: wideUrl, file: "05 - Video Wide.mp4" }] : []),
+  ];
+  const both = videos.length > 1;
 
   return [
     el("h1", { text: "Your finished video" }),
     el("div", { class: "card" }, [
       el("h2", { text: "Watch and save" }),
-      el("video", { controls: true, playsinline: true, preload: "metadata", src: d.masterUrl }),
-      el("div", { class: "actions" }, [
-        el("a", {
-          class: "btn",
-          href: d.masterUrl,
-          download: "05 - Video Captioned.mp4",
-          rel: "noopener",
-          text: "Download my video",
-        }),
+      ...videos.flatMap((v) => [
+        ...(both ? [el("h3", { text: v.name })] : []),
+        el("video", { controls: true, playsinline: true, preload: "metadata", src: v.url }),
+        el("div", { class: "actions" }, [
+          el("a", {
+            class: "btn",
+            href: v.url,
+            download: v.file,
+            rel: "noopener",
+            text: "Download my video",
+          }),
+        ]),
       ]),
       el("p", { class: "muted", text: "If the video opens in a new tab instead of saving, press and hold it and choose Save." }),
     ]),
@@ -1341,8 +2430,11 @@ function pageDelivery() {
     ]) : null,
     d.qrPayload ? el("div", { class: "card" }, [
       el("h2", { text: "Watch it on your phone" }),
+      // U59 — one code is enough for the phone, and it opens the tall video.
+      wideUrl ? el("p", { class: "muted", text: "This code opens the tall video." }) : null,
       qrSurface(d.qrPayload, "your finished video"),
-    ]) : null,
+    ].filter(Boolean)) : null,
+    nextEpisodeCard(d.order),
   ].filter(Boolean);
 }
 
@@ -1385,6 +2477,7 @@ const RENDERERS = {
 };
 
 export function render() {
+  stopListening();
   renderNav();
   renderProgress();
   const notice = sessionNotice();
@@ -1404,6 +2497,7 @@ async function boot() {
       const session = await studio.getSession({ clientId: state.clientId });
       state.clientId = session.client_id || state.clientId;
       state.optionLine = session.option_line || "";
+      state.prices = session.prices || null;
       state.orders = Array.isArray(session.orders) ? session.orders : [];
       state.replies = Array.isArray(session.draft && session.draft.replies)
         ? [...session.draft.replies] : [];
@@ -1414,7 +2508,11 @@ async function boot() {
       // session (W2-wiring-U3). Absent until that lands: "unknown" keeps AGNES
       // on the card (its shows_when names "unknown") and no progress line shows.
       state.agnesRemembered = session.agnes_remembered || "unknown";
+      // U19, R-INT-6 — the client's link, opened anywhere, goes on where they
+      // stopped. An address that names a page still opens that page.
+      if (!fromHash.page && state.replies.some(Boolean)) state.page = "questions";
       state.agnesProgress = session.agnes_progress || null;
+      state.ownPlanLine = (session.own_plan_ready === true && session.own_plan_line) || "";
       state.sessionFailure = null;
     } catch (err) {
       // A refused key is a page-level card, never the "saving" line: nothing

@@ -19,12 +19,13 @@
 #      VERSION: VERSION has not moved while commits have, so comparing versions said
 #      CURRENT on a checkout many commits old (I-40). Equal HEAD -> CURRENT; a
 #      different HEAD is behind (a diverged checkout is refused, not merged).
-#   5. HEAD == origin/main -> result=CURRENT, exit 0, nothing written.
+#   5. HEAD == origin/main -> result=CURRENT, exit 0, checkout and skills not written.
 #      HEAD != origin/main -> fast-forward the checkout to origin/main, then run
 #      setup-macos.sh --skills-only (the existing skills-only refresh path, with no
 #      other flag). That path never changes 9Router settings, tokens, models,
 #      providers or the claude-nine launcher. If it fails, the checkout is put back
 #      to the commit it was on, so the next run is still "behind" and retries.
+#      Both ways then clean up after old Drama Studio installs (clean_drama_studio below).
 #   6. Last stdout line is always one machine-readable result line:
 #        AUTO-UPDATE-999 result=<CURRENT|UPDATED|BEHIND|DEFERRED|REFUSED|FAILED> before=v<x.y.z> after=v<x.y.z> latest=v<x.y.z> rc=<n> reason=<text>
 #      The v-prefixed versions are what the beacon's versions["999"] before/after carry.
@@ -66,7 +67,7 @@ while [ $# -gt 0 ]; do
     --checkout) [ $# -ge 2 ] || result FAILED 2 "--checkout needs a directory"; CHECKOUT="$2"; shift ;;
     --check) CHECK=1 ;;
     --lock-wait) [ $# -ge 2 ] || result FAILED 2 "--lock-wait needs seconds"; LOCK_WAIT="$2"; shift ;;
-    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,37p' "$0"; exit 0 ;;
     *) result FAILED 2 "unknown argument: $1 (options: --checkout DIR | --check | --lock-wait SECONDS)" ;;
   esac
   shift
@@ -133,13 +134,80 @@ RAW_LATEST="$(git -C "$CHECKOUT" show "$ORIGIN_REF:VERSION" 2>/dev/null | tr -d 
 valid_ver "$RAW_LATEST" || result FAILED 66 "latest VERSION on $ORIGIN_REF is unreadable (found: ${RAW_LATEST:-empty})"
 LATEST="v$RAW_LATEST"
 
+# Old Drama Studio installs (R-POP-4, R-POP-6). The skills-only refresh copies files and never deletes
+# one, so what the bundle stopped shipping stays on the box until it is removed here: the monitors/
+# folder, the watchers it started, their temp files, and the old timers.
+#   - It runs on every update, CURRENT included: the run that first delivers this function is still the
+#     old copy of this script. A second run finds nothing and changes nothing.
+#   - Everything is matched by a path under this HOME, so a scratch HOME never reaches the real account.
+#   - Kept: the order bridge (com.blackceo.drama-studio-bridge, it carries the orders), orders, keys, runs.
+DS_DID=0; DS_BAD=0; DS_NOTE=""
+ds_try() { # ds_try <what> <command...>
+  local what="$1"; shift
+  if "$@" >/dev/null 2>&1; then DS_DID=1; else DS_BAD=1; what="FAILED: $what"; fi
+  printf '[drama-studio clean-up] %s\n' "$what" >&2
+}
+clean_drama_studio() {
+  local dirs=() d f procs pid args gui label plist job cron kept="" line
+  for d in "$HOME"/.[!.]*/skills/drama-studio; do   # .claude, .claude-nine, .codex, .agents, any other profile
+    [ -d "$d" ] || continue
+    dirs+=("$d" "$(cd -P "$d" && pwd -P)")
+    [ ! -e "$d/monitors" ] || ds_try "removed $d/monitors" rm -rf "$d/monitors"
+  done
+
+  # The watcher program itself, "<python> <installed copy>/studio_check.py --watch ...": never a shell,
+  # an editor or a chat whose command line only mentions it.
+  procs="$(ps -xwwo pid=,args= 2>/dev/null)" || DS_BAD=1
+  while read -r pid args; do
+    case "${args%% *}" in *[Pp]ython*) ;; *) continue ;; esac
+    for d in ${dirs[@]+"${dirs[@]}"}; do
+      case "${args#* }" in "$d/studio_check.py --watch"*) ds_try "stopped watcher $pid" kill "$pid"; break ;; esac
+    done
+  done <<< "$procs"
+  for f in "$HOME"/.drama-studio/state.json.tmp.*; do
+    [ ! -e "$f" ] || ds_try "removed $f" rm -f "$f"
+  done
+
+  gui="gui/$(id -u)"
+  for label in com.blackceo.drama-studio.heartbeat com.blackceo.drama-studio.option3 com.blackceo.drama-studio.option3.claude; do
+    plist="$HOME/Library/LaunchAgents/$label.plist"
+    job="$(launchctl print "$gui/$label" 2>/dev/null)"
+    case "$job" in *"path = $plist"*) ;; *) job="" ;; esac   # not loaded, or not loaded from this HOME
+    [ -n "$job" ] || [ -e "$plist" ] || continue
+    # Unloading stops a job that is running, and an Option 3 job may be in the middle of a client's run.
+    case "$job" in *$'\tpid = '*)
+      DS_BAD=1; printf '[drama-studio clean-up] %s is running now; left for the next update\n' "$label" >&2; continue ;;
+    esac
+    if [ -n "$job" ]; then
+      launchctl bootout "$gui/$label" >/dev/null 2>&1
+      if launchctl print "$gui/$label" >/dev/null 2>&1; then
+        DS_BAD=1; printf '[drama-studio clean-up] FAILED: %s is still loaded\n' "$label" >&2; continue
+      fi
+    fi
+    ds_try "unloaded $label and removed its file" rm -f "$plist"
+  done
+
+  cron="$(crontab -l 2>/dev/null)"
+  while IFS= read -r line; do
+    for d in ${dirs[@]+"${dirs[@]}"}; do
+      case "$line" in "#"*) ;; *"$d/studio_check.py"*|*"$d/heartbeat.py"*|*"$d/option3_runner.py"*) continue 2 ;; esac
+    done
+    kept="$kept$line"$'\n'
+  done <<< "$cron"
+  [ "$kept" = "$cron"$'\n' ] || ds_try "removed the old crontab lines" crontab - <<< "${kept%$'\n'}"
+
+  [ "$DS_DID" = 0 ] || DS_NOTE="; old Drama Studio watcher and timers cleaned up"
+  [ "$DS_BAD" = 0 ] || DS_NOTE="$DS_NOTE; Drama Studio clean-up not finished, the next update tries again"
+}
+
 # 5. Compare COMMITS, never versions: VERSION can stand still across many commits
 # (I-40), so a version compare answers CURRENT on a checkout that is commits behind.
 # Any HEAD other than origin/main is behind; a diverged checkout then fails at the
 # fast-forward below (rc 68) instead of updating or being reported CURRENT.
 if [ "$HEAD_COMMIT" = "$LATEST_COMMIT" ]; then
   AFTER="$BEFORE"
-  result CURRENT 0 "installed HEAD ${HEAD_COMMIT:0:7} equals latest $LATEST ($LATEST_COMMIT); nothing changed"
+  [ "$CHECK" = 1 ] || clean_drama_studio
+  result CURRENT 0 "installed HEAD ${HEAD_COMMIT:0:7} equals latest $LATEST ($LATEST_COMMIT); nothing changed$DS_NOTE"
 fi
 if [ "$CHECK" = 1 ]; then
   result BEHIND 0 "installed $BEFORE is behind latest $LATEST; --check changed nothing"
@@ -162,5 +230,6 @@ if [ "$SRC" -ne 0 ]; then
   result FAILED 69 "setup-macos.sh --skills-only exited $SRC; checkout put back to $BEFORE so the next run retries"
 fi
 
+clean_drama_studio
 AFTER="v$(read_ver "$CHECKOUT/VERSION")"
-result UPDATED 0 "updated $BEFORE -> $AFTER by the skills-only refresh; 9Router settings, tokens, models and launcher untouched"
+result UPDATED 0 "updated $BEFORE -> $AFTER by the skills-only refresh; 9Router settings, tokens, models and launcher untouched$DS_NOTE"

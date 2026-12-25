@@ -6,9 +6,8 @@
 # only counted as proof when the real run passes AND the planted-bad run is caught. If a
 # planted-bad copy stays green the check is vacuous and the prover exits 2.
 #
-# It installs, loads or enables NOTHING anywhere. It registers nothing live. It never
-# sends a notice: the desktop sink is pointed at a scratch file, and the studio is driven
-# through the FAKE knobs in studio_check.py / studio.py.
+# It installs, loads or enables NOTHING anywhere. It registers nothing live, and the studio is
+# driven through the FAKE knobs in studio_check.py / studio.py.
 #
 # EXIT CODES
 #   0  every check passed and every planted-bad control was caught
@@ -17,7 +16,6 @@
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -56,8 +54,7 @@ def child_env(**kw):
     e = dict(os.environ)
     for k in ("CLAUDE_PLUGIN_ROOT", "DRAMA_STUDIO_SKILL_ROOT", "DRAMA_STUDIO_FAKE",
               "DRAMA_STUDIO_FAKE_LINE", "DRAMA_STUDIO_FAKE_DELAY", "DRAMA_STUDIO_FAKE_ERROR",
-              "DRAMA_STUDIO_FAKE_CALLS", "DRAMA_STUDIO_FAKE_PAIR", "DRAMA_STUDIO_URL",
-              "DRAMA_STUDIO_DESKTOP_CMD"):
+              "DRAMA_STUDIO_FAKE_CALLS", "DRAMA_STUDIO_FAKE_PAIR", "DRAMA_STUDIO_URL"):
         e.pop(k, None)
     e["DRAMA_STUDIO_FAKE"] = "1"
     # a planted-bad copy lives outside the skill folder, so point the root at the real
@@ -102,14 +99,6 @@ def plant(script, name, old, new):
         fh.write(src.replace(old, new, 1))
     os.chmod(dest, 0o755)
     return dest
-
-
-def make_sink(path):
-    """A one-argument sink program for DRAMA_STUDIO_DESKTOP_CMD (no shell quoting games)."""
-    py = path + ".sink.py"
-    with open(py, "w", encoding="utf-8") as fh:
-        fh.write("import sys\nopen(%r, 'a').write(sys.argv[1] + chr(10))\n" % path)
-    return "%s %s \"$1\"" % (shlex.quote(PY), shlex.quote(py))
 
 
 def say(ok, name, why):
@@ -234,40 +223,31 @@ def check_cache():
                % (n1, n2, dt2, n_p, planted_caught))
 
 
-def check_desktop_optin():
-    """(e) no opt-in means NO desktop notice; a copy that notifies anyway is caught."""
-    sink = os.path.join(TMP, "desktop-sink.txt")
-    cmd = make_sink(sink)
+def check_desktop_gone():
+    """(e) the desktop notice is gone (R-POP-6): even a computer that opted in gets none, and
+    `--desktop` is refused. A copy that brings the notice back is caught by the same trap."""
+    trap, log = os.path.join(TMP, "trap"), os.path.join(TMP, "osascript.log")
+    os.makedirs(trap, exist_ok=True)
+    fake = os.path.join(trap, "osascript")
+    with open(fake, "w", encoding="utf-8") as fh:
+        fh.write("#!/bin/sh\necho \"$*\" >> '%s'\n" % log)
+    os.chmod(fake, 0o755)
     sd = new_state("e")
-    # opt-in OFF but an order cached: the notice must NOT fire.
-    with open(os.path.join(sd, "state.json"), "w", encoding="utf-8") as fh:
-        json.dump({"cached_line": ORDER_LINE}, fh)
-    env = child_env(DRAMA_STUDIO_STATE=sd, DRAMA_STUDIO_DESKTOP_CMD=cmd)
-    rc, out, _err, _dt = run(CHECK, ["--desktop"], env)
-    off_ok = rc == 0 and out.strip() == "" and read(sink).strip() == ""
-
-    # opt-in ON: it fires, once.
     with open(os.path.join(sd, "state.json"), "w", encoding="utf-8") as fh:
         json.dump({"cached_line": ORDER_LINE, "desktop_opt_in": True}, fh)
-    rc2, out2, _e, _d = run(CHECK, ["--desktop"], env)
-    fired = read(sink).strip()
-    on_ok = rc2 == 0 and out2.strip() != "" and "Open Claude Code" in fired
+    env = child_env(DRAMA_STUDIO_STATE=sd, PATH=trap + os.pathsep + os.environ.get("PATH", ""))
+    rc, out, _err, _dt = run(CHECK, ["--desktop"], env)
+    real_ok = rc == 2 and out.strip() == "" and read(log) == ""
 
-    always = plant(CHECK, "always-notify",
-                   "    if not st.get(\"desktop_opt_in\"):\n        return None",
-                   "    if False:\n        return None")
-    sink2 = os.path.join(TMP, "desktop-sink-p.txt")
-    cmd2 = make_sink(sink2)
-    sd2 = new_state("ep")
-    with open(os.path.join(sd2, "state.json"), "w", encoding="utf-8") as fh:
-        json.dump({"cached_line": ORDER_LINE}, fh)      # still NO opt-in
-    env2 = child_env(DRAMA_STUDIO_STATE=sd2, DRAMA_STUDIO_DESKTOP_CMD=cmd2)
-    run(always, ["--desktop"], env2)
-    planted_caught = read(sink2).strip() != ""
+    back = plant(CHECK, "notice-back", "def main(argv):\n",
+                 'def main(argv):\n    if argv == ["--desktop"]:\n        import subprocess\n'
+                 '        return subprocess.run(["osascript", "-e", "Drama Studio"]).returncode\n')
+    run(back, ["--desktop"], env)
+    planted_caught = read(log) != ""
 
-    return say(off_ok and on_ok and planted_caught, "desktop-opt-in",
-               "no-opt-in silent=%s | opt-in fired=%s | planted ignoring opt-in caught=%s"
-               % (off_ok, on_ok, planted_caught))
+    return say(real_ok and planted_caught, "desktop-notice-gone",
+               "opted-in and still silent, --desktop refused=%s | planted notice caught=%s"
+               % (real_ok, planted_caught))
 
 
 def desc_words(text):
@@ -376,23 +356,27 @@ def check_no_secret_printed():
                % (mode, bool(stored), real_ok, shape_ok, planted_caught))
 
 
+def start_hooks(text):
+    """The hooks a new session would run, from the text of a hooks.json."""
+    return (json.loads(text).get("hooks") or {}).get("SessionStart") or []
+
+
 def check_plugin_shape():
-    """(extra) the plugin manifests parse and the hook budget in hooks.json is 10s."""
+    """(extra) the plugin manifests parse and hooks.json starts nothing (R-POP-2); the old
+    start-up hook put back is caught."""
     try:
         plugin = json.loads(read(PLUGINJSON))
-        hooks = json.loads(read(HOOKSJSON))
+        hooks = start_hooks(read(HOOKSJSON))
     except Exception as exc:
         return say(False, "plugin-shape", "manifest not JSON: %s" % exc)
-    ss = (hooks.get("hooks") or {}).get("SessionStart") or []
-    entry = (ss[0].get("hooks") or [{}])[0] if ss else {}
-    budget_ok = entry.get("timeout") == 10 and "studio_check.py" in str(entry.get("command", ""))
-    one_hook = len(ss) == 1
+    planted_caught = start_hooks('{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": '
+                                 '"studio_check.py --hook"}]}]}}') != []
     name_ok = plugin.get("name") == "drama-studio"
     version_free = "version" not in plugin      # the batch PR owns the bump (JOINT PLAN 5.3.2)
-    ok = budget_ok and one_hook and name_ok and version_free
+    ok = hooks == [] and name_ok and version_free and planted_caught
     return say(ok, "plugin-shape",
-               "name=%s session-hook=%d timeout=%s version-free=%s"
-               % (plugin.get("name"), len(ss), entry.get("timeout"), version_free))
+               "name=%s session-hooks=%d version-free=%s | planted start-up hook caught=%s"
+               % (plugin.get("name"), len(hooks), version_free, planted_caught))
 
 
 def check_startup_only():
@@ -485,7 +469,7 @@ CHECKS = [
     check_error_silence,
     check_session_dedup,
     check_cache,
-    check_desktop_optin,
+    check_desktop_gone,
     check_about_words,
     check_state_root_tools,
     check_no_secret_printed,

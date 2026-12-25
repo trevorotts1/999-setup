@@ -98,6 +98,11 @@ export const OPTION_PICK_REPLY = /^\d+(\.\s|$)/;
  *  and stored but never required: plenty of ads use what the client already has. */
 export const BRIEF_REQUIRED_IDS = ['offer', 'link', 'audience', 'character'];
 
+/** U19 — the 16-question card asks who stars and how many people there are
+ *  instead of one typed `character` line, and "make them up for me" is a full
+ *  answer there. An order that answered it is not short of a character. */
+const CASTING_QUESTION_ID = 'who_stars';
+
 /**
  * @param {string[]} replies the client's answers, in card order
  * @param {string[]} [replyIds] U-Z11 — the question id each answer belongs to,
@@ -126,7 +131,8 @@ export function readBrief(replies, replyIds) {
   } else {
     BRIEF_QUESTION_IDS.forEach((id, i) => take(id, list[i]));
   }
-  const missing = BRIEF_REQUIRED_IDS.filter((id) => !brief[id]);
+  const castingAnswered = Array.isArray(replyIds) && replyIds.some((id, i) => id === CASTING_QUESTION_ID && list[i]);
+  const missing = BRIEF_REQUIRED_IDS.filter((id) => !brief[id] && !(id === 'character' && castingAnswered));
   return { brief, complete: missing.length === 0, missing };
 }
 
@@ -550,8 +556,29 @@ export async function handle(request, env, store, objects, deps = {}) {
         const isObject = typeof body.delivery === 'object';
         const deliveryUrl = isObject && typeof body.delivery.url === 'string' ? body.delivery.url : '';
         const deliveryKind = isObject && (body.delivery.kind === 'ghl' || body.delivery.kind === 'r2') ? body.delivery.kind : null;
-        if (!deliveryUrl.startsWith('https://') || !deliveryKind) {
+        // U59 — the wide copy rides beside the tall one in `wide_url`. It is
+        // optional, and an older engine sends none; when one is sent it must
+        // be an https link too, or the whole delivery is refused here.
+        const wideUrl = isObject && body.delivery.wide_url !== undefined ? body.delivery.wide_url : undefined;
+        const wideBad = wideUrl !== undefined && (typeof wideUrl !== 'string' || !wideUrl.startsWith('https://'));
+        if (!deliveryUrl.startsWith('https://') || !deliveryKind || wideBad) {
           return fail(400, 'AF-DS-DELIVERY-INVALID', 'The delivery link must be an https link of kind ghl or r2.');
+        }
+      }
+      // A retry of the SAME delivery changes nothing and is no error: same link
+      // on an order already delivered (or done with that video) answers 200
+      // with the stored order and writes nothing — no new delivered_at, so no
+      // timer restarts, and no second cleanup. A DIFFERENT link is a changed
+      // video and moves on below (lifecycle.js: delivered/done -> delivered).
+      // U59 — BOTH links are compared: the same tall link with a changed (or
+      // newly arrived, or dropped) wide link is a changed delivery, and the
+      // same two links again are a retry.
+      if (body.event === 'deliver' && body.delivery && typeof body.delivery.url === 'string') {
+        const current = JSON.parse(raw);
+        if ((current.state === 'delivered' || current.state === 'done')
+            && current.delivery && current.delivery.url === body.delivery.url
+            && (current.delivery.wide_url || null) === (body.delivery.wide_url || null)) {
+          return ok({ order: project(current, nowMs) });
         }
       }
       const moved = transition(JSON.parse(raw), body.event, { nowMs, actor: body.actor || auth.record.kind });
@@ -570,11 +597,16 @@ export async function handle(request, env, store, objects, deps = {}) {
         // second). Only an https URL and one of the two known kinds are stored.
         const deliveryUrl = typeof body.delivery.url === 'string' ? body.delivery.url : '';
         const deliveryKind = body.delivery.kind === 'ghl' || body.delivery.kind === 'r2' ? body.delivery.kind : null;
+        const wideUrl = typeof body.delivery.wide_url === 'string' && body.delivery.wide_url.startsWith('https://')
+          ? body.delivery.wide_url : null;
         if (deliveryUrl.startsWith('https://') && deliveryKind) {
           // Plan 3.15: the GHL library copy is never deleted by the studio; the
           // R2 fallback goes 7 days after delivery. The copy is tagged HERE, at
-          // the only place that records where the video lives.
-          const delivery = { url: deliveryUrl, kind: deliveryKind };
+          // the only place that records where the video lives. U59 — the wide
+          // copy, when sent, is kept beside the tall one under its own field;
+          // with none sent the stored delivery is exactly as it was.
+          const delivery = wideUrl ? { url: deliveryUrl, kind: deliveryKind, wide_url: wideUrl }
+            : { url: deliveryUrl, kind: deliveryKind };
           moved.order.delivery = deliveryKind === 'ghl'
             ? withRetentionKind(delivery, 'ghl_media')
             : withRetentionKind(delivery, 'r2_fallback_video');
@@ -706,6 +738,9 @@ function staticAssetPath(path) {
   // The phone page keeps its two SPEC §4 aliases; both resolve to ui/upload/.
   if (clean === '/uploads') return '/upload/index.html';
   if (clean === '/upload.js') return '/upload/upload.js';
+  // U19, R-UI-4 — the sample folder: ui/samples/<question id>/<choice>.jpg|.mp3
+  // and nothing else in it.
+  if (/^\/samples\/[a-z_]+\/[a-z0-9-]+\.(jpg|mp3)$/.test(clean)) return clean;
   if (ASSET_ALLOW_LIST.has(clean)) return clean;
   return null; // /checks/**, /admin/test/**, /admin/prove/**, /package.json,
   // /README.md, /upload/fragment-check.mjs and every other path: 404.
