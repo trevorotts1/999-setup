@@ -140,8 +140,8 @@ def row(status, name, detail=""):
 
 
 def check(name, ok, detail=""):
-    # 999: this repository has two of the nine helper skills. With DSAF_ALLOW_ABSENT_HELPERS=1 a row that
-    # needs an absent one is a named SKIP. An install has all nine and never sets it.
+    # 999: this repository does not carry all nine helper skills. With DSAF_ALLOW_ABSENT_HELPERS=1 a row
+    # that needs an absent one is a named SKIP. A tree that has them all never sets it.
     absent = (not ok and os.environ.get("DSAF_ALLOW_ABSENT_HELPERS") == "1" and "MANIFEST" not in name
               and name.startswith(("helpers: ", "control: ")) and missing_helpers(resolve_root()[0]))
     row("ok" if ok else "SKIP" if absent else "FAIL", name, detail)

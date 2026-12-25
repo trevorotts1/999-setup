@@ -40,10 +40,9 @@ _SCADAPTER = importlib.util.spec_from_file_location(
 A = importlib.util.module_from_spec(_SCADAPTER)
 _SCADAPTER.loader.exec_module(A)
 
-# 999: an install has Skill 74 beside this one and this proof runs in full; a checkout has not, and says so.
-if not os.path.isfile(os.path.join(REPO_ROOT, "74-kie-live-adapter", "references",
-                                   "kie-model-registry.json")):
-    _WHY = "Skill 74 is not beside this copy; the package proof runs on an install"
+# 999: this proof builds a 999 package out of the onboarding folder. In the 999 folder it says so.
+if A.layout_of(A.SKILL_ROOT) != "source":
+    _WHY = "this is the %s layout; the package proof starts from the onboarding one" % A.layout_of(A.SKILL_ROOT)
     if __name__ == "__main__":
         print("SKIP: " + _WHY)
         raise SystemExit(0)

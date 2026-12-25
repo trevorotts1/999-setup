@@ -90,13 +90,12 @@ EDITS = {
     "tests/test_x11_install_gate.py": ("host wiring: no installers here", [_NO_INSTALLERS]),
     "tests/test_x11_preserve_contract_parity.py": ("host wiring: no installers here", [_NO_INSTALLERS]),
     "tests/test_x11_preserve_inventory.py": ("host wiring: no installers here", [_NO_INSTALLERS]),
-    "package/test_999_adapter.py": ("host wiring: a 999 checkout has no Skill 74 beside this one", [
+    "package/test_999_adapter.py": ("host wiring: the proof starts from the onboarding folder", [
         ("_SCADAPTER.loader.exec_module(A)\n", """_SCADAPTER.loader.exec_module(A)
 
-# 999: an install has Skill 74 beside this one and this proof runs in full; a checkout has not, and says so.
-if not os.path.isfile(os.path.join(REPO_ROOT, "74-kie-live-adapter", "references",
-                                   "kie-model-registry.json")):
-    _WHY = "Skill 74 is not beside this copy; the package proof runs on an install"
+# 999: this proof builds a 999 package out of the onboarding folder. In the 999 folder it says so.
+if A.layout_of(A.SKILL_ROOT) != "source":
+    _WHY = "this is the %s layout; the package proof starts from the onboarding one" % A.layout_of(A.SKILL_ROOT)
 """ + _SKIP)]),
     "tests/story_first_acceptance/test_cross_flavor_acceptance.py": (
         "host wiring: which of the two layouts is here is looked at, not taken as given", [
@@ -112,12 +111,12 @@ HERE_IS = {f: os.path.isdir(os.path.join(M.REPO_ROOT, M.FLAVOR.resolve(f)["skill
             ('["package_layout_provisioned"] is False\n',
              '["package_layout_provisioned"] is HERE_IS["999"]\n')]),
     "tests/test_clean_install_discovery.py": (
-        "host wiring: the folder's name here, and the helper skills a 999 checkout has not", [
+        "host wiring: the folder's name here, and the helper skills 999 does not carry", [
             ('SKILL_DIR_NAME = "75-drama-song-ad-factory"\n',
              "SKILL_DIR_NAME = SELF.parents[1].name      # 999: the folder has another name here\n"),
             ('    row("ok" if ok else "FAIL", name, detail)\n', """\
-    # 999: this repository has two of the nine helper skills. With DSAF_ALLOW_ABSENT_HELPERS=1 a row that
-    # needs an absent one is a named SKIP. An install has all nine and never sets it.
+    # 999: this repository does not carry all nine helper skills. With DSAF_ALLOW_ABSENT_HELPERS=1 a row
+    # that needs an absent one is a named SKIP. A tree that has them all never sets it.
     absent = (not ok and os.environ.get("DSAF_ALLOW_ABSENT_HELPERS") == "1" and "MANIFEST" not in name
               and name.startswith(("helpers: ", "control: ")) and missing_helpers(resolve_root()[0]))
     row("ok" if ok else "SKIP" if absent else "FAIL", name, detail)
@@ -148,13 +147,16 @@ def unpack(checkout, commit, into, *paths):
     if tar.returncode:
         raise CannotLook(tar.stderr.decode("utf-8", "replace").strip())
     into.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["tar", "-x", "-C", str(into)], input=tar.stdout, check=True)
+    subprocess.run(["tar", "-xf", "-", "-C", str(into)], input=tar.stdout, check=True)
     return into
 
 
 def wanted(checkout, commit, into, skill):
     """Onboarding's skill at this commit, as this copy has to have it. -> the folder"""
     want = unpack(checkout, commit, into, NAME) / NAME
+    for rel in (*OWN, *EDITS, "SKILL.md"):
+        if not (want / rel).is_file():
+            raise CannotLook("%s: onboarding has it no more, and %s names it" % (rel, Path(__file__).name))
     for rel in OWN:
         (want / rel).unlink()
     for rel, (_why, places) in EDITS.items():
@@ -202,6 +204,7 @@ def copy(want, skill, commit):
     record = json.loads((skill / RECORD).read_text(encoding="utf-8"))
     twin = record["studio_bridge_twin"]
     twin["canonical"]["base_sha"] = commit
+    twin["canonical"].pop("branch", None)                  # the commit says it; a branch moves
     for name in BRIDGE:
         shutil.copy(want / "shared-bridge" / name, skill.parent / "drama-studio" / name)
         same = hashlib.sha256((want / "shared-bridge" / name).read_bytes()).hexdigest()
@@ -405,5 +408,9 @@ def test_a_later_onboarding_is_followed_or_refused_with_nothing_written(pair, ca
     capsys.readouterr()
     assert main(["--copy", str(checkout), "HEAD"], skill) == 2
     assert capsys.readouterr().out.startswith("COULD NOT LOOK: %s: onboarding changed the place" % PARITY)
+    (checkout / NAME / PARITY).unlink()
+    _commit(checkout)
+    assert main(["--copy", str(checkout), "HEAD"], skill) == 2
+    assert "onboarding has it no more" in capsys.readouterr().out
     assert main(["--compare", str(checkout), "no-such-commit"], skill) == 2
     assert _snapshot(skill.parent) == before
