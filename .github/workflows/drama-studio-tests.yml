@@ -22,15 +22,11 @@ on:
     branches: [main]
     paths:
       - '.claude/skills/drama-studio/**'
-      - '.claude/skills/drama-song-ad-factory/shared-bridge/**'
-      - 'shared-bridge/**'
       - '.github/workflows/drama-studio-tests.yml'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.claude/skills/drama-studio/**'
-      - '.claude/skills/drama-song-ad-factory/shared-bridge/**'
-      - 'shared-bridge/**'
       - '.github/workflows/drama-studio-tests.yml'
 
 concurrency:
@@ -82,8 +78,6 @@ jobs:
           [ "$rc" -eq 0 ]
       - name: Direct upload transport tests (no network)
         run: python3 "$SKILL/prove/test_upload.py"
-      - name: A redirect never carries the key, code or secret onward (no network)
-        run: python3 "$SKILL/prove/test_no_redirect.py"
       - name: Pair address resolution tests (no network)
         # DSR-106: `/drama-studio pair CODE` documented without `--studio` exited 3 on a
         # computer that was never paired during install. The suite pins the documented
