@@ -13,7 +13,7 @@ same files on both sides. All of it is in this repository's history (`5c7e2c57`,
   `remake_rules.py`: nothing imported them.
 - the story clips in `scripts/proof_run/run_proof.py`: onboarding mended the same stage its own way.
 - `tests/test_master_provenance_h12.py`: onboarding's is in `scripts/core/final_assembler/`.
-- the line on `client_message` in `references/cli-contract.md`: true, and onboarding should take it.
+- the line on `client_message` in `references/cli-contract.md`: onboarding has it now, so it is back.
 
 # TWIN-SYNC receipt — DSF-009 (music-stage clean-install fix, 2026-10-20)
 

@@ -121,10 +121,6 @@ HERE_IS = {f: os.path.isdir(os.path.join(M.REPO_ROOT, M.FLAVOR.resolve(f)["skill
               and name.startswith(("helpers: ", "control: ")) and missing_helpers(resolve_root()[0]))
     row("ok" if ok else "SKIP" if absent else "FAIL", name, detail)
 """)]),
-    "timer-artifacts/keepalive-cron-prompt.txt": (
-        "host wiring: a text for an agent, no script; the intake here runs bash -n on a file whose first "
-        "line says bash, and this one can not pass. Onboarding can drop the line too", [
-            ("#!/usr/bin/env bash\n# keepalive-cron-prompt.txt", "# keepalive-cron-prompt.txt")]),
 }
 
 
@@ -393,12 +389,12 @@ def test_a_planted_difference_turns_the_compare_red(pair, capsys, plant, said):
 
 def test_a_later_onboarding_is_followed_or_refused_with_nothing_written(pair, capsys):
     checkout, skill = pair
-    prompt = "timer-artifacts/keepalive-cron-prompt.txt"
-    _put(checkout / NAME, {"scripts/core/c.py": "C = 1\n", prompt: EDITS[prompt][1][0][1]})
+    gate = "tests/test_x11_install_gate.py"
+    _put(checkout / NAME, {"scripts/core/c.py": "C = 1\n", gate: EDITS[gate][1][0][1]})
     (checkout / NAME / "scripts" / "run.sh").unlink()
     _commit(checkout)
     assert main(["--compare", str(checkout), "HEAD"], skill) == 1
-    # onboarding dropped the line itself: that file is not in the way
+    # onboarding took our text itself: that file is not in the way
     assert main(["--copy", str(checkout), "HEAD"], skill) == 0
     assert (skill / "scripts/core/c.py").is_file() and not (skill / "scripts/run.sh").exists()
     # it rewrote a place this copy changes: somebody has to look, and until then nothing moves
