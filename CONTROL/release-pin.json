@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-25-19efdd5",
-  "tested_at": "2026-12-25T06:23:06Z",
-  "tested_commit": "19efdd5f80bd65fe1595399a37d057e19778e10f",
+  "pin_id": "n999-2026-12-24-5a61cb3",
+  "tested_at": "2026-12-24T22:24:04Z",
+  "tested_commit": "5a61cb340ceca7b3fac471463e0dd0fcf4f3e590",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -11,7 +11,7 @@
   "skills": {
     "nine-router-setup": {
       "version": "1.29.0",
-      "digest": "sha256:6822c34067ee47b28772cc31ddf350b74eaa994fa8736bb60f891e6639e490e1"
+      "digest": "sha256:8b44d77ae5de1ebb5e270ca3e09c7bfb5fc9997e3d27a6fdfef976154fbdd627"
     },
     "spec-protocol": {
       "version": "2.0.0",
@@ -47,11 +47,11 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.235",
-      "digest": "sha256:5c2f6ee44a42fa38300abaebc3e238f7ecf68159996cb41e620e9d7f1f851941"
+      "digest": "sha256:c64fb4c2c754437cc16af97f8bab98ce2a4192e4771c454d45548c204e76c4fb"
     },
     "drama-studio": {
       "version": "2.7.49",
-      "digest": "sha256:4edb9fbf9868d2258a83dc132ce574cc21a4ecd15c1c6ce45a852c5a9042738d"
+      "digest": "sha256:0edbef3fca74b5975a9daf24bc073ea2d2675512edb7a44241e1b84d275d5626"
     },
     "council-of-wise-elders": {
       "version": "1.0.80",
@@ -98,12 +98,12 @@
       "digest": "sha256:d29b343c781d8b40e1b79c2ec9021a883918507f6650084d4b20df960790f763"
     },
     "signature-presentation": {
-      "version": "v2.1.17",
-      "digest": "sha256:a8f3d88ddec707ed772e5aceac7ff5883911b598b436c62db23c6a00fedda787"
+      "version": "v2.1.15",
+      "digest": "sha256:dcb4ff096bc80273d7d7ccc7151a5acd84f066c3f670670aa09f832aefb0c06e"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:eb48cf75d6e545515cf14101efd65c238e5c5a9e88c3202f124d2964dd9bb6a9"
+      "digest": "sha256:99095b5b0aef209a555feff361d289ff7fcd76b18ac19752943a103d8e44f304"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.18",
