@@ -30,6 +30,43 @@ gives JSON:
 - **`newest_error`**: show `message` once, word for word, when its `t` is new. It says
   what happened, what to do and what is safe. Add no codes and no file paths.
 
+## The interview answers
+
+Run the interview in this Claude Code session through the same command:
+`presentation-999 --interview --run-dir <RUN_DIR> --next`, then
+`presentation-999 --interview --run-dir <RUN_DIR> --answer <ID> "<text>"` for
+each question, then `--complete`. The person answers by typing in this chat or
+by picking in the `AskUserQuestion` box; pass the person's own words (for a
+pick, the label the person picked) as `<text>`. For a pick, put the exact
+`prompt` text that `--next` printed for that question, unchanged, in the
+box's `question` field: a pick counts only for the interview question whose
+prompt the box carried. A typed message counts whole for one question, all
+its lines included, nothing cut off. It counts for several questions only
+where every line reads `name: answer` with the question's own id, label or
+prompt, and then each question gets its own named line; plain or numbered
+lines are never separate answers. A multi-choice question may be answered
+with one choice per line. If a message does not count, ask the person to
+answer this one question by itself, or pick it in the box.
+
+The command reads the person's own message from this session's Claude Code
+record — a message the person typed, or the person's pick in the question
+box — and writes that message, with the record's own message id and time, to
+`<RUN_DIR>/working/interview/inbound_messages.jsonl`. It hands that id to the
+intake driver, so the finished interview is proven from the person's messages,
+never from the helper vouching for itself. The same requester id is kept for
+the whole run, also when the person comes back in a new session.
+`--owner-msg-id` is no longer needed: if one is passed and this session's
+record does not hold it, the command ignores it and says so in plain words.
+An answer whose whole text — the person's whole message, a whole
+separated part of it, or a pick from a box that asked that question — is
+not in this session's record is refused and nothing is saved. Words
+inside a sentence never prove a choice.
+
+Outside a Claude Code session (no session record at hand, for example a plain
+terminal): the interview runs as it did before, but it cannot be finished
+there, because there is no record of the person's own messages to prove the
+answers with. `--complete` will refuse the unproven answers.
+
 ## Save the answer
 
     presentation-999 --decide --run-dir <RUN_DIR> --id <id> --unit <unit> --choice <letter>
