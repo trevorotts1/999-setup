@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T09:58:59Z",
+  "generatedAt": "2026-12-25T10:29:36Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:b77efea80664",
+      "version": "sha256:1bfb4136c806",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 279,
-      "sizeBytes": 2497867,
-      "treeSha256": "b77efea806646d628b6be121535710a3cafbaf1ddbaa2e2394d248d882e6f318",
+      "fileCount": 280,
+      "sizeBytes": 2500415,
+      "treeSha256": "1bfb4136c8063e6916c3371a76307ce1b043b37b3dc3b77b2788eb2e577a7873",
       "skillMdSha256": null,
       "files": [
         {
@@ -1027,6 +1027,11 @@
           "path": "signature_launch/design/motion/tests/test_motion.py",
           "sourcePath": "shared-utils/signature_launch/design/motion/tests/test_motion.py",
           "sha256": "48f410285e8bafffe58a57554a619e4768f0ba9d78f4add61389ab8a73ddf804"
+        },
+        {
+          "path": "signature_launch/design/native_form_delivery.js",
+          "sourcePath": "shared-utils/signature_launch/design/native_form_delivery.js",
+          "sha256": "4934332e52c75e0eca6bee771aaeb1935d3cdbaef01dd3e0e47262917c1cd727"
         },
         {
           "path": "signature_launch/design/recipes/README.md",
