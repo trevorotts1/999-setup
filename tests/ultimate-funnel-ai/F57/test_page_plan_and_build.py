@@ -119,19 +119,26 @@ _live_browser_session = contextlib.nullcontext
 # Skill 6's own readers of the account's two public lists, on rows this walk plays.
 LISTS = '''import json
 from functools import partial
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import real_ghl_funnels_read as real
+DOMAIN = Path(__file__).with_name("domain")  # there once the owner has chosen the funnel's domain
 def account(request, timeout):
-    from account import pages
+    from account import asked, pages
     location = parse_qs(urlsplit(request.full_url).query)["locationId"][0]
     made = [{"_id": f"page-{n}", "locationId": location, "funnelId": "funnel-1", "name": one["page_name"], "stepId": f"step-{n}"}
             for n, one in enumerate(pages(), 1)]
-    rows = {"funnels": [{"_id": "funnel-1", "locationId": location, "domainId": "domain-1"}] if made else [], "count": min(len(made), 1)}
+    copied = ["page-b"] if any(one["operation"] == "funnels.split_variant" for one in asked()) else []  # version B stands on page A's own step
+    rows = {"funnels": [{"_id": "funnel-1", "name": pages()[0].get("container_name", "Own Your Week"), "locationId": location,
+                         "domainId": "domain-1" if DOMAIN.is_file() else "",
+                         "steps": [{"pages": [one["_id"], *(copied if one["_id"] == "page-1" else [])]} for one in made]}] if made else [],
+            "count": min(len(made), 1)}
     class Answer:
         getcode = staticmethod(lambda: 200)
         read = staticmethod(lambda: json.dumps(rows if "/funnel/list" in request.full_url else {"pages": made}).encode())
     return Answer
-list_funnels = partial(real.list_funnels, pit="played", opener=account)
+list_funnels = real.list_funnels = partial(real.list_funnels, pit="played", opener=account)
+funnel_domain = real.funnel_domain
 list_pages = partial(real.list_pages, pit="played", opener=account)
 '''
 # The browser that reads a draft back shows exactly the code the account was given for that page; the engine's own read-back judges it.
@@ -155,7 +162,7 @@ def browser_cmd(*argv):
 SKILL6 = {"account.py": ACCOUNT, "capability_probe.py": PROBE, "ghl_verify.py": SESSION, "ghl_builder.py": BROWSER, "ghl_funnels_read.py": LISTS,
           "playwright_recipes/host.py": JOBS}
 # The days that pass, and the client's public page as a visitor's browser gets it.
-DAYS = '''import datetime, io, os, urllib.request
+DAYS = '''import datetime, io, json, os, urllib.request
 class Later(datetime.datetime):
     @classmethod
     def now(cls, tz=None):
@@ -163,7 +170,12 @@ class Later(datetime.datetime):
 datetime.datetime = Later
 real = urllib.request.urlopen
 def visit(url, *more, **named):
-    if not str(getattr(url, "full_url", url)).startswith("https://www.example.com/"):
+    address = str(getattr(url, "full_url", url))
+    if address == "https://api.leadconnectorhq.com/widget/form/frm-fixture-steady-1":  # the one form the made-up account holds
+        said = io.BytesIO(json.dumps({"formPayload": {"locationId": os.environ["GOHIGHLEVEL_LOCATION_ID"]}}).encode())
+        said.status = 200
+        return said
+    if not address.startswith("https://www.example.com/"):
         return real(url, *more, **named)
     with open(os.environ["WALK_LIVE_PAGE"], "rb") as page:
         said = io.BytesIO(page.read())
@@ -410,7 +422,8 @@ class PagePlanAndBuild(unittest.TestCase):
             "expires_at": "2030-01-01T00:00:00Z", "undo": "The page goes back to a draft."}}))
         self.live.write_text("<html><body>Nothing is here yet.</body></html>", encoding="utf-8")
         self.assertIn("/page-builder/page-1 and click Publish at the top right", self.do("page.publish", solo, *yes, code=4))
-        self.assertEqual([], self.kept("skill06_publish"))
+        self.assertEqual([False], [one["body"]["published"] for one in self.kept("skill06_publish")])
+        (self.tools / "domain").touch()  # the owner chooses the domain and presses Publish
         self.show_visitors("page-1")
         self.assertEqual("https://www.example.com/solo", C.details(self.do("page.publish", solo, *yes))["address"])
         [destination] = self.kept("destination")

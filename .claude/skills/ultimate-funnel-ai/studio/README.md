@@ -33,6 +33,8 @@ in the `Authorization` header. Command Center signs the call with its pairing ke
 - The Command Center address comes from `UFA_COMMAND_CENTER_URL` (or `--command-center-url`).
 - The box's own token is read by name from `MC_API_TOKEN` (or `--token-env` names another
   variable). Its value is never printed, stored or included in an error message.
+- A redirect is never followed, so the token reaches no other address. The answer is then
+  `state: "refused"` with `failure_code: "redirect_refused"`; say its `message` as it is.
 - Every call body has `version: 1`, `call`, `request_key`, `door: "claude-nine"` and its
   call's own fields. Never add `company_id`; never call the app directly; never add a key.
 - A mapped sentence makes one call. Keep the `request_key` the person's request was given;

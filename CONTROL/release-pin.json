@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-25-19efdd5",
-  "tested_at": "2026-12-25T06:23:06Z",
-  "tested_commit": "19efdd5f80bd65fe1595399a37d057e19778e10f",
+  "pin_id": "n999-2026-12-25-d62c8db",
+  "tested_at": "2026-12-25T12:03:04Z",
+  "tested_commit": "d62c8db3a74edc74f49beb546e3ae2d6b5a7d8dc",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -30,8 +30,8 @@
       "digest": "sha256:0a4800751f8d155a520d5bf3d40eae4524b6872228ae353ed0fd153ea535de1b"
     },
     "blackceo-signature-page": {
-      "version": "1.3.48",
-      "digest": "sha256:3bf01c1563d625d5ea6e5822cca622fe79f6272a294653b97495ca5f33c7fd0d"
+      "version": "1.3.50",
+      "digest": "sha256:4262e81138f8378733d717853094051f160cbc26ac1a767fb2128786a4e7e0a9"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -47,11 +47,11 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.235",
-      "digest": "sha256:5c2f6ee44a42fa38300abaebc3e238f7ecf68159996cb41e620e9d7f1f851941"
+      "digest": "sha256:696881185e9e8622f552d751921f0d0bf613caf77d9c988ff89d6615b33649eb"
     },
     "drama-studio": {
       "version": "2.7.49",
-      "digest": "sha256:4edb9fbf9868d2258a83dc132ce574cc21a4ecd15c1c6ce45a852c5a9042738d"
+      "digest": "sha256:0edbef3fca74b5975a9daf24bc073ea2d2675512edb7a44241e1b84d275d5626"
     },
     "council-of-wise-elders": {
       "version": "1.0.80",
@@ -62,16 +62,16 @@
       "digest": "sha256:0e72cf156bb33bd45aa2bc75d2b33f17eadf418b354f390c8972932c99091410"
     },
     "signature-thank-you": {
-      "version": "0.3.6",
-      "digest": "sha256:7979e55b5a996b66b598d363d44f86251246fb578e335db89019a10470edca59"
+      "version": "0.3.7",
+      "digest": "sha256:645ebc2c65d7805c69ad40ab742b4d41fec261bb77fe92196506e836827d9ca0"
     },
     "black-friday-launcher": {
       "version": "0.2.47",
       "digest": "sha256:0ade20e7f94638ab6bd698633c680776744c6b182e9db9fa899e0ea1518e2eab"
     },
     "ghl-install-pages": {
-      "version": "v27.1.125",
-      "digest": "sha256:cc67cf4d858e7694f899a28ec9625d81f2a565b29386b74a6619a3a9dbc19b20"
+      "version": "v27.1.127",
+      "digest": "sha256:36c5e6e76551358084792d8decad533b184d9120861e59c1371c765f55c9265a"
     },
     "convert-and-flow-operator": {
       "version": "v2.1.57",
@@ -79,15 +79,15 @@
     },
     "signature-funnel": {
       "version": "2.1.73",
-      "digest": "sha256:aefeb239c4d82130eecc183d7cf66ff1da5c70b4f3973f315a43e96134605c11"
+      "digest": "sha256:a1154be0809a41aad7823618a07d49f1bf623c3fa6a06606c12cb3373b657322"
     },
     "signature-product-selection": {
       "version": "0.2.12",
       "digest": "sha256:07767ae2e67fce51a6a9344712870c081c6804ad5e2d999f62dba65376c2b3f1"
     },
     "signature-order-form": {
-      "version": "0.1.12",
-      "digest": "sha256:268bb6410f6048f3ab73e1087ec3a1cb86b7cfa433356eee3c64f5ea5d1bf20d"
+      "version": "0.1.13",
+      "digest": "sha256:df72de01bd17fe500e0ae20cf19894d18b2b759805f82b297e5f669f1919e103"
     },
     "signature-upsell": {
       "version": "0.2.9",
@@ -103,11 +103,11 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:eb48cf75d6e545515cf14101efd65c238e5c5a9e88c3202f124d2964dd9bb6a9"
+      "digest": "sha256:983ec8cbf9ab015230934608206901d6a4a3f6d485f56a46b215a680102d9d68"
     },
     "48-facebook-ad-generator": {
-      "version": "v2.0.18",
-      "digest": "sha256:c7d5be9d6c20915d8ef6985ae382757ed947619f16be9aefec42deb9ace74981"
+      "version": "v2.0.19",
+      "digest": "sha256:4cda9b0ddfd522ff31c1e7a3cce05e8dfc787256b1c595b2c03a979f3e99d735"
     }
   }
 }
