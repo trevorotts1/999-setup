@@ -4,9 +4,9 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
-## v2.9.236 - 2026-12-25 - this copy is onboarding's Skill 75 at c93187e6a9e4, file by file
+## v2.9.236 - 2026-12-25 - this copy is onboarding's Skill 75 at 79d19f62572a, file by file
 
-- The whole skill follows onboarding commit `c93187e6a9e4d65bf0e724149f1604c370157eff`, not only `scripts/core/`: the engine with its tests, every client message, the choice card, the mini app and the bridge files. `engine_enabled` in `references/engine-settings.json` ships false, so a run works as before until the engine is switched on. With this commit came: an order for both shapes gives a tall and a wide finished video, the "Send a photo" button takes a photo, the chat asks the same details as the page, and a request that carries a key never follows a redirect.
+- The whole skill follows onboarding commit `79d19f62572a1cd5075236d8b4ab0bf8973508bf`, not only `scripts/core/`: the engine with its tests, every client message, the choice card, the mini app and the bridge files. `engine_enabled` in `references/engine-settings.json` ships false, so a run works as before until the engine is switched on. With this commit came: an order for both shapes gives a tall and a wide finished video, the "Send a photo" button takes a photo, the chat asks the same details as the page, and a request that carries a key never follows a redirect.
 - What this copy keeps for itself is listed, with the reason for each file, in `tests/test_ds_u41.py`. The same file has the copy step and the compare step for the next time.
 - Nine files onboarding does not have are gone: seven core modules nothing imported, one fixture and one second copy of a provenance test. They are in this repository's history.
 - The bridge files in the `drama-studio` skill are the same bytes as onboarding's; that skill is 2.7.50.
