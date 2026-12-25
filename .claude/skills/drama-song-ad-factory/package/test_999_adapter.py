@@ -40,14 +40,10 @@ _SCADAPTER = importlib.util.spec_from_file_location(
 A = importlib.util.module_from_spec(_SCADAPTER)
 _SCADAPTER.loader.exec_module(A)
 
-# These tests assert the ONBOARDING ("source") layout: adapters/claude-code and
-# adapters/claude-nine exist and scripts/openclaw_adapter.py is absent. In the
-# 999-setup mirror the same checks see the real 999 layout, which has no
-# adapters/ folder (see the CHANGELOG: a real, dormant gap), so they cannot
-# apply there. They run only where the tree is the source layout.
-if A.layout_of(A.SKILL_ROOT) != "source":
-    _WHY = ("package/test_999_adapter.py asserts the source layout; this tree "
-            "is the %r layout" % A.layout_of(A.SKILL_ROOT))
+# 999: an install has Skill 74 beside this one and this proof runs in full; a checkout has not, and says so.
+if not os.path.isfile(os.path.join(REPO_ROOT, "74-kie-live-adapter", "references",
+                                   "kie-model-registry.json")):
+    _WHY = "Skill 74 is not beside this copy; the package proof runs on an install"
     if __name__ == "__main__":
         print("SKIP: " + _WHY)
         raise SystemExit(0)
@@ -81,6 +77,21 @@ def _seed_registry(base):
         shutil.copy2(source, target)
 
 
+def _copy_skill(source, target, *more):
+    """Copy the skill as git has it; a file of it that goes missing is an error.
+
+    Only what git does not hold is left out: Python's caches, and the
+    downloaded face model. test_face_model_locator.py makes and deletes that
+    model in both its places (assets/ and the lip gate) while this file copies.
+    """
+    def skip(folder, names):
+        out = ("__pycache__", "face_landmarker.task") + more
+        if folder == source:
+            out += ("assets",)
+        return set(names) & set(out)
+    shutil.copytree(source, target, ignore=skip)
+
+
 @contextlib.contextmanager
 def _temp_999_root():
     """A real 999 layout: <tmp>/.claude/skills/drama-song-ad-factory.
@@ -91,9 +102,7 @@ def _temp_999_root():
     base = tempfile.mkdtemp(prefix="s75t30-999-")
     try:
         root = os.path.join(base, ".claude", "skills", "drama-song-ad-factory")
-        shutil.copytree(SKILL_ROOT, root,
-                        ignore=shutil.ignore_patterns("__pycache__",
-                                                      "openclaw_adapter.py"))
+        _copy_skill(SKILL_ROOT, root, "openclaw_adapter.py")
         for name in ("claude-code", "claude-nine"):
             adapter_dir = os.path.join(root, "adapters", name)
             os.makedirs(adapter_dir)
@@ -112,12 +121,34 @@ def _source_copy(tag="source"):
     base = tempfile.mkdtemp(prefix="s75t30-%s-" % tag)
     try:
         root = os.path.join(base, "75-drama-song-ad-factory")
-        shutil.copytree(SKILL_ROOT, root,
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        _copy_skill(SKILL_ROOT, root)
         _seed_registry(base)
         yield root
     finally:
         shutil.rmtree(base, ignore_errors=True)
+
+
+def test_a_copy_may_miss_the_face_model_and_nothing_of_the_skill():
+    """A link to nowhere is a name that was listed and is gone at the copy."""
+    with _source_copy("vanish") as root:
+        gate = os.path.join("scripts", "core", "lip_sync", "lip_gate")
+        for name in ("assets", os.path.join(gate, "face_landmarker.task")):
+            os.symlink("nowhere", os.path.join(root, name))
+        _copy_skill(root, root + "-whole")
+        for name in ("SKILL.md", os.path.join(gate, "lip_gate.py"),
+                     os.path.join("references", "assets")):
+            path = os.path.join(root, name)
+            if os.path.exists(path):
+                os.remove(path)
+            os.symlink("nowhere", path)
+            try:
+                _copy_skill(root, root + "-short")
+            except shutil.Error as missing:
+                assert name in str(missing), missing
+            else:
+                raise AssertionError("%s was gone and the copy went on" % name)
+            shutil.rmtree(root + "-short")
+            os.remove(path)
 
 
 def _run_check(root):

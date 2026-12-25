@@ -26,6 +26,7 @@ del _s75u, _s75o
 # --- end s75 test isolation ---
 import ast
 import copy
+import importlib.util
 import json
 import os
 import re
@@ -72,17 +73,12 @@ ENGINE_PROBLEM_CODES = (
     "problem-service-down", "problem-run-not-found", "bad-request",
 )
 
-#: The plain-word list for parts shorter than 8 words (R-ERR-2).
-_PLAIN_WORDS = set("""
-    1 2 3 after again already and another answer answers anything are ask away
-    card changed chat check closed command confirm could credits did do does
-    engine find finished fits folder get go has here holds in is it left link
-    maker more music name need newest next no not nothing now ok one open or
-    order pick plan process reach ready reply restart right run runs safe saved
-    say script send setup skill slow song start started starts step tell than
-    that the their then this to try us use video want was we which window work
-    worker writing yes yet you your
-""".split())
+#: The plain-word list for parts shorter than 8 words (R-ERR-2): the onboarding half's own, which comes
+#: with the copy, so a message that is new there is not red here.
+_U24A = importlib.util.spec_from_file_location("ds_u24a", SKILL / "scripts" / "ds_tests" / "test_ds_u24a.py")
+_u24a = importlib.util.module_from_spec(_U24A)
+_U24A.loader.exec_module(_u24a)
+_PLAIN_WORDS = _u24a._PLAIN_WORDS
 
 FORWARD_PART_TWO = (
     "You do not need to do anything.", "We recommend", "We need your OK to",

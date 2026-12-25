@@ -10,6 +10,7 @@
 // not one of its own, so index.js can hand the request to the next module.
 //   GET  /api/studio/session  any key
 //   PUT  /api/studio/draft    link or machine key
+//   POST /api/studio/read-page  link or machine key (U19, page-read.js)
 //
 // THE AGNES HALF OF A CHECK-IN (W2-wiring-U3) — index.js dispatches pageRoute
 // BEFORE its own routes, so POST /api/studio/checkin reaches this module first
@@ -35,6 +36,8 @@ import { scopePath } from './ids.js';
 import { DEFAULT_OPTION, OPTIONS, clientKeys, lastCheckIn, optionLine } from './options.js';
 import { listKeys } from './support.js';
 import { orderRetentionKind, withRetentionKind } from './retention.js';
+import { AF_PAGE_UNREADABLE, COULD_NOT_READ_PAGE, readPage } from './page-read.js';
+import { shippedPrices } from './prices.js';
 
 export const AF_ORDER_INVALID = 'AF-DS-ORDER-INVALID';
 export const AF_DRAFT_KIND = 'AF-DS-DRAFT-KIND';
@@ -42,6 +45,10 @@ export const AF_DRAFT_KIND = 'AF-DS-DRAFT-KIND';
 /** SPEC §4 limits. */
 export const MAX_REPLIES = 20;
 export const MAX_REPLY_CHARS = 2000;
+/** U19 — an answer with details is its first line, then ONE line of JSON (the
+ *  told story or script, the character rows, the ticked items). A script does
+ *  not fit in 2000 characters; every plain answer keeps the limit above. */
+export const MAX_DETAILED_REPLY_CHARS = 20000;
 /** U-Z11 — a question id is a short slug ("offer", "episode_length"), never a
  *  block of text a client can post at the service. */
 export const MAX_REPLY_ID_CHARS = 64;
@@ -55,6 +62,8 @@ const DRAFT_FILE = 'draft.json';
  *  answer alone instead of replacing it with garbage. */
 const AGNES_REMEMBERED = ['unknown', 'yes', 'no'];
 const AGNES_REMEMBERED_DEFAULT = 'unknown';
+/** U51 — the one line about the client's own plan is a sentence, never a page. */
+const MAX_OWN_PLAN_LINE_CHARS = 200;
 
 /**
  * The one validator for the client's answers, used by PUT /api/studio/draft
@@ -82,8 +91,9 @@ export function validateReplies(replies, uploadIds, replyIds) {
     if (typeof reply !== 'string') {
       return { ok: false, code: AF_ORDER_INVALID, message: 'every reply must be text.' };
     }
-    if (reply.length > MAX_REPLY_CHARS) {
-      return { ok: false, code: AF_ORDER_INVALID, message: `each reply must be at most ${MAX_REPLY_CHARS} characters.` };
+    const cap = /^[^\n]+\n\{[^\n]*\}$/.test(reply) ? MAX_DETAILED_REPLY_CHARS : MAX_REPLY_CHARS;
+    if (reply.length > cap) {
+      return { ok: false, code: AF_ORDER_INVALID, message: `each reply must be at most ${cap} characters.` };
     }
   }
   const ids = uploadIds === undefined || uploadIds === null ? [] : uploadIds;
@@ -122,6 +132,7 @@ export async function pageRoute(request, ctx) {
   const path = ctx.url.pathname;
   if (request.method === 'GET' && path === '/api/studio/session') return sessionRoute(ctx);
   if (request.method === 'PUT' && path === '/api/studio/draft') return draftRoute(ctx);
+  if (request.method === 'POST' && path === '/api/studio/read-page') return readPageRoute(ctx);
   if (request.method === 'POST' && path === '/api/studio/checkin') {
     // Read first, then null: index.js runs the whole check-in as before.
     await absorbAgnesCheckIn(ctx);
@@ -136,6 +147,12 @@ export async function pageRoute(request, ctx) {
  *   `agnes_progress`    the run's `control/agnes-progress.json` for one project,
  *                       either `{order_id: ...}` wrapped by the bridge or the
  *                       whole map `{<order_id>: record}`.
+ *   `own_plan_ready`, `own_plan_line`   (U51, T04-23) sent only where the client's
+ *                       own plan may be picked as the video maker. They ride the
+ *                       remembered answer: a report without them is a no, so an
+ *                       older computer, or a plan that is gone, hides the choice.
+ *                       shortcut: with two computers the last report counts; keep
+ *                       one per key if a client ever has the plan on only one.
  *
  * STORAGE (BUILD-PLAN W2-wiring-U3): the remembered answer rides the client's
  * own record and the progress rides the per-run status record — the order — so
@@ -160,8 +177,9 @@ async function absorbAgnesCheckIn(ctx) {
 
   if (AGNES_REMEMBERED.includes(body.agnes_remembered)) {
     const record = await clientRecord(store, clientId);
-    if (record.agnes_remembered !== body.agnes_remembered) {
-      await store.kvPut(`client:${clientId}`, JSON.stringify(withRetentionKind({ ...record, agnes_remembered: body.agnes_remembered }, 'enrollment_record')));
+    const own_plan_line = body.own_plan_ready === true ? ownPlanLine(body) : undefined;
+    if (record.agnes_remembered !== body.agnes_remembered || record.own_plan_line !== own_plan_line) {
+      await store.kvPut(`client:${clientId}`, JSON.stringify(withRetentionKind({ ...record, agnes_remembered: body.agnes_remembered, own_plan_line }, 'enrollment_record')));
       stored += 1;
     }
   }
@@ -223,8 +241,28 @@ async function sessionRoute(ctx) {
     agnes_remembered: AGNES_REMEMBERED.includes(record.agnes_remembered)
       ? record.agnes_remembered
       : AGNES_REMEMBERED_DEFAULT,
+    // U51, T04-23 — may this client pick their own plan as the video maker?
+    own_plan_ready: Boolean(ownPlanLine(record)),
+    own_plan_line: ownPlanLine(record) || '',
     agnes_progress: progressByOrder(shown),
+    // U19, R-PRICE-1 — the prices in the model lists, each with its link.
+    prices: await shippedPrices(),
   });
+}
+
+/** U19, R-UI-2 — read the client's pasted link into questions 3, 4 and 5.
+ *  shortcut: no per-client count of reads; add one if a link is ever misused,
+ *  since each read can cost the operator one writing call. */
+async function readPageRoute(ctx) {
+  const { auth, body, env, ok, fail } = ctx;
+  const kind = auth.record && auth.record.kind;
+  if (kind !== 'link' && kind !== 'machine') {
+    return fail(403, AF_DRAFT_KIND, 'Only a personal link or a paired computer reads a page.');
+  }
+  const choices = (Array.isArray(body.choices) ? body.choices : [])
+    .filter((c) => typeof c === 'string' && c.length > 0 && c.length <= 80).slice(0, 10);
+  const found = await readPage(body.url, choices, env || {});
+  return found ? ok(found) : fail(422, AF_PAGE_UNREADABLE, COULD_NOT_READ_PAGE);
 }
 
 async function draftRoute(ctx) {
@@ -256,6 +294,12 @@ async function draftRoute(ctx) {
 async function clientRecord(store, clientId) {
   const raw = await store.kvGet(`client:${clientId}`);
   return raw ? JSON.parse(raw) : { client_id: clientId, option: DEFAULT_OPTION, last_check_in: null };
+}
+
+/** The line about the own plan that a report or a client record holds, or
+ *  undefined, which JSON leaves out of the record. */
+function ownPlanLine({ own_plan_line: line }) {
+  return typeof line === 'string' && line && line.length <= MAX_OWN_PLAN_LINE_CHARS ? line : undefined;
 }
 
 /** `{<order_id>: record}` for the projects this session shows. A project with

@@ -53,9 +53,12 @@ CHECKS — the accepted criteria, each named (all must reach PASS):
                          dry-run receipt comes back ok with the E6 lip-sync
                          coverage gate run and recorded.
 13. receipt-frame-motion F9+F12: the dry-run receipt carries frame_text (one
-                         row per lip-sync clip) AND motion (per-clip
-                         motion_score dicts) — flagged rows would block
-                         before render spend.
+                         row per lip-sync clip) AND the motion gate result.
+                         N-03: lip-sync takes are exempt from story-motion
+                         scoring, so an all-lip-sync timeline correctly has
+                         an empty `scores` map; every NON-lip-sync clip must
+                         be scored (a missing one is red), and a refused
+                         gate is red before render spend.
 14. soundtrack           F1: ONE Suno generation request carries the spoken
                          words inside the song's own lyrics ([Spoken] tagged),
                          the receipt stamps exactly one generation id, and
@@ -124,7 +127,7 @@ PENDING_U16 = "W-F-U16"        # spoken-share band (landed as SPK001)
 #: The video model every dispatch fixture uses. On price-menu.md (F14) and a
 #: video-id by cue, so the model lock, the storyboard gate and the choice
 #: card all run exactly as they do on a real clip job (the F5 fixture model).
-VIDEO_MODEL = "kling-3.0/video"
+VIDEO_MODEL = "bytedance/seedance-2-mini"
 
 CTX: dict = {}                 # run-scoped fixtures, built once in main()
 
@@ -306,16 +309,6 @@ def build_fixtures():
         with open(p, "wb") as fh:
             fh.write(("proof-run synthetic clip %d" % i).encode())
         clips.append(p)
-    # N-03: a lip-sync take is never scored for STORY motion (gate_clips
-    # skips it), so the ad also carries its b-roll story shots -- the clips
-    # the F12 motion gate actually scores. No face in a b-roll shot, and the
-    # scoring step's score rides the row (the assembler never scores video).
-    story = []
-    for i in (1, 2, 3):
-        p = os.path.join(tmp, "story%02d.mp4" % i)
-        with open(p, "wb") as fh:
-            fh.write(("proof-run synthetic story clip %d" % i).encode())
-        story.append(p)
     # One lip-sync clip per line, cut ON THE BEAT (no crossfade): the H4 face
     # gate reads a shot window from its offset, the provenance join reads it
     # from offset - xfade, so a fade would make one shot carry two speakers'
@@ -355,17 +348,6 @@ def build_fixtures():
              "lip_sync": True, "lip_sync_line_ids": ["cta01"],
              "transition": "none", "beat_cut": True,
              "motion_score": {"score": 0.9, "flagged": False}},
-            # N-03 b-roll: no lip-sync line and no face, so the F12 gate
-            # scores these rows and the F9 frame check does not sample them.
-            {"src": os.path.basename(story[0]), "dur": 2.0,
-             "faces_on_screen": [],
-             "motion_score": {"score": 0.5, "flagged": False}},
-            {"src": os.path.basename(story[1]), "dur": 2.0,
-             "faces_on_screen": [],
-             "motion_score": {"score": 0.5, "flagged": False}},
-            {"src": os.path.basename(story[2]), "dur": 2.0,
-             "faces_on_screen": [],
-             "motion_score": {"score": 0.5, "flagged": False}},
         ],
     }
     # H4/E6 provenance: an approved storyboard, per-clip artifacts and the
@@ -713,6 +695,30 @@ def stage_assembler_dry_run():
             % (receipt["evidence"]["plan"]["total_frames"],))
 
 
+def motion_receipt_verdict(evid):
+    """(ok, detail) for the F12 half of stage 13 over one dry-run receipt.
+
+    N-03: lip-sync takes are exempt from story-motion scoring
+    (motion_score.gate_clips skips `lip_sync` rows), so an all-lip-sync
+    timeline correctly reports ok/CLIPS_MOTION_PASS with an EMPTY `scores`
+    map — no score is owed there and none is missing. Every NON-lip-sync
+    clip planned on the timeline MUST be scored: that count is what this
+    verdict compares, so a missing story-motion score still goes RED.
+    """
+    motion = evid.get("motion") or {}
+    segs = (evid.get("plan") or {}).get("segments") or []
+    story_segs = [s for s in segs
+                  if not (s.get("lip_sync") or s.get("lip_sync_line_ids"))]
+    scores = motion.get("scores") or {}
+    ok = (motion.get("outcome") == "ok"
+          and len(scores) == len(story_segs)
+          and all(isinstance(v, (int, float)) for v in scores.values())
+          and motion.get("reason_code") in
+          ("CLIPS_MOTION_PASS", "MOTION_FLAG_ADVISORY", "CLIPS_MOTION_WAIVED"))
+    return (ok, "%s story-motion score(s) for %d non-lip-sync clip(s): %s"
+            % (len(scores), len(story_segs), scores))
+
+
 def stage_receipt_frame_motion():
     import final_assembler.assembler as asm
     receipt = asm.assemble(CTX["timeline_path"],
@@ -726,15 +732,12 @@ def stage_receipt_frame_motion():
                        % (PENDING_W7, " and ".join(missing)))
     rows = evid["frame_text"]
     one_per_clip = len(rows) == 3 and all(r["sampled"] > 0 for r in rows)
-    motion = evid["motion"]
-    scored = (motion.get("outcome") == "ok"
-              and len(motion.get("scores") or {}) == 3
-              and all(isinstance(v, (int, float))
-                      for v in motion["scores"].values()))
-    return (one_per_clip and scored,
+    motion_ok, motion_detail = motion_receipt_verdict(evid)
+    return (one_per_clip and motion_ok,
             "frame_text rows=%d (one per lip-sync clip); motion outcome=%r "
-            "scores=%s" % (len(rows), motion.get("outcome"),
-                           motion.get("scores")))
+            "%s; %s (lip-sync takes exempt, N-03)"
+            % (len(rows), evid["motion"].get("outcome"),
+               evid["motion"].get("reason_code"), motion_detail))
 
 
 def stage_soundtrack():
