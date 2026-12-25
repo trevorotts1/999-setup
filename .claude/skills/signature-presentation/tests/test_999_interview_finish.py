@@ -101,6 +101,16 @@ class SessionRecord:
         })
         return uid
 
+    def tool_output(self, text):
+        """A Bash tool result row: not a person message; proves a question was printed."""
+        self.append({
+            "type": "user", "isSidechain": False,
+            "uuid": new_uuid(), "timestamp": now_iso(), "sessionId": self.sid,
+            "message": {"role": "user", "content": [{
+                "type": "tool_result", "tool_use_id": new_uuid(), "content": text,
+            }]},
+        })
+
     def pick(self, question, answer, ts=None):
         uid, auid, tuid = new_uuid(), new_uuid(), new_uuid()
         ts = ts or now_iso()
@@ -272,6 +282,24 @@ class InterviewFinishTests(unittest.TestCase):
         entries = self.ledger().get("entries") or {}
         self.assertNotIn(doc2["question_id"], entries)
         self.assertEqual([row["msg_id"] for row in self.inbound_rows()], [uid])
+
+    def test_signature_answer_of_word_colon_lines_counts_whole(self):
+        r = self.door("--signature", "--sig-next")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.record.tool_output(r.stdout)
+        self.record.typed("QUICK")
+        r = self.door("--signature", "--sig-answer", "sp_mode", "QUICK")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.record.tool_output(r.stdout)
+        doc = json.loads(r.stdout)
+        self.assertEqual(doc["question_id"], "q1")
+        whole = "Title: My Big Talk\nPromise: Calm in 30 days"
+        uid = self.record.typed(whole)
+        r = self.door("--signature", "--sig-answer", "q1", whole)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        entry = (self.ledger().get("sp_entries") or {})["q1"]
+        self.assertEqual(entry.get("value"), whole)
+        self.assertEqual(entry.get("owner_msg_id"), uid)
 
     def test_message_from_before_the_question_was_asked_is_refused(self):
         doc = self.next_question()
