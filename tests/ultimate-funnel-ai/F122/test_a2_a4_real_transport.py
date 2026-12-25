@@ -8,7 +8,9 @@ import threading
 import unittest
 
 from support import APP_OFF_SENTENCE, TOKEN_ENV, URL_ENV, StudioSession
+from studio.door import REDIRECT_SENTENCE
 
+TOKEN = "TEST-ONLY-BOX-TOKEN-NOT-A-SECRET"
 STATUS_OK = {"ok": True, "call": "read_events", "events": [], "next_after": None}
 
 
@@ -26,6 +28,7 @@ class LoopbackCommandCenter:
     def __init__(self, *answers):
         self.answers = answers
         self.calls = []
+        self.heads = []
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.listener.settimeout(20)
         self.url = "http://127.0.0.1:%d" % self.listener.getsockname()[1]
@@ -46,20 +49,25 @@ class LoopbackCommandCenter:
             except OSError:
                 return
             with conn, conn.makefile("rb") as stream:
-                length = 0
+                length, head = 0, b""
                 for line in iter(stream.readline, b"\r\n"):
+                    head += line
                     if line.lower().startswith(b"content-length:"):
                         length = int(line.split(b":")[1])
-                self.calls.append(json.loads(stream.read(length)))
+                self.heads.append(head)
+                self.calls.append(json.loads(stream.read(length) or b"null"))
                 if reply is RESET:
                     conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
                 else:
                     conn.sendall(reply)
 
 
+def session_at(url):
+    return StudioSession(environ={URL_ENV: url, TOKEN_ENV: TOKEN})
+
+
 def build(url):
-    session = StudioSession(environ={URL_ENV: url, TOKEN_ENV: "TEST-ONLY-BOX-TOKEN-NOT-A-SECRET"})
-    return session.route("have the app build that page", request_key="req-real-1", words="Build it.")
+    return session_at(url).route("have the app build that page", request_key="req-real-1", words="Build it.")
 
 
 class TestRealTransport(unittest.TestCase):
@@ -94,6 +102,22 @@ class TestRealTransport(unittest.TestCase):
                 result = build(server.url)
                 self.assertEqual((result["state"], result.get("sentence")), ("app_off", APP_OFF_SENTENCE))
                 self.assertEqual(len(server.calls), 1)
+
+    def test_a_redirect_is_refused_and_the_second_address_never_gets_the_token(self):
+        def read(url):
+            return session_at(url).read_status(request_key="req-real-2")
+
+        with LoopbackCommandCenter(*[answer(200, STATUS_OK)] * 10) as second:
+            for status in (301, 302, 303, 307, 308):
+                moved = b"HTTP/1.1 %d X\r\nLocation: %s/\r\nContent-Length: 0\r\n\r\n" % (status, second.url.encode())
+                for ask in (build, read):
+                    with self.subTest(status=status, ask=ask.__name__), LoopbackCommandCenter(moved) as first:
+                        result = ask(first.url)
+                        self.assertIn(TOKEN.encode(), first.heads[0])
+                        self.assertEqual((result["state"], result["failure_code"]), ("refused", "redirect_refused"))
+                        self.assertEqual(result["message"], REDIRECT_SENTENCE)
+                        self.assertNotIn(TOKEN, json.dumps(result))
+            self.assertEqual(second.heads, [], "the second address was called, with the token if it is listed here")
 
 
 if __name__ == "__main__":

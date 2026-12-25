@@ -47,6 +47,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 
 HOOK_BUDGET_S = 10.0        # the whole hook stays inside ten seconds
@@ -182,6 +183,33 @@ def machine_key():
         return ""
 
 
+REDIRECT_SENTENCE = (
+    "Drama Studio's address tried to send this call on to another address, so I stopped before "
+    "your private key or code could go there; check that the Drama Studio address saved on this "
+    "computer is right, then try again."
+)
+
+
+class RedirectRefused(Exception):
+    """The studio address answered with a redirect; str() is the owner's sentence."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _open_studio(req):
+    """Send one studio request. A followed redirect would carry the key to another address."""
+    try:
+        return urllib.request.build_opener(_NoRedirect).open(req, timeout=NETWORK_BUDGET_S)
+    except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            exc.close()
+            raise RedirectRefused(REDIRECT_SENTENCE) from None
+        raise
+
+
 def fetch_checkin():
     """Ask the studio for the one waiting order. Returns the check-in body (never a key).
 
@@ -208,7 +236,7 @@ def fetch_checkin():
         headers={"x-ds-key": machine_key(), "content-type": "application/json",
                  "User-Agent": STUDIO_USER_AGENT},
     )
-    with urllib.request.urlopen(req, timeout=NETWORK_BUDGET_S) as resp:
+    with _open_studio(req) as resp:
         body = json.loads(resp.read().decode("utf-8") or "{}")
     return body if isinstance(body, dict) else {"line": None}
 
@@ -469,7 +497,11 @@ def main(argv):
         return claim_order(sd, a.claim)
 
     if a.order:
-        out = order_check()
+        try:
+            out = order_check()
+        except RedirectRefused as exc:
+            sys.stderr.write("%s\n" % exc)
+            return 2
         sys.stdout.write(out + "\n")
         sys.stdout.flush()
         return 3 if out == NOT_PAIRED else 0

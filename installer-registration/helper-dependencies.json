@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T10:29:36Z",
+  "generatedAt": "2026-12-25T12:01:06Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:1bfb4136c806",
+      "version": "sha256:95a610818619",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 280,
-      "sizeBytes": 2500415,
-      "treeSha256": "1bfb4136c8063e6916c3371a76307ce1b043b37b3dc3b77b2788eb2e577a7873",
+      "fileCount": 282,
+      "sizeBytes": 2519477,
+      "treeSha256": "95a61081861933afc146c67c79d9aac4a27dcbe503de638fe4c30dcbe444d35d",
       "skillMdSha256": null,
       "files": [
         {
@@ -1092,6 +1092,16 @@
           "path": "signature_launch/design/tests/test_assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
           "sha256": "37f29212b3a41d27793607ee51b40594edc0e5362cf663ae7b519e9c5eb81a4a"
+        },
+        {
+          "path": "signature_launch/design/tests/test_layouts_in_browser.py",
+          "sourcePath": "shared-utils/signature_launch/design/tests/test_layouts_in_browser.py",
+          "sha256": "0e7dbf069bbaa2e74872d4c2e7033433691801bed20b53238d6a138b5c7c1e60"
+        },
+        {
+          "path": "signature_launch/design/tests/test_native_form_delivery.py",
+          "sourcePath": "shared-utils/signature_launch/design/tests/test_native_form_delivery.py",
+          "sha256": "da8427c60b9002f5c5257ef4b8ec53efc75a53a0c3126b9db4a4e00889bf7e22"
         },
         {
           "path": "signature_launch/design/tokens/README.md",

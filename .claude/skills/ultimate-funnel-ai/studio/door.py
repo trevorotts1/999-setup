@@ -32,6 +32,11 @@ FORWARDER_PATH = "/api/funnel-studio/door"
 COMMAND_CENTER_URL_ENV = "UFA_COMMAND_CENTER_URL"
 TOKEN_ENV = "MC_API_TOKEN"
 APP_OFF_SENTENCE = "The app is not turned on for you yet. I can do it here."
+REDIRECT_SENTENCE = (
+    "The Command Center address tried to pass this call on to another address. I stopped there, "
+    "because the call carries your Command Center token and only Command Center may have it. "
+    f"Check that {COMMAND_CENTER_URL_ENV} is Command Center's own address, then ask again."
+)
 
 ID_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$")
 OFF_REFUSALS = frozenset({
@@ -85,6 +90,13 @@ class HttpResponse:
     body: str = ""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A followed redirect would carry the token to another address; a 3xx stays an HTTPError."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
 class HttpTransport:
     """The one real transport. Tests inject a stand-in instead."""
 
@@ -92,11 +104,16 @@ class HttpTransport:
         data = request.body.encode("utf-8") if isinstance(request.body, str) else request.body
         req = urllib.request.Request(request.url, data=data, headers=dict(request.headers), method=request.method)
         try:
-            with urllib.request.urlopen(req, timeout=request.timeout) as answer:
+            with urllib.request.build_opener(_NoRedirect).open(req, timeout=request.timeout) as answer:
                 body = answer.read()
                 headers = dict(answer.headers.items()) if getattr(answer, "headers", None) else {}
                 return HttpResponse(int(answer.status), headers, body.decode("utf-8", "replace"))
         except urllib.error.HTTPError as exc:
+            if 300 <= exc.code < 400:
+                # Its own body is not read: it is not Command Center's answer.
+                exc.close()
+                return HttpResponse(int(exc.code), {}, json.dumps(
+                    {"ok": False, "refusal": "redirect_refused", "message": REDIRECT_SENTENCE}))
             try:
                 text = exc.read().decode("utf-8", "replace")
             except (OSError, http.client.HTTPException) as cut:
