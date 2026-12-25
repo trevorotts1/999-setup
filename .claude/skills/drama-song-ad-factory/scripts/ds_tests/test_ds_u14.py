@@ -30,6 +30,7 @@ if _s75o.path.isfile(_s75f):
     _s75m.ensure_armed()
 del _s75u, _s75o
 # --- end s75 test isolation ---
+import base64
 import collections
 import functools
 import io
@@ -1218,3 +1219,311 @@ def test_a_kill_before_every_line_this_part_writes_changes_nothing(whole):
     assert [three_parts(said(a)) for a in place.chat() if said(a)] == [True] * 3
     assert sorted(x["pause"] for x in place.lines(roads.RECORD)) == [
         "credits", "credits-2", "money-more-2"]
+
+
+# ── a refused picture-plan line stops nothing ───────────────────────────────
+# reference_planner puts the refused lines on the `library` item as a LIST of {line, why};
+# sender puts KIE's "not now" on a KIE item under the same name as a DICT {code, why, times,
+# since}. pauses must read only the second shape, wherever the first is already in a ledger.
+
+GOOD_LINE = "ANNA | crying, close on the face | scene 1 | she sings the chorus to the city"
+#: One line for each of the six refusal kinds of reference_planner.extras(), with a word of its why.
+REFUSED_LINES = [
+    ("ZED | waving | scene 1 | he waves at her", "nobody"),
+    ("ANNA | laughing | scene 9 | she laughs at the chorus", "no scene"),
+    ("ANNA | laughing | scene 1 |", "why"),
+    ("ANNA | | scene 1 | she laughs at the chorus", "what it shows"),
+    ("ANNA + ROOFTOP | waving | scene 1 | they wave at the city", "together"),
+    ("ANNA | face | scene 1 | she needs her face again", "already"),
+]
+
+
+def _refused_run_words(body):
+    """Fake words for a run that goes through the real engine parts: the eyes see who is in a
+    picture (the fake KIE echoes the prompt back), a checker passes, a picture prompt carries
+    its tag and its person. The bible and the picture plan come from planted rules instead."""
+    content = body["messages"][-1]["content"]
+    if isinstance(content, list):                     # a look at one or two pictures
+        head = content[0]["text"] if content and isinstance(content[0], dict) else ""
+        if head.startswith("LOOK: "):
+            return '{"people": "yes", "place": "yes", "broken": "no"}'
+
+        def who_is_in(part):
+            data = base64.b64decode(part["image_url"]["url"].split(",", 1)[1])
+            found = re.search(rb"This is ([A-Z ]+)\.", data)
+            return found and found[1]
+
+        pics = [who_is_in(part) for part in content[1:]]
+        return json.dumps({"same": "yes" if len(pics) > 1 and pics[0] and pics[0] == pics[1]
+                           else "no"})
+    head = str(content).split("\n")[0]
+    if head.startswith("CHECK "):
+        return "PASS"
+    found = re.fullmatch(r"WRITE (?:prompt-(?!clip|pictures)|rewrite-)(.*)", head)
+    if not found:
+        return "Fake words for: %s" % head
+    if head.startswith("WRITE rewrite-"):             # the same person, in other words
+        old = re.search(r"Old prompt: \[(.*?)\](?: This is (\w+)\.)?", str(content))
+        name, who = found[1], old and old[2]
+    else:
+        lines = str(content).split("\n")
+        name = found[1]
+        who = next((w for w in ("ANNA",) if len(lines) > 1 and w in lines[1]), None)
+    said_words = "[%s] %s" % (name, "This is %s. " % who if who else "")
+    return (said_words + "Soft light falls on the scene from the left side. " * 40)[:900].strip()
+
+
+@pytest.mark.parametrize("line, word", REFUSED_LINES)
+def test_a_refused_picture_line_stops_nothing_and_a_restart_goes_on(tmp_path, monkeypatch, line, word):
+    """First run through ledger.engine with every real part _workers() finds (pauses included):
+    the good line and the floor are made once each, the refused line is not made, and a second
+    engine on the same ledger (the refused LIST still on `library`) sends nothing again."""
+    kie, writer = FakeKie(time.time, seconds=0), FakeWriter(time.time)
+    kie.on("", ext=".png")                           # a picture the next picture is fed from is a png
+    try:
+        writer.words = _refused_run_words
+        writer.on("WRITE bible", text=BIBLE)
+        writer.on("WRITE reference-plan", text=GOOD_LINE + "\n" + line)
+        gb = 1024 ** 3
+        monkeypatch.setattr(meter, "METER", meter.Meter(
+            memory=lambda: (64 * gb, 60 * gb), used_by=lambda pid: 0,
+            files=lambda: 4096, disk=lambda folder: 10 ** 12))
+        writers._POOLS.clear()
+        folder = tmp_path / "openclaw" / "drama-runs" / "run"
+        (tmp_path / "tmp").mkdir()
+        for name, value in {
+                "OPENCLAW_HOME": tmp_path / "openclaw", "OPENCLAW_DATA_ROOT": tmp_path / "data",
+                "DSAF_GOVERNOR_DIR": tmp_path / "counter", "KIE_LIVE_CACHE_DIR": tmp_path / "cache",
+                "KIE_API_KEY": "not-a-real-key", "KIE_LIVE_ADAPTER_MODE": "active",
+                "KIE_LIVE_API_BASE": kie.url, "KIE_LIVE_UPLOAD_BASE": kie.url,
+                "KIE_LIVE_MIN_SPACING": "0", "KIE_PROMPT_POLICY_TEST_OFF": "1",
+                "CC_WORKSPACE": "", "TMPDIR": tmp_path / "tmp"}.items():
+            monkeypatch.setenv(name, str(value))
+        monkeypatch.setattr(channel_send, "_run_send",
+                            lambda argv: {"message_id": "m%d" % len(argv)})
+        road = {"url": writer.url + "/v1", "model": "fake-writer", "checker": "fake-checker"}
+        order = {"video": "music", "length_s": 45, "longest_clip_s": 45, "takes_per_clip": 1,
+                 "takes_per_request": 2, "characters": 1, "places": 1, "products": 0, "see": [],
+                 "writer": road,
+                 "vision": dict(road, model="fake-eyes", modalities=["text", "vision"])}
+        ledger.start(folder, order, [
+            {"id": "bible", "kind": "text", "note": "The story", "waits_for": []},
+            {"id": "reference-plan", "kind": "text", "note": "Which pictures",
+             "waits_for": ["bible"]}], time.time)
+        # a new engine process starts its sender and pauses clean; in this one process the cached
+        # door would still point at the last test's fake KIE, so each part gets a fresh instance
+        monkeypatch.setattr(sender, "work", sender.Sender().work)
+        monkeypatch.setattr(pauses, "work", pauses.Pauses().work)
+        # the real parts, found by the engine itself: pauses.py is one of them. One guard part
+        # only says how long the run may take to come to rest, so a stuck run fails instead of hanging.
+        real_workers = ledger._workers
+        assert any(w.__module__ == "engine.pauses" for w in real_workers())
+        deadline = [time.monotonic() + 180]
+
+        def in_time(run):
+            assert time.monotonic() < deadline[0], "the run never came to rest"
+            return False
+
+        monkeypatch.setattr(ledger, "_workers", lambda: [*real_workers(), in_time])
+        told = ledger.engine(time.time, lambda seconds: time.sleep(0.005))
+        assert "error" not in told[str(folder)], told[str(folder)]
+        run = ledger.Ledger(folder, time.time)
+        assert run.finished(), [i["id"] for i in run.items.values() if i["status"] != "done"]
+        library = run.items["library"]
+        assert [r["line"] for r in library["refused"]] == [line]
+        assert word in library["refused"][0]["why"], library["refused"]
+        made = {i["id"] for i in run.items.values() if i["kind"] == "picture" and not i.get("unused")}
+        assert made == {"face-01", "body-01", "place-01", "style-01", "view-01"}   # floor + good line
+        assert all(kie.accepted("[%s]" % name) == 1 for name in made)               # nothing paid twice
+        assert len(kie.jobs) == len(made)
+
+        ledger.open_run(folder)                       # a fresh engine takes the stuck-shaped ledger over
+        deadline[0] = time.monotonic() + 180
+        told = ledger.engine(time.time, lambda seconds: time.sleep(0.005))
+        assert "error" not in told[str(folder)], told[str(folder)]
+        run = ledger.Ledger(folder, time.time)
+        assert run.finished() and len(kie.jobs) == len(made)
+        assert run.items["library"]["refused"] == library["refused"]
+    finally:
+        kie.close()
+
+
+# ── a next episode: after a No, only the pictures still to make are priced ────
+# planner._new_pictures asks about the new pictures only (planner.py:306-308): the rows of the
+# library whose who is not kept. pauses._asked_price must ask that same amount again after a No.
+
+NEXT_STORY = """## STORY
+1. ANNA meets BETH in the GARDEN.
+2. BETH shows ANNA the ROOFTOP.
+
+## CHARACTERS
+### BETH
+Age: 28
+Face: blue eyes, straight nose
+Hair: long and fair
+Build: tall and slim
+Voice: clear and low
+Outfits:
+- blue coat
+
+## PLACES
+### GARDEN
+What it looks like: a small sunny garden behind the house
+"""
+
+
+def _kept_next_words(body):
+    """Fake words for the next-episode run: a picture prompt names its person or place, a check
+    passes, and a look at pictures of one person says they are the same."""
+    content = body["messages"][-1]["content"]
+    if isinstance(content, list):
+        head = content[0]["text"] if content and isinstance(content[0], dict) else ""
+        if head.startswith("LOOK: "):
+            return '{"people": "yes", "place": "yes", "broken": "no"}'
+
+        def who_is_in(part):
+            data = base64.b64decode(part["image_url"]["url"].split(",", 1)[1])
+            found = re.search(rb"This is ([A-Z ]+)\.", data)
+            return found and found[1]
+
+        pics = [who_is_in(part) for part in content[1:]]
+        return json.dumps({"same": "yes" if len(pics) > 1 and pics[0] and pics[0] == pics[1]
+                           else "no"})
+    head = str(content).split("\n")[0]
+    if head.startswith("CHECK "):
+        return "PASS"
+    found = re.fullmatch(r"WRITE (?:prompt-(?!clip|pictures)|rewrite-)(.*)", head)
+    if not found:
+        return "Fake words for: %s" % head
+    who = {"face-02": "BETH", "body-02": "BETH", "place-02": "GARDEN"}.get(found[1])
+    said_words = "[%s] %s" % (found[1], "This is %s. " % who if who else "")
+    return (said_words + "Soft light falls on the scene from the left side. " * 40)[:900].strip()
+
+
+def test_a_next_episode_after_a_no_counts_only_the_pictures_still_to_make(tmp_path, monkeypatch):
+    """Kept face ANNA and place ROOFTOP, new BETH and GARDEN. The limit starts at a cent, the client
+    says No, one cent under the new pictures' price still waits, and exactly that price goes on:
+    the new pictures are sent once each, the kept ones never, and no amount on a card counts them."""
+    kie, writer = FakeKie(time.time, seconds=0), FakeWriter(time.time)
+    kie.on("", ext=".png")
+    try:
+        writer.words = _kept_next_words
+        writer.on("WRITE bible", text=NEXT_STORY)
+        writer.on("WRITE reference-plan", text="no extra pictures")
+        gb = 1024 ** 3
+        monkeypatch.setattr(meter, "METER", meter.Meter(
+            memory=lambda: (64 * gb, 60 * gb), used_by=lambda pid: 0,
+            files=lambda: 4096, disk=lambda folder: 10 ** 12))
+        writers._POOLS.clear()
+        folder = tmp_path / "openclaw" / "drama-runs" / "two"
+        (folder / "kept").mkdir(parents=True)
+        (tmp_path / "tmp").mkdir(exist_ok=True)
+        for name, value in {
+                "OPENCLAW_HOME": tmp_path / "openclaw", "OPENCLAW_DATA_ROOT": tmp_path / "data",
+                "DSAF_GOVERNOR_DIR": tmp_path / "counter", "KIE_LIVE_CACHE_DIR": tmp_path / "cache",
+                "KIE_API_KEY": "not-a-real-key", "KIE_LIVE_ADAPTER_MODE": "active",
+                "KIE_LIVE_API_BASE": kie.url, "KIE_LIVE_UPLOAD_BASE": kie.url,
+                "KIE_LIVE_MIN_SPACING": "0", "KIE_PROMPT_POLICY_TEST_OFF": "1",
+                "CC_WORKSPACE": "", "TMPDIR": tmp_path / "tmp"}.items():
+            monkeypatch.setenv(name, str(value))
+        monkeypatch.setattr(channel_send, "_run_send",
+                            lambda argv: {"message_id": "m%d" % len(argv)})
+        monkeypatch.setattr(sender, "work", sender.Sender().work)
+        monkeypatch.setattr(pauses, "work", pauses.Pauses().work)
+        monkeypatch.setattr(decisions, "AWAKE_S", 2)      # the engine may rest with a card open
+        road = {"url": writer.url + "/v1", "model": "fake-writer", "checker": "fake-checker"}
+        kept_rows = [
+            {"id": "face-01", "shot": "face", "who": ["ANNA"], "label": "ANNA, face"},
+            {"id": "body-01", "shot": "body", "who": ["ANNA"], "label": "ANNA, full body, red coat"},
+            {"id": "place-01", "shot": "place", "who": ["ROOFTOP"], "label": "the ROOFTOP"}]
+        for row in kept_rows:
+            row["file"] = str(folder / "kept" / (row["id"] + ".png"))
+            Path(row["file"]).write_bytes(b"a kept picture: " + row["id"].encode())
+        order = {"video": "music", "length_s": 45, "longest_clip_s": 45, "takes_per_clip": 1,
+                 "takes_per_request": 2, "characters": 2, "places": 2, "products": 0, "see": [],
+                 "writer": road, "vision": dict(road, model="fake-eyes", modalities=["text", "vision"]),
+                 "picture_maker": ladder.NANO,
+                 "spend_limit_usd": 0.01,
+                 "kept": {"pictures": kept_rows, "bible": BIBLE,
+                          "story": ["ANNA sings on the ROOFTOP."]}}
+        ledger.start(folder, order, [
+            {"id": "bible", "kind": "text", "note": "The story", "waits_for": []},
+            {"id": "check-bible", "kind": "check", "counted": False, "note": "A look at: bible",
+             "waits_for": ["bible", planner.HOLD], "checks": "bible"},
+            {"id": "reference-plan", "kind": "text", "note": "Which pictures",
+             "waits_for": ["bible"]},
+            *planner._kept(kept_rows)], time.time)
+        real_workers = ledger._workers
+        assert any(w.__module__ == "engine.pauses" for w in real_workers())
+        deadline = [time.monotonic() + 180]
+
+        def in_time(run):
+            if time.monotonic() >= deadline[0]:
+                raise AssertionError("the run never came to rest: undone=%r decisions=%r" % (
+                    [(i["id"], i["status"], i.get("error")) for i in run.items.values()
+                     if i["status"] != "done"],
+                    {k: (v["status"], v.get("kind")) for k, v in run.decisions.items()}))
+            return False
+
+        monkeypatch.setattr(ledger, "_workers", lambda: [*real_workers(), in_time])
+
+        def go():
+            deadline[0] = time.monotonic() + 45
+            told = ledger.engine(time.time, lambda seconds: time.sleep(0.005))
+            assert told and all("error" not in v for v in told.values()), told
+            return ledger.Ledger(folder, time.time)
+
+        def set_limit(usd):
+            run = ledger.Ledger(folder, time.time)
+            run._write([{"event": "add", "items": [],
+                         "order": dict(run.order, spend_limit_usd=usd)}])
+
+        run = go()
+        card = run.decisions[reference_planner.MONEY]
+        assert card["status"] == "open", run.state()
+        amounts = re.findall(r"\$(\d+\.\d{2})", card["ask"])
+        expected = float(amounts[0])
+        assert amounts[1] == "0.01"
+        rows = reference_planner.library(
+            Path(run.items["bible"]["file"]).read_text(encoding="utf-8"),
+            Path(run.items[reference_planner.PLAN]["file"]).read_text(encoding="utf-8"), order)[0]
+        kept_names = {name.upper() for row in kept_rows for name in row["who"]}
+        filtered = [row for row in rows if row["who"]
+                    and not kept_names & {name.upper() for name in row["who"]}]
+        assert {row["id"] for row in filtered} == {"face-02", "body-02", "place-02"}
+        assert {"face-01", "place-01"} <= {row["id"] for row in rows}
+        assert reference_planner.price(run, filtered)["usd"] == expected
+        assert reference_planner.price(run, rows)["usd"] > expected
+        assert pauses._asked_price(run, reference_planner.MONEY) == expected
+
+        told = decisions.answer(folder, reference_planner.MONEY, "No", "telegram", time.time)
+        assert told["saved"], told
+        run = go()
+        again = run.decisions[reference_planner.MONEY + "-2"]
+        assert again["status"] == "open" and again.get("stopped")
+        read = [float(x) for d in run.decisions.values() if d.get("kind") == "money"
+                for part in d.get("parts") or [] for x in re.findall(r"\$(\d+(?:\.\d+)?)", part)]
+        assert read and max(read) <= -(-expected // 1), read
+
+        set_limit(expected - 0.01)
+        run = go()
+        assert run.items[reference_planner.LIBRARY]["status"] != "done"
+        assert kie.jobs == {}
+        assert pauses._asked_price(run, reference_planner.MONEY) > expected - 0.01
+
+        set_limit(expected)
+        run = go()
+        assert run.finished(), ([(i["id"], i["status"], i.get("error"), bool(i.get("request")))
+                                 for i in run.items.values() if i["status"] != "done"],
+                                {k: (v["status"], v.get("kind"), v.get("stopped"))
+                                 for k, v in run.decisions.items()})
+        assert run.items[reference_planner.LIBRARY]["run_price_usd"] == expected
+        assert sorted(tag(j["request"]) for j in kie.jobs.values()) == [
+            "body-02", "face-02", "place-02"]
+        assert all(kie.accepted("[%s]" % name) == 0
+                   for name in ("face-01", "body-01", "place-01"))
+        assert all(run.items[name]["price_usd"] == 0 for name in ("face-01", "body-01", "place-01"))
+    finally:
+        kie.close()
+        writer.close()
+        writer.close()

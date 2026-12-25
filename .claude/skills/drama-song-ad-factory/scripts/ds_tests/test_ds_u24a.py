@@ -79,6 +79,7 @@ _PLAIN_WORDS = set("""
     show skill slow song songs start started starts step tell than thank that the
     their then there they this three to try us use video waiting want was we what
     which will window with work worker writing yes yet you your
+    done everything extra leave longer of out part pictures taking
 """.split())
 
 FORWARD_PART_TWO = (
@@ -131,14 +132,58 @@ LINES = {
     "polish-plain": ("The words on your video have a simple look this time.", {}),
     "polish-bare": ("Your video has no titles or captions. This computer could not draw them.", {}),
     "ultra-price": ("About $36.00 for the clips: two tries at every scene.", {"price": "$36.00"}),
+    "delivery-no-captions": ("We could not time the words, so there is no copy with captions.", {}),
+    "change-new-picture": ("This change needs one picture of a new place. It costs about $0.05.",
+                           {"price": "$0.05"}),
+    "change-new-picture-no-price": (
+        "This change needs one picture of a new place. We have no known price for it.", {}),
+    "next-done": ("Everything is done. Your video is ready.", {}),
+    "next-problem": ("Three songs. Which one? When that is fixed, your video picks up right "
+                    "where it stopped.", {"ask": "Three songs. Which one?"}),
+    "waiting-for-answer": ("We are waiting for your answer: Three songs. Which one?",
+                           {"ask": "Three songs. Which one?"}),
+    "next-check-failed": ("One part of your video did not come out right. We are making that "
+                          "part again a different way. The rest of your video is safe.", {}),
+    "next-parts-done": ("3 of 44 parts done. Nothing is needed from you right now.",
+                        {"done": 3, "total": 44}),
+    "meter-busy": ("Your computer is busy, so the work is going slower. Nothing is lost.", {}),
+    "meter-low-space": ("Your computer is low on space, so some files are waiting to come down. "
+                        "Free up some space and they carry on by themselves.", {}),
+    "sender-busy": ("The video maker is busy right now. One part of your video has to wait "
+                    "a bit longer.", {}),
+    "progress-busy": ("The video maker is busy, so 2 clips are taking longer.",
+                      {"1": 2, "kind": "clips are"}),
+    "progress-check-failed": ("One part of your video did not come out right.", {}),
+    "progress-taking": ("Part of your video is taking longer.", {}),
+    "progress-writing": ("The writing is taking longer.", {}),
+    "progress-follow-card": ("Follow the steps on the card we sent you.", {}),
+    "progress-fixed": ("When that is fixed, your video picks up right where it stopped.", {}),
+    "reference-no-price": ("We have no known price for video clips. Is spending within your "
+                           "$20.00 limit OK?", {"left": "video clips", "limit": "$20.00"}),
+    "reference-priced": ("Your story needs 16 pictures, so the video would cost about $36.00. "
+                         "Your limit is $20.00. Is that OK?",
+                         {"count": 16, "cost": "$36.00", "limit": "$20.00"}),
+    "reference-no-note": ("We leave out the extra pictures.", {}),
+    "timings-money": ("Your song is 65 seconds long, so the video would cost about $36.00. "
+                      "Your limit is $20.00. Is that OK?",
+                      {"seconds": 65, "cost": "$36.00", "limit": "$20.00"}),
+    "ladder-lower-cost": ("One part of your video will not come out on the best video maker.", {}),
+    "ladder-standard": ("One part of your video will not come out on the best video maker.", {}),
+    "ladder-other-maker": ("One part of your video will not come out on the best video maker.", {}),
+    "ladder-twin-money": ("One part is taking too long. We need your OK to spend about $0.75 "
+                          "to make a second copy.", {"price": "$0.75"}),
+    "ladder-twin-money-no-price": ("One part is taking too long. We need your OK to make a "
+                                   "second copy, which may cost extra.", {}),
 }
 
 #: The places in the engine where a typed sentence may stay, and why. {why: {file: places}}
 LEFT_OUT = {
     "a writing, picture, song or video model reads it, or the model that looks at the pictures": {
-        "clips.py": "VOICE MUSIC _beat brief", "eyes.py": "SYSTEM LOOK_PROMPT MOUTH_PROMPT _see",
+        "clips.py": "VOICE MUSIC _beat brief", "deliver.py": "POST_BRIEF CHANGE_BRIEF _ask_writer",
+        "eyes.py": "SYSTEM LOOK_PROMPT MOUTH_PROMPT _see",
         "ladder.py": "_END_OF _END_OF_RE _cut_prompt _queue_rewrite", "lipsync.py": "SAYS",
         "pictures.py": "RULES SAME_PROMPT _facts brief",
+        "planner.py": "EPISODE_BRIEF",
         "reference_planner.py": "PLAN_BRIEF PICK_BRIEF extras legend",
         "roads.py": "TINY_WRITER_PROMPT TINY_CHECKER_PROMPT", "song.py": "lyrics_brief",
         "story.py": "_story_brief", "tv_drama.py": "script_brief trim_brief",
@@ -147,11 +192,6 @@ LEFT_OUT = {
         "decisions.py": "main", "ladder.py": "_do_last", "progress.py": "main",
         "reference_planner.py": "left_out", "sender.py": "_skill_74"},
     "it is a program, with a question mark in it": {"polish.py": "MAC REMOTION_PAGE"},
-    # shortcut: these are not in the file yet. Take a place off when its owner moves the words.
-    "a client does read it, and the file belongs to another unit": {
-        "ladder.py": "STEP5_CARD _step5_card _money_verdict", "ledger.py": "next_line",
-        "meter.py": "BUSY LOW_SPACE", "progress.py": "_why", "reference_planner.py": "_money",
-        "sender.py": "BUSY", "timings.py": "Timings._money"},
 }
 
 #: U18's worked interview walk: the answers the scripted fake client gives.
@@ -428,7 +468,8 @@ def engine_codes(engine):
     for path in engine.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(
-                    node.func, "id", "")) in ("client_line", "client_message", "_parts", "_problem"):
+                    node.func, "id", "")) in ("client_line", "client_message", "_parts", "_problem",
+                                              "_line", "parts3"):
                 found |= {word for arg in node.args for word in _literal_strings(arg)
                           if re.fullmatch(r"[A-Z]+(_[A-Z]+)+|[a-z]+(-[a-z]+)+", word)}
     return found
@@ -543,9 +584,19 @@ def test_u24a_a1_r_err_1_every_reachable_code_has_three_plain_parts(install):
 
 
 def test_u24a_a1_r_err_1_the_engine_reads_its_client_lines_word_for_word_from_the_file(install):
-    from engine import decisions
+    from engine import decisions, ladder
     for code, (words, facts) in LINES.items():
         assert decisions.client_line(code, **facts) == words, code
+    # the ladder's step-5 card, all three parts word for word, for each road it names
+    what = LINES["ladder-lower-cost"][0]
+    back = "On Yes we carry on right away. On No we keep trying the best one."
+    assert ladder._step5_card({"card": "lower-cost"}) == [
+        what, "We need your OK to make that one part on the lower-cost one.", back]
+    assert ladder._step5_card({"card": "standard"}) == [
+        what, "We need your OK to make that one part on the standard video maker.", back]
+    assert ladder._step5_card({"card": "other"}) == [
+        what, "We need your OK to make that one part on another video maker.", back]
+    assert not hasattr(ladder, "STEP5_CARD")
     asked = engine_codes(install["skill"] / ENGINE) | {
         decisions.HELP, decisions.HELP_YES_NO, decisions.MONEY, decisions.WHAT}
     assert set(LINES) <= asked, set(LINES) - asked             # and none is there for nothing

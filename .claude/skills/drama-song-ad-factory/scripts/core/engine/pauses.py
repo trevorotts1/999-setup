@@ -204,7 +204,8 @@ def _try(item):
 
 
 def _refused(item):
-    return (item.get("refused") or {}).get("code")
+    refused = item.get("refused")                    # KIE's answer is a dict; the library's is a list of lines
+    return refused.get("code") if isinstance(refused, dict) else None
 
 
 def _price(run, item, lists):
@@ -546,9 +547,15 @@ def _asked_price(run, base):
         return run.items[timings.FILES]["price_usd"]
     if base == reference_planner.MONEY and story.BIBLE in run.items and (
             reference_planner.PLAN in run.items):
-        return reference_planner.price(run, reference_planner.library(
+        rows = reference_planner.library(
             story._item_text(run.items[story.BIBLE]),
-            story._item_text(run.items[reference_planner.PLAN]), run.order)[0])["usd"]
+            story._item_text(run.items[reference_planner.PLAN]), run.order)[0]
+        kept = (run.order.get("kept") or {}).get("pictures")     # planner._new_pictures: the same rows
+        if kept:
+            names = {name.upper() for row in kept for name in row.get("who") or ()}
+            rows = [row for row in rows if row.get("who")
+                    and not names & {name.upper() for name in row["who"]}]
+        return reference_planner.price(run, rows)["usd"]
     return None
 
 
