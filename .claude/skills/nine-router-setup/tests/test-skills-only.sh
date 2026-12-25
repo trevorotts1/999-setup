@@ -463,6 +463,58 @@ cmp -s "$U/.claude/skills/nine-router-setup/SKILL.md" "$H18/.claude/skills/nine-
 # guard: --refresh-updater alone is refused
 run "$H16" --refresh-updater
 [ "$RC" -ne 0 ] && pass "guard: --refresh-updater alone is refused" || fail "guard: --refresh-updater alone accepted"
+
+# --- 14. one signature-presentation plugin copy per skills root --------------
+# claude-nine can carry the same plugin twice: this bundle's signature-presentation
+# and a link named 51-signature-presentation. Only that LINK is ever removed, only
+# when the bundle's own copy is in place, and its target is never touched.
+FS="$ROOT/fake-sigpres"; mkfake "$FS" signature-presentation
+FAKE_SCRIPTS="$FS/.claude/skills/nine-router-setup/scripts"
+SP="$FS/.claude/skills/signature-presentation"
+sp_copies() { # sp_copies <home> — "<root>/<folder>" for every folder carrying this plugin's manifest
+  local r f
+  for r in .claude .claude-nine; do for f in "$1/$r/skills"/*/.claude-plugin/plugin.json; do
+    [ -f "$f" ] || continue
+    case "$(cat "$f")" in *'"name": "signature-presentation"'*) f="${f%/.claude-plugin/plugin.json}"; printf '%s/%s ' "$r" "${f##*/}";; esac
+  done; done
+}
+ONE_EACH=".claude/signature-presentation .claude-nine/signature-presentation "
+O51="$ROOT/elsewhere/onboarding/51-signature-presentation"; mkdir -p "$O51"; cp -R "$SP/." "$O51/"; TO="$(snap "$O51")"
+
+# 14a. three copies -> check writes nothing, apply leaves one per host, second apply is a no-op
+H24="$ROOT/h24"; okbox "$H24"; mkdir -p "$H24/.claude-nine/skills"
+cp -R "$SP" "$H24/.claude/skills/signature-presentation"; cp -R "$SP" "$H24/.claude-nine/skills/signature-presentation"
+ln -s "$O51" "$H24/.claude-nine/skills/51-signature-presentation"
+[ "$(sp_copies "$H24")" = ".claude/signature-presentation .claude-nine/51-signature-presentation .claude-nine/signature-presentation " ] \
+  && pass "one copy per host: control, the box starts with three copies" || fail "one copy per host: control wrong ($(sp_copies "$H24"))"
+B24="$(snap "$H24")"; run "$H24" --skills-only --check
+[ "$RC" -eq 0 ] && [ "$B24" = "$(snap "$H24")" ] && pass "one copy per host: check writes nothing" || fail "one copy per host: check rc=$RC or wrote"
+case "$OUT" in *"WOULD UNLINK $(cd -P "$H24" && pwd -P)/.claude-nine/skills/51-signature-presentation"*) pass "one copy per host: check says what it would unlink";; *) fail "one copy per host: check is silent about the link";; esac
+case "$OUT" in *"WILL touch"*"51-signature-presentation"*"WILL NOT touch"*) pass "one copy per host: the link is on the WILL touch list";; *) fail "one copy per host: missing from the WILL touch list";; esac
+run "$H24" --skills-only
+[ "$RC" -eq 0 ] && [ "$(sp_copies "$H24")" = "$ONE_EACH" ] && pass "one copy per host: apply leaves exactly one per host" || fail "one copy per host: rc=$RC, copies: $(sp_copies "$H24")"
+[ "$TO" = "$(snap "$O51")" ] && pass "one copy per host: the link's target is untouched" || fail "one copy per host: the link's target was touched"
+B24="$(snap "$H24")"; run "$H24" --skills-only
+case "$OUT" in *UNLINK*) U24=1;; *) U24=0;; esac
+[ "$RC" -eq 0 ] && [ "$U24" -eq 0 ] && [ "$B24" = "$(snap "$H24")" ] && pass "one copy per host: second apply is a no-op" || fail "one copy per host: second apply changed something (rc=$RC)"
+# the claude-nine launcher runs this on every start; it must not bring the link back
+SYNC="$BUNDLE/../../scripts/sync-nine-skills.sh"
+if [ -f "$SYNC" ]; then
+  env -u CLAUDE_CONFIG_DIR HOME="$H24" PATH="/usr/bin:/bin" bash "$SYNC" --quiet
+  [ "$(sp_copies "$H24")" = "$ONE_EACH" ] && pass "one copy per host: still one after claude-nine's start-up sync" || fail "one copy per host: start-up sync brought it back: $(sp_copies "$H24")"
+fi
+
+# 14b. a REAL folder of that name is never deleted
+H25="$ROOT/h25"; okbox "$H25"; mkdir -p "$H25/.claude-nine/skills"; cp -R "$SP" "$H25/.claude-nine/skills/signature-presentation"
+cp -R "$O51" "$H25/.claude-nine/skills/51-signature-presentation"; R25="$(snap "$H25/.claude-nine/skills/51-signature-presentation")"
+run "$H25" --skills-only
+[ "$RC" -eq 0 ] && [ "$R25" = "$(snap "$H25/.claude-nine/skills/51-signature-presentation")" ] && pass "one copy per host: a real folder is left alone" || fail "one copy per host: real folder touched (rc=$RC)"
+
+# 14c. the bundle's own copy is NOT in place -> the link is the only copy and stays
+FAKE_SCRIPTS="$FE/.claude/skills/nine-router-setup/scripts"
+H26="$ROOT/h26"; okbox "$H26"; mkdir -p "$H26/.claude-nine/skills"; ln -s "$O51" "$H26/.claude-nine/skills/51-signature-presentation"
+run "$H26" --skills-only
+[ "$RC" -eq 0 ] && [ -L "$H26/.claude-nine/skills/51-signature-presentation" ] && pass "one copy per host: an only copy is never unlinked" || fail "one copy per host: removed the only copy (rc=$RC)"
 FAKE_SCRIPTS=""
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
