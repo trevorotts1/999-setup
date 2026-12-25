@@ -491,6 +491,7 @@ def _validate_ai_music_envelope(p):
                            ("infill_start_s", "infillStartS"), ("infill_end_s", "infillEndS")):
         if _camel in inp and _snake not in inp:  # accept camelCase input; live schema wants snake_case
             inp[_snake] = inp[_camel]
+            _warn("music: camelCase input key %r accepted by this validator; rewrite the request file with snake_case keys before Skill 74 submit (live schema requires snake_case)" % _camel)
     ver = inp.get("model", "V6")  # live schema default
     if ver not in SUNO_MODELS:
         _err(f"music: input.model must be one of {', '.join(SUNO_MODELS)} (default V6), got {ver!r}")
