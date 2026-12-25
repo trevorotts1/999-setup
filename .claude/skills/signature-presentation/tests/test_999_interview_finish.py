@@ -437,12 +437,28 @@ class InterviewFinishTests(unittest.TestCase):
         self.assertEqual(rows[0].get("record_text"), f"{word1}\n{word2}")
         self.assertEqual(rows[0]["text"], "from_scratch Grow a calm business")
 
-    def test_three_answers_on_three_lines(self):
+    def test_three_plain_lines_do_not_count_as_three_answers(self):
         doc = self.next_question()
         _val, word1 = self.choose(doc)
         word2, word3 = "Grow a calm business", "Solo founders"
-        whole = f"{word1}\n{word2}\n{word3}"
+        uid = self.record.typed(f"{word1}\n{word2}\n{word3}")
+        for qid, words in ((doc["question_id"], word1), ("topic", word2),
+                           ("audience", word3)):
+            r = self.door("--answer", qid, words)
+            self.assertNotEqual(r.returncode, 0, (qid, r.stdout + r.stderr))
+            self.assertNotIn(qid, self.ledger().get("entries") or {})
+        self.assertNotIn(uid, [row["msg_id"] for row in self.inbound_rows()])
+
+    def test_named_lines_count_each_for_its_own_question(self):
+        doc = self.next_question()
+        _val, word1 = self.choose(doc)
+        word2, word3 = "Grow a calm business", "Solo founders"
+        whole = (f"presentation_type: {word1}\ntopic: {word2}\n"
+                 f"audience: {word3}")
         uid = self.record.typed(whole)
+        # The whole named message counts for no single question whole.
+        r_bad = self.door("--answer", "topic", whole)
+        self.assertNotEqual(r_bad.returncode, 0, r_bad.stdout + r_bad.stderr)
         r1 = self.door("--answer", doc["question_id"], word1)
         self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
         doc2 = self.next_question()
@@ -461,6 +477,70 @@ class InterviewFinishTests(unittest.TestCase):
         self.assertEqual([row["msg_id"] for row in rows], [uid])
         self.assertEqual(rows[0].get("record_text"), whole)
         self.assertEqual(rows[0]["text"], "from_scratch Grow a calm business Solo founders")
+
+    # --- third round: a typed message counts whole, or in named parts only --
+    def test_two_paragraph_answer_passes_whole(self):
+        doc = self.walk_to("topic")
+        whole = "Grow a calm business.\n\nIt helps tired founders sleep."
+        uid = self.record.typed(whole)
+        r = self.door("--answer", "topic", whole)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        entries = self.ledger().get("entries") or {}
+        self.assertEqual(entries["topic"]["value"], whole)
+        rows = [row for row in self.inbound_rows() if row["msg_id"] == uid]
+        self.assertEqual([row["text"] for row in rows], [whole])
+        self.assertEqual([row.get("record_text") for row in rows], [whole])
+        # And the interview with this answer in it finishes.
+        for _ in range(90):
+            nxt = self.next_question()
+            if nxt.get("status") == "complete":
+                break
+            r2, _uid2, _w2 = self.answer_one(nxt, "typed")
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        else:
+            self.fail("interview did not end within 90 questions")
+        done = self.door("--complete")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_first_line_alone_does_not_prove_a_two_paragraph_answer(self):
+        doc = self.walk_to("topic")
+        uid = self.record.typed("Grow a calm business.\n\nIt helps tired founders.")
+        r = self.door("--answer", "topic", "Grow a calm business.")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("topic", self.ledger().get("entries") or {})
+        self.assertNotIn(uid, [row["msg_id"] for row in self.inbound_rows()])
+
+    def test_second_paragraph_does_not_answer_the_next_question(self):
+        doc = self.walk_to("topic")
+        whole = "Grow a calm business.\n\nSolo founders who are tired"
+        uid = self.record.typed(whole)
+        r = self.door("--answer", "topic", whole)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        doc2 = self.next_question()
+        self.assertEqual(doc2["question_id"], "audience")
+        r2 = self.door("--answer", "audience", "Solo founders who are tired")
+        self.assertNotEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertNotIn("audience", self.ledger().get("entries") or {})
+
+    def test_leading_number_and_dash_in_free_text_stays(self):
+        doc = self.walk_to("topic")
+        uid = self.record.typed("10 - 20 people will come")
+        r = self.door("--answer", "topic", "10 - 20 people will come")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        entries = self.ledger().get("entries") or {}
+        self.assertEqual(entries["topic"]["value"], "10 - 20 people will come")
+        rows = [row for row in self.inbound_rows() if row["msg_id"] == uid]
+        self.assertEqual([row["text"] for row in rows], ["10 - 20 people will come"])
+
+    def test_multi_choices_one_per_line_count_as_the_list(self):
+        doc = self.walk_to("deliverables")
+        uid = self.record.typed("Workbook\nInfographic")
+        r = self.door("--answer", "deliverables", "Workbook\nInfographic")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        entries = self.ledger().get("entries") or {}
+        self.assertEqual(entries["deliverables"]["value"], "workbook, infographic")
+        rows = [row for row in self.inbound_rows() if row["msg_id"] == uid]
+        self.assertEqual([row["text"] for row in rows], ["workbook, infographic"])
 
     def test_sentence_with_two_choices_does_not_prove_either(self):
         doc = self.next_question()

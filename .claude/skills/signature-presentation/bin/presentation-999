@@ -362,46 +362,68 @@ def _sig_prompt(driver, qid):
 def _name_key(text):
     return _norm_words(str(text or "").replace("_", " "))
 
-def _typed_part(text, qid, row, taken):
+def _unnumber(text):
+    return re.sub(r"^\d+\s*[.)]\s+|^\d+\s*:\s+", "", str(text or ""))
+
+def _typed_part(text, qid, row, all_names=None):
     """Whole answer part of a typed message for qid, or None.
 
-    One line is the whole message (or its whole answer after a matching
-    "name:"). Several lines are several answers: the named line for qid,
-    else the taken-th numbered/plain line. Never words inside a line.
+    A typed message counts whole for one question: all its lines, nothing
+    cut off (a leading number may be cut only from a choice). It counts in
+    parts only when every non-empty line reads "name: answer" with a
+    question name, and then only the line naming qid counts. Plain and
+    numbered lines are never separate answers. For a multi question the
+    lines are its choices, joined here as the driver joins them.
     Returns (part, is_separate_part)."""
-    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    raw = str(text or "")
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
     if not lines:
         return None, False
-    # A leading number ("1. ", "2) ", "3: ") is a separator, not answer text.
-    lines = [(m.group(1).strip() if m else ln) for ln in lines
-             for m in [re.match(r"\s*(?:\d+\s*[.)]\s+|\d+\s*:\s+|\d+\s*-\s+)(.+?)\s*$", ln)]]
+    kind = (row or {}).get("kind", "") or (
+        "enum" if qid in ("sp_mode", "signature_frame") else "text")
     wanted = {_name_key(qid)}
     if row:
         wanted |= {_name_key(row.get(k)) for k in ("label", "prompt") if row.get(k)}
         wanted |= {_name_key(v) for v in (row.get("box_prompts") or {}).values()}
     wanted.discard("")
-    for line in lines:
-        if ":" in line:
-            name, rest = line.split(":", 1)
-            if _name_key(name) in wanted and rest.strip():
-                return rest.strip(), len(lines) > 1
-    if len(lines) > 1:
-        def _named(line):
-            if ":" not in line:
-                return False
-            name, rest = line.split(":", 1)
-            return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9 _-]{0,79}", name.strip())
-                        and rest.strip())
-        if all(_named(ln) for ln in lines):
+    def _named(line):
+        if ":" not in line:
+            return None
+        name, rest = line.split(":", 1)
+        if not rest.strip():
+            return None
+        nk = _name_key(name)
+        if all_names is not None:
+            return (nk, rest.strip()) if nk in all_names else None
+        return (nk, rest.strip()) if re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9 _-]{0,79}", name.strip()) else None
+    parsed = [_named(ln) for ln in lines]
+    if len(lines) > 1 and all(p is not None for p in parsed):
+        for nk, rest in parsed:
+            if nk in wanted:
+                return rest, True
+        return None, False
+    if len(lines) == 1 and all_names is not None and parsed[0] is not None:
+        nk, rest = parsed[0]
+        if nk in wanted:
+            return rest, False
+        if nk in all_names:
             return None, False
-        numbered = []
-        for line in lines:
-            m = re.match(r"\s*(?:\d+\s*[.)]\s*|\d+\s*-\s*)(.+?)\s*$", line)
-            numbered.append(m.group(1).strip() if m and m.group(1).strip() else None)
-        if all(numbered):
-            return (numbered[taken], True) if taken < len(numbered) else (None, False)
-        return (lines[taken], True) if taken < len(lines) else (None, False)
-    return lines[0], False
+    if kind == "multi":
+        joiner = row.get("joiner") or ","
+        return joiner.join(_unnumber(ln) for ln in lines), False
+    whole = raw.strip()
+    if len(lines) == 1 and kind in ("enum", "look"):
+        whole = _unnumber(lines[0])
+    return whole, False
+
+def _multi_join(text, row):
+    """Helper claim for a multi question as the driver reads it: choices
+    split on the joiner, a comma or a line break, joined on the joiner."""
+    joiner = row.get("joiner") or ","
+    raw = str(text or "")
+    tokens = raw.split(joiner) if joiner in raw else re.split(r"[,\n]", raw)
+    return joiner.join(_unnumber(t.strip()) for t in tokens if t.strip())
 
 def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=""):
     """Check the helper's --answer claim against the person's record messages.
@@ -432,6 +454,15 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
             return "the question list cannot be read, so this answer cannot be proven", None
         if row is None:
             return f"there is no question {qid!r} to answer", None
+    all_names = None
+    if rows_by_id:
+        all_names = set()
+        for r in rows_by_id.values():
+            for k in ("id", "label", "prompt"):
+                if r.get(k):
+                    all_names.add(_name_key(r[k]))
+            all_names |= {_name_key(v) for v in (r.get("box_prompts") or {}).values()}
+        all_names.discard("")
     asked_pos = _question_position(record_path, sid, qid) if record_path else None
     has_proof = asked_dt is not None or asked_pos is not None
     prompt = ""
@@ -456,7 +487,7 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
                 part = record_text.strip()
                 separate = len(cand.get("answers") or []) > 1
             else:
-                part, separate = _typed_part(record_text, qid, row, taken)
+                part, separate = _typed_part(record_text, qid, row, all_names)
                 if part is None:
                     continue
             # Timing proof: the message must come after the question was
@@ -485,9 +516,13 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
                 if _accepts(driver, part) and _accepts(driver, helper):
                     stored = part.strip()
             else:
-                stored_helper = _stored_value(driver, row, helper, answers, rows_by_id)
+                helper_text = helper
+                if row and row.get("kind") == "multi":
+                    helper_text = _multi_join(helper, row)
+                stored_helper = _stored_value(driver, row, helper_text, answers, rows_by_id)
                 stored = _stored_value(driver, row, part, answers, rows_by_id)
-                if stored is None or stored_helper is None or stored != stored_helper:
+                if (stored is None or stored_helper is None
+                        or _norm_words(stored) != _norm_words(stored_helper)):
                     stored = None
             if stored:
                 matches.append({"cand": cand, "stored": stored, "separate": separate,
@@ -502,8 +537,8 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
                     f"signature question) first, then the person answers, "
                     f"then try again"), None
         return (f"no message from the person in this session record matches the answer "
-                f"to {qid}; nothing was saved. Type the answer or pick it in the "
-                f"question box, then try again"), None
+                f"to {qid}; nothing was saved. Answer this one question by itself, "
+                f"or pick it in the question box, then try again"), None
     prev_values = {}
     for entry in _ledger_entries(ledger):
         if isinstance(entry, dict):
@@ -830,7 +865,14 @@ def main(argv=None) -> int:
             snapshot = inbound.read_bytes() if inbound.is_file() else None
             _write_inbound(run, plan["msg_id"], plan["requester"],
                            plan["row_text"], plan["time"], plan.get("record_text"))
-            cmd = ([sys.executable, str(driver), "--run-dir", str(run)] + forwarded
+            # The driver sees the record's own part (joined for a multi
+            # question), never the helper's claim text.
+            fwd = list(forwarded)
+            for i, tok in enumerate(fwd):
+                if tok in ("--answer", "--sig-answer") and i + 2 < len(fwd):
+                    fwd[i + 2] = plan["part_text"]
+                    break
+            cmd = ([sys.executable, str(driver), "--run-dir", str(run)] + fwd
                    + ["--owner-msg-id", plan["msg_id"]])
             rc = subprocess.run(cmd, env=child_env).returncode
             if rc != 0 and not _entry_stamped(run, plan["qid"], plan["msg_id"], plan["sig"]):

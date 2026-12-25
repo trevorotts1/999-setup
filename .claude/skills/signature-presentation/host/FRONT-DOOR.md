@@ -40,9 +40,13 @@ by picking in the `AskUserQuestion` box; pass the person's own words (for a
 pick, the label the person picked) as `<text>`. For a pick, put the exact
 `prompt` text that `--next` printed for that question, unchanged, in the
 box's `question` field: a pick counts only for the interview question whose
-prompt the box carried. If the person answers several questions in one
-typed message, it counts only where the answers are set apart: one per
-line, `name: answer`, or numbered.
+prompt the box carried. A typed message counts whole for one question, all
+its lines included, nothing cut off. It counts for several questions only
+where every line reads `name: answer` with the question's own id, label or
+prompt, and then each question gets its own named line; plain or numbered
+lines are never separate answers. A multi-choice question may be answered
+with one choice per line. If a message does not count, ask the person to
+answer this one question by itself, or pick it in the box.
 
 The command reads the person's own message from this session's Claude Code
 record — a message the person typed, or the person's pick in the question
