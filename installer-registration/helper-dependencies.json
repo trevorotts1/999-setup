@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T14:47:18Z",
+  "generatedAt": "2026-12-25T22:53:49Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -220,14 +220,14 @@
       "role": "KIE/Suno audio request contract, model selection, domain QC",
       "kind": "skill",
       "required": true,
-      "version": "v2.3.10",
+      "version": "v2.3.11",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/68-kie-audio",
       "installPath": "skills/68-kie-audio",
       "fileCount": 21,
-      "sizeBytes": 262821,
-      "treeSha256": "47d0386d15dc61e0348d0f06cfcde3f67e6c08b5e867f7506722e283df0580ad",
-      "skillMdSha256": "f4ce3000c885bcd51bfc546943c48ecafa7f9a9824e1052b565a9be986954d1f"
+      "sizeBytes": 268446,
+      "treeSha256": "a7e088175b603be3f6f236e06251925ec96aef69a36b3954f147786d7b80c03a",
+      "skillMdSha256": "996cb9af7a7f8c968247f8f2f65b6baff8fd44a64f7650d9b312c0770b8f8f5f"
     },
     {
       "id": "74",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:b200fbed5ee7",
+      "version": "sha256:8fa5387fc03a",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 282,
-      "sizeBytes": 2522703,
-      "treeSha256": "b200fbed5ee78cf1539440b7df8ad1c06b95b5fada2e5b436e575b8d1bb9136d",
+      "sizeBytes": 2557579,
+      "treeSha256": "8fa5387fc03a68e9d6d722f27ef93fb2dde5e0a4070e237f02b68555a83d7b94",
       "skillMdSha256": null,
       "files": [
         {
@@ -321,7 +321,7 @@
         {
           "path": "client_intake/fixtures/answers.elevation.json",
           "sourcePath": "shared-utils/client_intake/fixtures/answers.elevation.json",
-          "sha256": "eb7e9dc7d02489109f4c8425931d358e03f2c20be6a826a106ce9d19ee861b98"
+          "sha256": "e3a300ef68b7b3abe16c9d3d1b29a8bee54eef8c200b5f3063ef61bb4efab5d7"
         },
         {
           "path": "client_intake/launcher_intake.py",
@@ -361,7 +361,7 @@
         {
           "path": "client_intake/tests/test_client_intake.py",
           "sourcePath": "shared-utils/client_intake/tests/test_client_intake.py",
-          "sha256": "13f63e7c307cd9f834001c6e533f291c6bc66f216b89575c52bcf944c654a42a"
+          "sha256": "8e385a430896048d092c8862b8360a7bcab172bf2880ade36200117518677621"
         },
         {
           "path": "client_intake/tests/test_consumers_49.py",
@@ -481,7 +481,7 @@
         {
           "path": "signature_launch/design/assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/assemble.py",
-          "sha256": "e9eefe50677db9414b9d9c5dc390c8f49fc6d3e9b875548920fe43298da2dc0c"
+          "sha256": "e7d163f4f4520e6ce01ac8daccb856d5d3cafd3f11c6c720f5cb7f0819dc192e"
         },
         {
           "path": "signature_launch/design/blocks/BLOCK-IDS.json",
@@ -866,7 +866,7 @@
         {
           "path": "signature_launch/design/conversion/conversion_plan.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_plan.py",
-          "sha256": "806476531a775e158a03cca56e086d7e068a0cd259c76a3cecca73e81f16513d"
+          "sha256": "aac38ef6b26086520e41d236bcac5681cb4bb37a6929b883dd5f6bbc4b9822d1"
         },
         {
           "path": "signature_launch/design/conversion/rules.json",
@@ -881,7 +881,7 @@
         {
           "path": "signature_launch/design/conversion/tests/test_conversion.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/tests/test_conversion.py",
-          "sha256": "1882f68d05e93509644418df3ae806cd0d26947044d2c69bd07ab0185afb43a6"
+          "sha256": "cfb154c1e6338243f1932e9f11cc7df7ab648cec38e2b4216f5cd3a749ba8d6a"
         },
         {
           "path": "signature_launch/design/deadline_display/README.md",
@@ -941,7 +941,7 @@
         {
           "path": "signature_launch/design/interest_popup/component.json",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/component.json",
-          "sha256": "28c9027559a89855ebbca8a722d64b3fef03a3bb34f314c85691e9571a56d3eb"
+          "sha256": "4ba721e3c3a3c09dd86216a9a790de67645061f9c5661410bf5de773e6051c28"
         },
         {
           "path": "signature_launch/design/interest_popup/interest_popup.js",
@@ -951,7 +951,7 @@
         {
           "path": "signature_launch/design/interest_popup/interest_popup.py",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/interest_popup.py",
-          "sha256": "df62149eee92ee41a898a86776db8704ae246d8d8bc861ea45ee15415d537929"
+          "sha256": "9343265c44a962838a93e54a4f9eba9f4b18583368cf2fd43b6b8dbfb9f9ad0f"
         },
         {
           "path": "signature_launch/design/interest_popup/tests/__init__.py",
@@ -966,7 +966,7 @@
         {
           "path": "signature_launch/design/interest_popup/tests/test_interest_popup.py",
           "sourcePath": "shared-utils/signature_launch/design/interest_popup/tests/test_interest_popup.py",
-          "sha256": "dbeab4eac06e36175c55c9be70bf1134146fddca080cdd3e1874ca9f51ba3174"
+          "sha256": "b81f58708873e54627e666bf265f7b9f7819f8689d35349e615f6d3f447deb22"
         },
         {
           "path": "signature_launch/design/learning/README.md",
@@ -1091,7 +1091,7 @@
         {
           "path": "signature_launch/design/tests/test_assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
-          "sha256": "37f29212b3a41d27793607ee51b40594edc0e5362cf663ae7b519e9c5eb81a4a"
+          "sha256": "a55685632a039cbaf0b9edc81b85fe5c0c4db65405fed0a33b2986885bb42758"
         },
         {
           "path": "signature_launch/design/tests/test_layouts_in_browser.py",
@@ -1351,7 +1351,7 @@
         {
           "path": "signature_launch/events/test_events_dual.py",
           "sourcePath": "shared-utils/signature_launch/events/test_events_dual.py",
-          "sha256": "dd3dbfad0cc7c1194f85f7ab168a28c22300b62427794699b0249cca33ffc9b4"
+          "sha256": "74f37e17b7de171ca931c91b948a6fe64d8afd4544ac0f1c72e3f9e23fa642cb"
         },
         {
           "path": "signature_launch/events/test_events_v12.py",
@@ -1436,7 +1436,7 @@
         {
           "path": "signature_launch/fixtures/session_contract.complete_plan.json",
           "sourcePath": "shared-utils/signature_launch/fixtures/session_contract.complete_plan.json",
-          "sha256": "dea2e324888fc469a9c77b389a28563058c55e4ab6f8e1feabbf5c044a19ba51"
+          "sha256": "3ac93c70f378d84b0dec4a5e5c3b410cb0fa5c84a7e6fbbb9d4bb83df8f7d5b0"
         },
         {
           "path": "signature_launch/image_model.py",
@@ -1591,7 +1591,7 @@
         {
           "path": "signature_launch/tests/test_session_contract.py",
           "sourcePath": "shared-utils/signature_launch/tests/test_session_contract.py",
-          "sha256": "a2af2054ef4df60b4856110bfec79ac3a68d0aa80a713940fa6fd9f0ad7a14ae"
+          "sha256": "9af3d9aaf9159a3fb711519331ef7322cdda0a3805eb08884e3702fb5f523f05"
         },
         {
           "path": "signature_launch/tests/test_skill_md_design_direction.py",
@@ -1601,12 +1601,12 @@
         {
           "path": "signature_launch_contract/approval-record.schema.json",
           "sourcePath": "shared-utils/signature_launch_contract/approval-record.schema.json",
-          "sha256": "9ba47925e1cc6361836859352d45c2bb1d33bf5ff76613fe121be528f8dfd530"
+          "sha256": "d48782ea3348ac4f0f7012a833b1cdb1e2558572b922c3ca74c4e39076792afc"
         },
         {
           "path": "signature_launch_contract/approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/approval_record.py",
-          "sha256": "608e2ba7649fbfc501c4c7d062ac9119db48ae686467791a9bfbc01411db0e79"
+          "sha256": "196e8e736076018068249cb29e023f8e837504dd7b54f40f4a8c7ee0f513dae5"
         },
         {
           "path": "signature_launch_contract/billing.py",
@@ -1626,7 +1626,7 @@
         {
           "path": "signature_launch_contract/command-center-launch-contract.v2.json",
           "sourcePath": "shared-utils/signature_launch_contract/command-center-launch-contract.v2.json",
-          "sha256": "4932d9d13871b3bd2dc1a021d031a9fc66c7ba88b7a54969d15f0bad409959f3"
+          "sha256": "e21340b767950b29472aa5485580d2e783312858622108286e3d36f6a923177e"
         },
         {
           "path": "signature_launch_contract/fixtures/7figurepreneur.json",
@@ -1666,7 +1666,7 @@
         {
           "path": "signature_launch_contract/tests/test_approval_record.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_approval_record.py",
-          "sha256": "cf03be829c4311b58b532755e3c6407225cac690235e3b2cbf94f5d3e22fa22f"
+          "sha256": "e4c7dacaea287c126389428d8a6e246532c8ebfe3c8b7532455ee9095248e700"
         },
         {
           "path": "signature_launch_contract/tests/test_billing.py",
