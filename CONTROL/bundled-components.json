@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.18",
+        "version": "v2.1.19",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",
