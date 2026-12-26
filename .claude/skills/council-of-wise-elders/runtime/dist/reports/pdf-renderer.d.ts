@@ -39,7 +39,7 @@ export interface PdfRenderPort {
         timeout_ms?: number;
     }): Promise<Buffer>;
 }
-export declare const PDF_RENDERER_MISSING_PIECE = "no headless Chrome/Chromium or CUPS PDF filter (cupsfilter) is installed or discoverable on this host; install one, or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
+export declare const PDF_RENDERER_MISSING_PIECE = "no headless renderer is installed or discoverable on this host: install Playwright/Chromium, a Chrome/Chromium binary, or the CUPS PDF filter (cupsfilter), or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
 /**
  * Pure inspection: which PDF renderer this host has, if any. No spawn,
  * no network, never throws.

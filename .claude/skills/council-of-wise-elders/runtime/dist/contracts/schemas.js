@@ -18,7 +18,7 @@
  */
 import { z } from 'zod';
 import { AMENDMENT_DISPOSITIONS, AMENDMENT_MATERIALITIES, ATTRIBUTION_KINDS, AUTHORIZATION_KINDS, CARD_KINDS, CONDITION_KINDS, CONDITION_STATUSES, CONSTRAINT_RESULTS, CRITICAL_DOMAINS, CRITICAL_DOMAIN_STATUSES, EVIDENCE_STRENGTHS, EVENT_TYPES, EXECUTION_POLICIES, FALLBACK_POLICIES, GRANT_STATUSES, MODEL_SELECTION_SOURCES, OPERATION_STATUSES, OPTION_KINDS, RATIFICATION_STATUSES, RESOLUTION_STANCES, RISK_CLASSES, RUN_GRANT_AUTHORITY_MODES, RUN_PURPOSES, SEAT_IDS, SESSION_MODES, SESSION_STATES, SESSION_VISIBILITIES, STANCES, VALIDATION_STATUSES, VERDICT_LABELS, } from './enums.js';
-import { isSha256Hex, isUtcTimestamp, isValidId } from './primitives.js';
+import { isSha256Hex, isUtcTimestamp, isValidId, isValidModelId } from './primitives.js';
 import { MAX_ADVISOR_ROUND } from './modes.js';
 /** Current canonical contract version for this package surface. */
 export const CONTRACT_PACKAGE_VERSION = 'wise-elders.core/1.0.0';
@@ -40,6 +40,10 @@ export const SCHEMA_VERSIONS = {
 export const idSchema = z
     .string()
     .refine(isValidId, { message: 'must be an opaque ID (no names, text, or secrets)' });
+/** A provider's own model id, which may be namespaced as `vendor/model`. */
+export const modelIdSchema = z
+    .string()
+    .refine(isValidModelId, { message: 'must be a provider model id (no names, text, or secrets)' });
 export const sha256Schema = z
     .string()
     .refine(isSha256Hex, { message: 'must be a SHA-256 hex digest' });
@@ -175,7 +179,7 @@ export const decisionBriefSchema = z
 export const modelPolicySchema = z.strictObject({
     selection: z.enum(MODEL_SELECTION_SOURCES),
     route_id: idSchema,
-    requested_model_id: idSchema.nullable(),
+    requested_model_id: modelIdSchema.nullable(),
     reasoning_preference: z.string().min(1).nullable(),
     fallback_policy: z.enum(FALLBACK_POLICIES),
 });

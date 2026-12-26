@@ -9,6 +9,8 @@
 // Exposes a small class + a handful of high-level helpers used by the shared
 // configure/test scripts.
 
+import { fetchKeyed } from "./safe-fetch.mjs";
+
 const DEFAULT_BASE = "http://127.0.0.1:20128";
 const DEFAULT_INITIAL_PASSWORD = "123456";
 
@@ -55,7 +57,7 @@ export class NineRouterClient {
     const t = setTimeout(() => ctrl.abort(), this.timeoutMs);
     let res;
     try {
-      res = await fetch(this._url(path), {
+      res = await fetchKeyed(this._url(path), {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -84,7 +86,7 @@ export class NineRouterClient {
    * @returns {Promise<{success:boolean, mustChangePassword:boolean}>}
    */
   async login(password) {
-    const resp = await fetch(this._url("/api/auth/login"), {
+    const resp = await fetchKeyed(this._url("/api/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
@@ -212,7 +214,7 @@ export class NineRouterClient {
     const t = setTimeout(() => ctrl.abort(), this.timeoutMs);
     let res;
     try {
-      res = await fetch(this._url("/v1/models"), { headers, signal: ctrl.signal });
+      res = await fetchKeyed(this._url("/v1/models"), { headers, signal: ctrl.signal });
     } catch (err) {
       throw new Error(`request failed GET /v1/models: ${err.message}`);
     }
@@ -250,7 +252,7 @@ export class NineRouterClient {
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), this.timeoutMs);
-    const res = await fetch(this._url("/v1/messages"), {
+    const res = await fetchKeyed(this._url("/v1/messages"), {
       method: "POST", headers, body: JSON.stringify(body), signal: ctrl.signal,
     });
     clearTimeout(t);
@@ -273,7 +275,7 @@ export class NineRouterClient {
     if (opts.reasoningEffort) body.reasoning_effort = opts.reasoningEffort;
     const headers = { "Content-Type": "application/json" };
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
-    const res = await fetch(this._url("/v1/chat/completions"), {
+    const res = await fetchKeyed(this._url("/v1/chat/completions"), {
       method: "POST", headers, body: JSON.stringify(body),
     });
     const text = await res.text();

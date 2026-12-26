@@ -55,6 +55,7 @@ set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 DIR="$(dirname "$SELF")"
+. "$DIR/safe-git.sh" || { printf 'RELEASE UNDETERMINED | %s is missing\n' "$DIR/safe-git.sh"; exit 2; }
 PROJECT="" ONLY="" VERSION_ARG="" BUMP="" WORST=0 OPTOK=""
 SEMVER_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 
@@ -89,8 +90,7 @@ operator_token() {
 }
 remote_git() {
   if [[ -n "$OPTOK" ]]; then
-    GH_TOKEN="$OPTOK" git -c credential.helper= \
-      -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"
+    GH_TOKEN="$OPTOK" "${SAFE_GIT[@]}" "$@"
   else
     git "$@"
   fi

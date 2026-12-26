@@ -368,14 +368,13 @@ def _tiny_png(path):
 
 
 def test_media_live_upload_refused(sr, monkeypatch, tmp_path):
-    import urllib.request
     import ghl_media
     reached = []
 
     def _urlopen(*a, **k):
         reached.append(1)
         raise _Net("NETWORK-REACHED")
-    monkeypatch.setattr(urllib.request, "urlopen", _urlopen)
+    monkeypatch.setattr(ghl_media, "_open_keyed", _urlopen)
     png = _tiny_png(tmp_path / "a.png")
     calls = (lambda **kw: ghl_media.upload_media(png, "L0", "n", "pit", **kw),
              lambda **kw: ghl_media.create_media_folder("f", "L0", "pit", **kw))
@@ -402,15 +401,16 @@ def test_media_live_upload_refused(sr, monkeypatch, tmp_path):
 
 
 def test_bulk_enroll_live_write_refused(sr, monkeypatch):
-    import requests
     import ghl_bulk_workflow_enroll as be
     reached = []
 
     def _net(*a, **k):
         reached.append(1)
         raise _Net("NETWORK-REACHED")
-    for verb in ("post", "delete", "get"):
-        monkeypatch.setattr(requests, verb, _net)
+
+    class _Session:
+        post = delete = get = staticmethod(_net)
+    monkeypatch.setattr(be, "_session", lambda: _Session())
     client = be.GhlHttpClient(token="x")
     writes = (lambda: client.enroll_contact_in_workflow("c1", "w1"),
               lambda: client.delete_contact("c1"))

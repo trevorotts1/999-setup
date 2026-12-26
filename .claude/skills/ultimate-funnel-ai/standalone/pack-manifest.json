@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "0da1dbf30631b38ffc7a90c670927d6c89b555c3",
+  "commit": "3f0f336f7fd0d9c31e4de58379e680229a463910",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.19"
+  "version": "1.0.7"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
@@ -314,7 +314,7 @@
   ".claude/skills/48-facebook-ad-generator/INSTRUCTIONS.md": "0d0221a34e74e3d5a7d25d67c8b569e7c495ba8251cfc64b7983a2e6aea414b6",
   ".claude/skills/48-facebook-ad-generator/SKILL.md": "c402c6b3bedf58442b17438374ca78c4f20804c0fb5a7f9f9c716139d3345196",
   ".claude/skills/48-facebook-ad-generator/preflight.sh": "6abc6ca3f11b7167148b8e74c61554e866a835c54335ff76c59c873f7109c463",
-  ".claude/skills/48-facebook-ad-generator/scripts/ad_build_check.py": "5209afe89729cbdce47070b4d0a93b69bccd78485555a16de34cb6596b9d70f5",
+  ".claude/skills/48-facebook-ad-generator/scripts/ad_build_check.py": "95e63a71ad6710682644f68d5a955e60bba22c796531d48c226c6882d776e84a",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_director.py": "430f7e7c80dceb93490bd9fc4dfada39b18d57b45d1dc910478d2b9f5f3d2872",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_gate_integrity_check.py": "db14820b8f382fefd5735d232e9752888525f3e4841516f2846a9f3187c800a8",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_ghl_push.py": "93397ecfefeb088575a0e90bf7d341aea7d35ba563161fbfe8fd7ab15e707976",
@@ -326,20 +326,21 @@
   ".claude/skills/48-facebook-ad-generator/scripts/ad_targeting_resolve.py": "00081c225ef3bba5ece75e1aad46860f2e31b13713a74db7645e86ca9720cbcd",
   ".claude/skills/48-facebook-ad-generator/scripts/build_ad_text_doc.py": "83696aefc9c0aaacf099b461c1a48eb453f5b5a2c4d0f2bdd372ca7a188f3bb2",
   ".claude/skills/48-facebook-ad-generator/scripts/build_plai_brief.py": "411aece53b3ec413d10ede48e2a87653edbe01fb542a08cc1f89002361e7d2c7",
-  ".claude/skills/48-facebook-ad-generator/scripts/cc_board.py": "58e067447851a68dab90ed5cdd564575fe2bf5456afb9f167a27922008936e70",
+  ".claude/skills/48-facebook-ad-generator/scripts/cc_board.py": "309772b2d599775fc5b48a698e30764f8cca5801dfaae1edc6b21c262b5e76a9",
   ".claude/skills/48-facebook-ad-generator/scripts/import_aa_handoff.py": "32293378df066035ee9929d856281aec92b36fcb8592b147c8ae96e75786196a",
   ".claude/skills/48-facebook-ad-generator/scripts/kie_install_note.py": "6d3da5ad64e584ad8866ba7ea2ef66a16633918a7d5b1264febceeadc8b47429",
-  ".claude/skills/48-facebook-ad-generator/scripts/test_ad_preflight.py": "ea1bc1a7d9ba87a56bab9f2aef4aa6adbe6d11f8537ba151df19808bcb768ca9",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_ad_preflight.py": "a260a2370bfcb07f8b2bb5bb5a909cf18423e0e71d3eaeea0d5d3dabe3ec5f9f",
   ".claude/skills/48-facebook-ad-generator/scripts/test_ad_recovery.py": "9a6d98a167f4dbba7c4e4958b5ff4291b9d203c78c39428d4f1e073326daed98",
-  ".claude/skills/48-facebook-ad-generator/scripts/test_cc_board.py": "cb7b3330fcee32923904c457f777fa9f29236ed0b16b6c0790ce7d4e98fa4b92",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_cc_board.py": "9b22bf74ab03cf8395fdfbc843996d4ced464bd2d5855fac3fc54d6af6ab268f",
   ".claude/skills/48-facebook-ad-generator/scripts/test_kie_install_note.py": "f6079e49cf0e3973b898e5dbfa8ba28e79d649ebe3e81e7b2dbc86e414b8000d",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_no_redirect_keys.py": "e11f5183ca0df91b67eb2184b36ba6de8f4893bb24926e081f3a388f8719e59a",
   ".claude/skills/48-facebook-ad-generator/scripts/unpark-ad-run.sh": "262bc8a1ffd4178e5d5ab207156fffbf0bfb9bec25298ac8e46a8c86dee8c302",
   ".claude/skills/48-facebook-ad-generator/shared-utils/secret_helper.py": "3688662b343ec8f496c14519cc923184785c85ce5d562b1a8b40700fb816612f",
   ".claude/skills/48-facebook-ad-generator/shared-utils/secret_names.json": "276ff416dacb165a5f06846ede5a8e4b72ef95414ceb97a53766b47bae96b791",
   ".claude/skills/48-facebook-ad-generator/skill-version.txt": "e67cf2c589ed6564964848c20529bcbee5129699d73e35df6fce7c79c35214a7",
   ".claude/skills/48-facebook-ad-generator/test-fixtures/make-ad-fixtures.sh": "718658d3cc1fcdb1da61b3b21f491b42f68c4e9b2f803b6081ea9716b61d7227",
   ".claude/skills/48-facebook-ad-generator/test-fixtures/run-foreman-stubbed.py": "afb50327a98e430e67ec2f1492067db52cadfff377c0db9d890fb75f7f6b80e1",
-  ".claude/skills/48-facebook-ad-generator/tools/ghl_media.py": "c6b9caba4b580482a80391bc67c5a7d8db2eb117010bfcca4e7e01ce30ddead8",
+  ".claude/skills/48-facebook-ad-generator/tools/ghl_media.py": "cb6a358ad8851340c0e0d85308e00946afd0854420223ae1e11bd1fe8a117030",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/AD-PIPELINE-MANIFEST.json": "1776c04f96d9fee4c2aa3f513f356ff08a0f2e38a7912435315a6fcdefe451bd",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/MASTER-AD-QC-AUTOFAIL-RULESET.md": "99659c16936bd53d05362c81a6d7dd8ee4596de1111670db628879e791ba402f",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/SOP-FBAD-01-INTAKE.md": "89ccb18550ae5bf92162be3cc064c021f40159fb5cf0bccf3dcbe7c4ea59b98a",
@@ -356,15 +357,15 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "8cf0af57a3323c757caeb301e10f7a687ae91e0891721c8a539953784e1de55d"
+   "tree": "5c322f622c38d9f191cedd5689fdd06bcd5dde816b5a71a73fa96d3580b52f4f"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "59a0afe796640d913915b43cf261ceacf6e34223c47a6c80f86539bbe92f0a6e"
+   "tree": "4bb8e1746b9d91330679028791bb93eb85dadec117f60db3a1abdfe14fdf4e6e"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "9fedadd83592e344c6707e77b9ee42ba26e71fa2e17351d5262af190a2569094"
+   "tree": "d46776ded8132afdc9484ea7dc1b4143d047dd2e656eb0f09d0834f0659351e2"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",

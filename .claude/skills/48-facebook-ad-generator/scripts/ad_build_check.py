@@ -43,6 +43,8 @@ import json
 import os
 import re
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 def _load_kie_prompt_enforcer():
@@ -58,6 +60,33 @@ def _load_kie_prompt_enforcer():
 
 
 KPE = _load_kie_prompt_enforcer()
+
+def _safe_http():
+    """shared-utils/safe_http.py: a key never follows a redirect. A box whose shared-utils is older gets the same in short."""
+    import importlib.util, os, pathlib, types
+    roots = [*pathlib.Path(globals().get("__file__") or "/").resolve().parents]
+    for helper in (r / "shared-utils" / "safe_http.py" for r in roots):
+        if helper.is_file():
+            spec = importlib.util.spec_from_file_location("safe_http", helper)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+
+    class Refuse(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    def open_keyed(request, *args, context=None, **kwargs):
+        https = urllib.request.HTTPSHandler(context=context)
+        return urllib.request.build_opener(Refuse, https).open(request, *args, **kwargs)
+
+    def open_download(request, *args, **kwargs):
+        for name in set(request.headers) - {"User-agent", "Accept", "Range"}:
+            request.add_unredirected_header(name, request.headers.pop(name))
+        return urllib.request.urlopen(request, *args, **kwargs)
+    return types.SimpleNamespace(open_keyed=open_keyed, open_download=open_download)
+
+_open_keyed = _safe_http().open_keyed
 
 # ---------------------------------------------------------------------------
 # Module constants (the secondary_py_symbols the manifest autofails reference).
@@ -2024,14 +2053,12 @@ def _fetch_kie_balance(api_key: str, url: str = FBAD_KIE_CREDIT_URL,
     """GET the live Kie credit balance. Returns the numeric balance. Raises
     RuntimeError on a network/parse error so the caller fails LOUD rather than
     treating an unknown balance as 'enough'."""
-    import urllib.request
-    import urllib.error
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {api_key}",
         "Accept": "application/json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open_keyed(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
     except (urllib.error.URLError, urllib.error.HTTPError, OSError) as exc:
         raise RuntimeError(f"Kie credit endpoint unreachable ({url}): {exc}")

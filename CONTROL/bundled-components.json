@@ -124,7 +124,7 @@
     ],
     "council-of-wise-elders": [
       {
-        "version": "1.0.80",
+        "version": "1.0.94",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/council-of-wise-elders",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.18",
+        "version": "v2.1.19",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",

@@ -3,8 +3,13 @@
 usage: git-http-auth-server.py <project_root> <portfile>
 Binds 127.0.0.1 on a free port, writes the port to <portfile>. Any user name is accepted; the password must be
 the literal fixture value "tok123" (a fake, never a real token)."""
-import base64, os, subprocess, sys
+import base64, os, socketserver, subprocess, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Server(HTTPServer):
+    def server_bind(self):                         # HTTPServer looks its own name up; no lookups here
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 ROOT, PORTFILE = sys.argv[1], sys.argv[2]
 BACKEND = subprocess.check_output(["git", "--exec-path"], text=True).strip() + "/git-http-backend"
@@ -41,6 +46,6 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
     do_GET = do_POST = _go
 
-s = HTTPServer(("127.0.0.1", 0), H)
+s = Server(("127.0.0.1", 0), H)
 open(PORTFILE, "w").write(str(s.server_address[1]))
 s.serve_forever()
