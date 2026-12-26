@@ -276,6 +276,17 @@ export declare function parseJson5(text: string): unknown;
  */
 export declare function discoverHostLayout(options?: HostLayoutOptions): HostLayout;
 /**
+ * A provider-level standing default, used only when the configuration allows
+ * several models and names none of them as its default.
+ *
+ * OpenRouter is the one provider with a standing default, set by the operator:
+ * DeepSeek Flash, preferring the pinned 1017 variant, and otherwise the newest
+ * DeepSeek Flash the provider offers. That is a documented policy, not a guess:
+ * it is deterministic from the candidate list, it is reported in the route's
+ * model label, and an explicit `--model` always wins over it.
+ */
+export declare function providerPolicyDefault(providerId: string, candidates: readonly string[]): string | null;
+/**
  * Resolve the host layout and every configured route. Throws a typed,
  * secret-free `RouteDiscoveryError` when the host is ambiguous or
  * malformed, because no developer default may stand in for the host's

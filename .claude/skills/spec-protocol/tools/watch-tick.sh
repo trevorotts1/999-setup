@@ -426,6 +426,7 @@ die_tool() {
   printf 'watch-tick.sh: this is NOT an all-clear. Nothing about the swarm was determined.\n' >&2
   exit 2
 }
+. "${SCRIPT_DIR}/safe-git.sh" || die_tool "${SCRIPT_DIR}/safe-git.sh is missing"
 die_instrument() {
   printf 'watch-tick.sh: BROKEN INSTRUMENT (exit 2): %s\n' "$*" >&2
   printf 'watch-tick.sh: the detector failed its own control, so it may not report "clean".\n' >&2
@@ -2018,8 +2019,7 @@ sw_net() {  # sw_net <repo-index> <git args...>
   local i="$1"; shift
   if [[ "${RP_TOK[$i]}" == 1 ]]; then
     GH_TOKEN="$SW_TOKEN" GIT_TERMINAL_PROMPT=0 perl -e 'alarm shift; exec @ARGV' "$SWEEP_NET_TIMEOUT" \
-      git -C "${RP_ROOT[$i]}" -c credential.helper= \
-      -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' "$@"
+      "${SAFE_GIT[@]}" -C "${RP_ROOT[$i]}" "$@"
   else
     GIT_TERMINAL_PROMPT=0 perl -e 'alarm shift; exec @ARGV' "$SWEEP_NET_TIMEOUT" git -C "${RP_ROOT[$i]}" "$@"
   fi
