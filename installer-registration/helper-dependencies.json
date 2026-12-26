@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-26T13:53:41Z",
+  "generatedAt": "2026-12-26T16:16:30Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:0ee995aa268d",
+      "version": "sha256:091e22e0e519",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 301,
-      "sizeBytes": 3140450,
-      "treeSha256": "0ee995aa268d398af5c012857046cb90392141580ab50e844000005423c961ef",
+      "fileCount": 302,
+      "sizeBytes": 3164467,
+      "treeSha256": "091e22e0e519a695316938690ec14c724c1e4849ba4caf1604531428bf4a90b2",
       "skillMdSha256": null,
       "files": [
         {
@@ -472,6 +472,11 @@
           "path": "ghl/website_adapter.py",
           "sourcePath": "shared-utils/ghl/website_adapter.py",
           "sha256": "823d5b64dfe840c7b321cea359670af187575764ef96ba3c9cde8d76b7633882"
+        },
+        {
+          "path": "ghl_creds.py",
+          "sourcePath": "shared-utils/ghl_creds.py",
+          "sha256": "e1a2ad78b3f132376565906b8750342561af231528fe99d8f21eb141368078e1"
         },
         {
           "path": "key_resolver.py",
