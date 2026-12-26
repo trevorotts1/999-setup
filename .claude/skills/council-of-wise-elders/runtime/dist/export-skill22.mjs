@@ -14710,6 +14710,10 @@ var MAX_ID_LENGTH = 128;
 function isValidId(value) {
   return typeof value === "string" && value.length >= 1 && value.length <= MAX_ID_LENGTH && ID_PATTERN.test(value) && !value.includes(" ");
 }
+var MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+function isValidModelId(value) {
+  return typeof value === "string" && value.length >= 1 && value.length <= MAX_ID_LENGTH && MODEL_ID_PATTERN.test(value) && !value.includes(" ");
+}
 var SHA256_PATTERN = /^[0-9a-f]{64}$/;
 function isSha256Hex(value) {
   return typeof value === "string" && SHA256_PATTERN.test(value);
@@ -14740,6 +14744,7 @@ var SCHEMA_VERSIONS = {
   endpoint: "wise-elders.endpoint-contract/v1"
 };
 var idSchema = external_exports.string().refine(isValidId, { message: "must be an opaque ID (no names, text, or secrets)" });
+var modelIdSchema = external_exports.string().refine(isValidModelId, { message: "must be a provider model id (no names, text, or secrets)" });
 var sha256Schema = external_exports.string().refine(isSha256Hex, { message: "must be a SHA-256 hex digest" });
 var utcTimestampSchema = external_exports.string().refine(isUtcTimestamp, { message: "must be a UTC ISO 8601 timestamp" });
 var moneySchema = external_exports.strictObject({
@@ -14838,7 +14843,7 @@ var decisionBriefSchema = external_exports.strictObject({
 var modelPolicySchema = external_exports.strictObject({
   selection: external_exports.enum(MODEL_SELECTION_SOURCES),
   route_id: idSchema,
-  requested_model_id: idSchema.nullable(),
+  requested_model_id: modelIdSchema.nullable(),
   reasoning_preference: external_exports.string().min(1).nullable(),
   fallback_policy: external_exports.enum(FALLBACK_POLICIES)
 });
