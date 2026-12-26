@@ -401,22 +401,31 @@ def runner_env(project: Path, run: Path, api_docs: Optional[str] = None,
     # so name it there. A value the person already set wins, broken included
     # -- find_adapter fails closed on it, exactly as it would on its own.
     if "KIE_LIVE_ADAPTER_PATH" not in child:
+        home = Path(child.get("HOME") or Path.home())
         skills_roots = []
         if child.get("OPENCLAW_SKILLS_DIR"):
             skills_roots.append(Path(child["OPENCLAW_SKILLS_DIR"]))
         if child.get("CLAUDE_CONFIG_DIR"):
             skills_roots.append(Path(child["CLAUDE_CONFIG_DIR"]) / "skills")
-        skills_roots += [Path.home() / ".claude-nine" / "skills",
-                         Path.home() / ".claude" / "skills",
+        skills_roots += [home / ".claude-nine" / "skills",
+                         home / ".claude" / "skills",
                          SKILL_ROOT.resolve().parent,
                          SKILL_ROOT.resolve().parents[2]
                          / "installer-registration" / "helpers"]
+        # helper-deps installs Skill 74 as "kie-live-adapter" (no 74- prefix);
+        # the repo and the bundled skills carry it as "74-kie-live-adapter".
+        # Installed roots come first, the repo helper last -- the same pair of
+        # names prompt_policy.find_adapter() tries under each root.
         for root in skills_roots:
-            candidate = root / "74-kie-live-adapter" / "scripts" / "kie_live_adapter.py"
-            if candidate.is_file():
-                child["KIE_LIVE_ADAPTER_PATH"] = str(candidate)
-                child.setdefault("OPENCLAW_SKILLS_DIR", str(root))
-                break
+            for name in ("74-kie-live-adapter", "kie-live-adapter"):
+                candidate = root / name / "scripts" / "kie_live_adapter.py"
+                if candidate.is_file():
+                    child["KIE_LIVE_ADAPTER_PATH"] = str(candidate)
+                    child.setdefault("OPENCLAW_SKILLS_DIR", str(root))
+                    break
+            else:
+                continue
+            break
     # One page address, two names: the OpenClaw door reads PRESENTATION_PAGE_BASE.
     child.setdefault("PRESENTATION_DECISION_BASE_URL", child.get("PRESENTATION_PAGE_BASE", ""))
     docs = find_api_docs(project, api_docs)

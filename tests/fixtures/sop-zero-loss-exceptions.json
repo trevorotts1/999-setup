@@ -163,6 +163,11 @@
       "path": ".claude/skills/signature-presentation/SKILL.md",
       "line_sha256": "580a885f2f08ba3bfa576cbc63002ad1ec92b9f232a7402260882b17c79b7093",
       "reason": "version stamp bumped v2.1.17 -> v2.1.18 by pins-follow presentation resync to onboarding <sha>; stamp line replaced, not lost SOP content (same form as existing v2.1.13 -> v2.1.15 and v2.1.15 -> v2.1.16 exceptions)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "ed6b4d50cf5aefc1b9d0cf4b3b62158109383b3a2f8e11f0c28f7aca98b7f312",
+      "reason": "version stamp bumped v2.1.18 -> v2.1.19 by pins-follow presentation resync to onboarding eb2e020a (999 integrator commit 524d3dcf05bc15c908d69aa405d68b0ca8590ecb); stamp line replaced, not lost SOP content (same form as existing v2.1.17 -> v2.1.18 exception)"
     }
   ]
 }
