@@ -314,7 +314,7 @@
   ".claude/skills/48-facebook-ad-generator/INSTRUCTIONS.md": "0d0221a34e74e3d5a7d25d67c8b569e7c495ba8251cfc64b7983a2e6aea414b6",
   ".claude/skills/48-facebook-ad-generator/SKILL.md": "c402c6b3bedf58442b17438374ca78c4f20804c0fb5a7f9f9c716139d3345196",
   ".claude/skills/48-facebook-ad-generator/preflight.sh": "6abc6ca3f11b7167148b8e74c61554e866a835c54335ff76c59c873f7109c463",
-  ".claude/skills/48-facebook-ad-generator/scripts/ad_build_check.py": "5209afe89729cbdce47070b4d0a93b69bccd78485555a16de34cb6596b9d70f5",
+  ".claude/skills/48-facebook-ad-generator/scripts/ad_build_check.py": "7de491654ba54327c6fa0e6bdaf528c3b761fb019092bfa069c3281f70f90943",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_director.py": "430f7e7c80dceb93490bd9fc4dfada39b18d57b45d1dc910478d2b9f5f3d2872",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_gate_integrity_check.py": "db14820b8f382fefd5735d232e9752888525f3e4841516f2846a9f3187c800a8",
   ".claude/skills/48-facebook-ad-generator/scripts/ad_ghl_push.py": "93397ecfefeb088575a0e90bf7d341aea7d35ba563161fbfe8fd7ab15e707976",
@@ -326,20 +326,21 @@
   ".claude/skills/48-facebook-ad-generator/scripts/ad_targeting_resolve.py": "00081c225ef3bba5ece75e1aad46860f2e31b13713a74db7645e86ca9720cbcd",
   ".claude/skills/48-facebook-ad-generator/scripts/build_ad_text_doc.py": "83696aefc9c0aaacf099b461c1a48eb453f5b5a2c4d0f2bdd372ca7a188f3bb2",
   ".claude/skills/48-facebook-ad-generator/scripts/build_plai_brief.py": "411aece53b3ec413d10ede48e2a87653edbe01fb542a08cc1f89002361e7d2c7",
-  ".claude/skills/48-facebook-ad-generator/scripts/cc_board.py": "58e067447851a68dab90ed5cdd564575fe2bf5456afb9f167a27922008936e70",
+  ".claude/skills/48-facebook-ad-generator/scripts/cc_board.py": "faabb69123cd6e742f80a00c67e8ff01fa4aa704559e50253cdb24907185f93a",
   ".claude/skills/48-facebook-ad-generator/scripts/import_aa_handoff.py": "32293378df066035ee9929d856281aec92b36fcb8592b147c8ae96e75786196a",
   ".claude/skills/48-facebook-ad-generator/scripts/kie_install_note.py": "6d3da5ad64e584ad8866ba7ea2ef66a16633918a7d5b1264febceeadc8b47429",
-  ".claude/skills/48-facebook-ad-generator/scripts/test_ad_preflight.py": "9e3d2d6d3025b955a034cc455b189883da519b72f1ab6288f7a58ac43e4a842b",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_ad_preflight.py": "a260a2370bfcb07f8b2bb5bb5a909cf18423e0e71d3eaeea0d5d3dabe3ec5f9f",
   ".claude/skills/48-facebook-ad-generator/scripts/test_ad_recovery.py": "9a6d98a167f4dbba7c4e4958b5ff4291b9d203c78c39428d4f1e073326daed98",
-  ".claude/skills/48-facebook-ad-generator/scripts/test_cc_board.py": "2bc670d43c8ba37c72448606072cf6db0baa5a05c5a57738600dc7454a6ab601",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_cc_board.py": "9b22bf74ab03cf8395fdfbc843996d4ced464bd2d5855fac3fc54d6af6ab268f",
   ".claude/skills/48-facebook-ad-generator/scripts/test_kie_install_note.py": "f6079e49cf0e3973b898e5dbfa8ba28e79d649ebe3e81e7b2dbc86e414b8000d",
+  ".claude/skills/48-facebook-ad-generator/scripts/test_no_redirect_keys.py": "e11f5183ca0df91b67eb2184b36ba6de8f4893bb24926e081f3a388f8719e59a",
   ".claude/skills/48-facebook-ad-generator/scripts/unpark-ad-run.sh": "262bc8a1ffd4178e5d5ab207156fffbf0bfb9bec25298ac8e46a8c86dee8c302",
   ".claude/skills/48-facebook-ad-generator/shared-utils/secret_helper.py": "3688662b343ec8f496c14519cc923184785c85ce5d562b1a8b40700fb816612f",
   ".claude/skills/48-facebook-ad-generator/shared-utils/secret_names.json": "276ff416dacb165a5f06846ede5a8e4b72ef95414ceb97a53766b47bae96b791",
   ".claude/skills/48-facebook-ad-generator/skill-version.txt": "64fe490b362c25516f607fdf430590446e3b03d6cd718f04353ac1aafe0fb700",
   ".claude/skills/48-facebook-ad-generator/test-fixtures/make-ad-fixtures.sh": "718658d3cc1fcdb1da61b3b21f491b42f68c4e9b2f803b6081ea9716b61d7227",
   ".claude/skills/48-facebook-ad-generator/test-fixtures/run-foreman-stubbed.py": "afb50327a98e430e67ec2f1492067db52cadfff377c0db9d890fb75f7f6b80e1",
-  ".claude/skills/48-facebook-ad-generator/tools/ghl_media.py": "c6b9caba4b580482a80391bc67c5a7d8db2eb117010bfcca4e7e01ce30ddead8",
+  ".claude/skills/48-facebook-ad-generator/tools/ghl_media.py": "3101bafcbf7cb5aa150f6c6a009aa067c77df3ea5f85c0b017ff91448719e8ec",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/AD-PIPELINE-MANIFEST.json": "1776c04f96d9fee4c2aa3f513f356ff08a0f2e38a7912435315a6fcdefe451bd",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/MASTER-AD-QC-AUTOFAIL-RULESET.md": "99659c16936bd53d05362c81a6d7dd8ee4596de1111670db628879e791ba402f",
   ".claude/skills/48-facebook-ad-generator/universal-sops/fb-ad-craft/SOP-FBAD-01-INTAKE.md": "89ccb18550ae5bf92162be3cc064c021f40159fb5cf0bccf3dcbe7c4ea59b98a",
@@ -356,15 +357,15 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "02ce0df9b2eb0dbb1f3c69bc5eabef3bb8beef7d681aba512dfa5369261aea6f"
+   "tree": "19dca56fdf0fec2b5b74989fe2e4d1a5ef9879b47d5a5042e138eb6e83ec67fc"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "0e022efbcc23a56d2da3d97e2f7ea3d38a612f2caa748b3d9ae7c5f6257b4250"
+   "tree": "8430d11c73bc02a83461205a95c19d38c3a1b024e99ca7843dc67a91afeeeeb9"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "5028d7aef3aeb69f26a4b733dc0bea51cc62ecea8ee0c9c9b578ee0105f84497"
+   "tree": "0415dda13fe4bada5d6ee44fb33ac7adcfd476771b54ad5cdda5963f7b7ea3de"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
@@ -400,7 +401,7 @@
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "d9549378bef9c8cf59fdfd6e2d116166f43e7c4a9cceab7ef24061b2167feae0"
+   "tree": "a5ec269f3a83456f45231e9c8c6b89241adf05c9be9db6b32a1dc1d858fb68c1"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -408,11 +409,11 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "7e0143674a4e2f8a8c2a2dbb78b9635c953104bda698abb5f95e12027c016e40"
+   "tree": "f2100d94699704ddeedb5623032adcacbaf30469dc00292271837d317078568d"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "31c2c627ac6e7d3624d8ac0b8d8970d2a664b5ab713e4cac1fb8d0dd53e1a0ba"
+   "tree": "7bdc6e43a665d3df476749407b947fa9057a1593d05845c7ffe4ea4da7ad6d9e"
   }
  }
 }
