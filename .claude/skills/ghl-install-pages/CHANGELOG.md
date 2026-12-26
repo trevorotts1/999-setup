@@ -22,6 +22,12 @@ All notable changes to this skill wrapper are documented here.
 
 ---
 
+## v27.1.134 - 2026-12-26 - port dispatcher gates to 999
+
+- S06-15: Require an owner approval bound to the copy and account, run capability re-probes in-process, and confirm the production location by read-back without following redirects.
+- S06-16: Require the quality overlay for funnels and non-exempt production jobs. Ship the scorer and artifact producer with the installer.
+- Preserve 999's dispatcher entry wiring and align the skill guide with the existing onboarding version stamp.
+
 ## v27.1.17 - 2026-10-12 - fix: reconcile-cron job on a throwaway $HOME path is repaired on Hostinger too (SK6003)
 
 - `scripts/install-github-archive-reconcile-cron.sh`: repair now covers Hostinger (`/data`) as well as Contabo (`~/.openclaw`); `~/clawd/skill6-fix` links to `/data/clawd/skill6-fix` on Hostinger. Tests: `TestPersistentPathSK6002` Hostinger repair and link.

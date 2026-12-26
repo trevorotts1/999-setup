@@ -283,7 +283,7 @@ ALLOWED_RAW_LINES = {
     'GHL_MEDIA_HOST_SUFFIX = ".leadconnectorhq.com"',
     'the GHL media upload returns) and any ``*.leadconnectorhq.com`` host (the GHL',
     'f"(storage.googleapis.com/msgsndr/... or *.leadconnectorhq.com), "',
-    'return urllib.request.urlopen(req, timeout=timeout)',
+    'return ghl_media._open_keyed(req, timeout=timeout)',
     'req = urllib.request.Request(url, method="GET")',
     '``GET backend.leadconnectorhq.com/surveys/<id>`` with the owner ``token-id``',
     'SURVEY_BACKEND_ORIGIN = "https://backend.leadconnectorhq.com"      # GET <id> (owner token-id) — proven',
@@ -323,7 +323,7 @@ class TestNoReintroducedRawREST:
             assert "urlopen(" not in source, function.__name__
         source = inspect.getsource(fr._get_json)
         assert source.count("urllib.request.Request(") == 1
-        assert inspect.getsource(fr._default_opener).count("urlopen(") == 1
+        assert inspect.getsource(fr._default_opener).count("_open_keyed(") == 1
 
     def test_routed_media_list_owns_no_raw_transport(self):
         import inspect
@@ -336,4 +336,4 @@ class TestNoReintroducedRawREST:
         import inspect
         source = inspect.getsource(client)
         assert "urllib.request.Request(" in source
-        assert "urlopen" in source
+        assert "self._opener or _open_keyed" in source
