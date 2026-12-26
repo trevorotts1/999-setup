@@ -830,7 +830,6 @@ p { margin: 0 0 3mm 0; orphans: 3; widows: 3; }
   font-size: 14pt;
   color: var(--gold-text);
 }
-.verdict-label { color: var(--gold-text); font-weight: bold; }
 .report-cover {
   page-break-after: always;
   break-after: page;
@@ -1286,7 +1285,7 @@ function pushSummaryHtml(out, model, fullRecord) {
     out.push(`<div><dt>Confidence</dt><dd>${escapeHtml(asStringOrNull(confidence.evidence_strength_text) ?? 'not recorded')}</dd></div>`);
     out.push(`<div><dt>Plan</dt><dd>${escapeHtml(String(asArray(plan.steps).length))} recorded step(s)</dd></div>`);
     out.push('</dl>');
-    out.push(`<p class="verdict-line"><span class="verdict-label">Verdict:</span> ${escapeHtml(asString(verdict.label))}${asStringOrNull(summary.verdict_label_text) === null ? '' : ` — ${escapeHtml(asString(summary.verdict_label_text))}`}</p>`);
+    out.push(`<p class="verdict-line">Verdict: ${escapeHtml(asString(verdict.label))}${asStringOrNull(summary.verdict_label_text) === null ? '' : ` — ${escapeHtml(asString(summary.verdict_label_text))}`}</p>`);
     const recommended = asStringOrNull(verdict.recommended_option_id);
     out.push(`<p class="recommendation-line">Recommendation: ${escapeHtml(recommended === null
         ? 'none'

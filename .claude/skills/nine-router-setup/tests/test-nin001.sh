@@ -3,6 +3,7 @@
 #  1. setup-macos.sh key validation block (extracted, run with stubs) for each key set.
 #  2. setup-macos.sh rejects a bad --deepseek-route before touching anything.
 #  3. configure-nine-router.mjs against a fake 9Router (nin001-configure.test.mjs).
+#  4. safe-fetch.mjs: a request with a key follows no redirect (safe-fetch.test.mjs).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; S="$HERE/../scripts/setup-macos.sh"
 fails=0; ok() { echo "PASS  $1"; }; bad() { echo "FAIL  $1"; fails=$((fails+1)); }
@@ -40,4 +41,5 @@ out="$(NINE_DEEPSEEK_ROUTE=nope bash "$S" 2>&1)"; rc=$?
 [ $rc -ne 0 ] && echo "$out" | grep -q 'must be direct or openrouter' && ok "bad NINE_DEEPSEEK_ROUTE rejected" || bad "bad env route: $out"
 
 if node "$HERE/nin001-configure.test.mjs"; then ok "configure-nine-router fake-router suite"; else bad "configure-nine-router fake-router suite"; fi
+if node "$HERE/safe-fetch.test.mjs"; then ok "safe-fetch: a key follows no redirect"; else bad "safe-fetch: a key follows no redirect"; fi
 [ $fails -eq 0 ] && { echo "ALL PASS"; exit 0; } || { echo "$fails FAILED"; exit 1; }
