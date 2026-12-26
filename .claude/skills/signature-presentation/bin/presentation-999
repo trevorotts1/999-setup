@@ -365,7 +365,26 @@ def _name_key(text):
 def _unnumber(text):
     return re.sub(r"^\d+\s*[.)]\s+|^\d+\s*:\s+", "", str(text or ""))
 
-def _typed_part(text, qid, row, all_names=None):
+def _sig_names(driver):
+    """Every name a Signature question answers to: its id and its prompt."""
+    if driver is None:
+        return set()
+    try:
+        spec = driver._load_sp_spec() or {}
+        names = {_name_key(v) for sq in spec.get("questions") or []
+                 for v in (sq.get("id"), sq.get("prompt"))}
+        names |= {_name_key("sp_mode"), _name_key(getattr(driver, "_SP_MODE_PROMPT", ""))}
+        frame = driver._frame_selection_spec() or {}
+        names |= {_name_key("signature_frame"), _name_key(frame.get("id")),
+                  _name_key(frame.get("prompt"))}
+        names |= {_name_key(v) for v in getattr(driver, "_SP_FOLLOWUP_IDS", ())}
+        names.add(_name_key(getattr(driver, "_SP_FOLLOWUP_PROMPT", "")))
+    except Exception:  # noqa: BLE001 -- no spec: no names, whole answers only
+        return set()
+    names.discard("")
+    return names
+
+def _typed_part(text, qid, row, all_names=None, prompt=""):
     """Whole answer part of a typed message for qid, or None.
 
     A typed message counts whole for one question: all its lines, nothing
@@ -385,6 +404,8 @@ def _typed_part(text, qid, row, all_names=None):
     if row:
         wanted |= {_name_key(row.get(k)) for k in ("label", "prompt") if row.get(k)}
         wanted |= {_name_key(v) for v in (row.get("box_prompts") or {}).values()}
+    if prompt:
+        wanted.add(_name_key(prompt))
     wanted.discard("")
     def _named(line):
         if ":" not in line:
@@ -463,6 +484,8 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
                     all_names.add(_name_key(r[k]))
             all_names |= {_name_key(v) for v in (r.get("box_prompts") or {}).values()}
         all_names.discard("")
+    elif sig:
+        all_names = _sig_names(driver)
     asked_pos = _question_position(record_path, sid, qid) if record_path else None
     has_proof = asked_dt is not None or asked_pos is not None
     prompt = ""
@@ -487,7 +510,7 @@ def _bridge_match(run, forwarded, opts_owner, candidates, record_path=None, sid=
                 part = record_text.strip()
                 separate = len(cand.get("answers") or []) > 1
             else:
-                part, separate = _typed_part(record_text, qid, row, all_names)
+                part, separate = _typed_part(record_text, qid, row, all_names, prompt)
                 if part is None:
                     continue
             # Timing proof: the message must come after the question was
