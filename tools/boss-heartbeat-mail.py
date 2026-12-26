@@ -11,6 +11,12 @@ SCOPE = "https://www.googleapis.com/auth/gmail.send"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """same as shared-utils/safe_http.py: a key never follows a redirect."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def b64u(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
@@ -53,7 +59,7 @@ def main():
     jwt = "%s.%s" % (signing_input.decode(), b64u(r.stdout))
     data = urllib.parse.urlencode({"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": jwt}).encode()
     try:
-        tok = json.load(urllib.request.urlopen(urllib.request.Request(TOKEN_URL, data=data), timeout=20))["access_token"]
+        tok = json.load(urllib.request.build_opener(_NoRedirect()).open(urllib.request.Request(TOKEN_URL, data=data), timeout=20))["access_token"]
     except Exception as e:
         print("mail: token request failed: %s" % type(e).__name__, file=sys.stderr)
         return 1
@@ -64,7 +70,7 @@ def main():
     req = urllib.request.Request("https://gmail.googleapis.com/gmail/v1/users/%s/messages/send" % urllib.parse.quote(a.sender),
                                  data=body, headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
     try:
-        urllib.request.urlopen(req, timeout=20).read()
+        urllib.request.build_opener(_NoRedirect()).open(req, timeout=20).read()
     except Exception as e:
         print("mail: send failed: %s" % type(e).__name__, file=sys.stderr)
         return 1
