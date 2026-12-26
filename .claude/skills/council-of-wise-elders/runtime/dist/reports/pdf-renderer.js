@@ -30,7 +30,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, w
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ReportExportError } from './errors.js';
-export const PDF_RENDERER_MISSING_PIECE = 'no headless Chrome/Chromium or CUPS PDF filter (cupsfilter) is installed or discoverable on this host; install one, or set CHROME_PATH to a Chrome/Chromium binary, then retry the export';
+export const PDF_RENDERER_MISSING_PIECE = 'no headless renderer is installed or discoverable on this host: install Playwright/Chromium, a Chrome/Chromium binary, or the CUPS PDF filter (cupsfilter), or set CHROME_PATH to a Chrome/Chromium binary, then retry the export';
 const MIN_PDF_BYTES = 1000;
 function whichSync(command, env) {
     const pathVar = env.PATH ?? '';

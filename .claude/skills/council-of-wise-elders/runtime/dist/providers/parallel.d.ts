@@ -37,7 +37,7 @@ export declare const OLLAMA_MONTHLY_TIERS: {
     readonly premium: 100;
 };
 /** The one question a client is asked, once, when their plan is unknown. */
-export declare const OLLAMA_PLAN_QUESTION = "Which Ollama plan do you pay for: the $20/month plan (3 advisors run at a time) or the $100+/month plan (10 run at a time)?";
+export declare const OLLAMA_PLAN_QUESTION = "Which Ollama plan do you pay for: the $20/month plan (3 advisors run at a time) or the $100+/month plan (10 run at a time)? If you have no Ollama plan, say so \u2014 in that case I recommend OpenRouter, where advisors run in parallel with no plan cap.";
 /** How a route slug is classified for parallel dispatch. */
 export type ProviderParallelKind = 'ollama' | 'openrouter' | 'agnes' | 'deepseek-direct' | 'uncapped';
 /**
