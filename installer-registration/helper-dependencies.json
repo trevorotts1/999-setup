@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-26T08:06:45Z",
+  "generatedAt": "2026-12-26T13:53:41Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,15 +284,20 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:a0fcfd854f26",
+      "version": "sha256:0ee995aa268d",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 296,
-      "sizeBytes": 3015545,
-      "treeSha256": "a0fcfd854f260ced56109293013acd0ac6f63e4b897d8deeac4df04cef2d63cf",
+      "fileCount": 301,
+      "sizeBytes": 3140450,
+      "treeSha256": "0ee995aa268d398af5c012857046cb90392141580ab50e844000005423c961ef",
       "skillMdSha256": null,
       "files": [
+        {
+          "path": "cc_loopback_host.py",
+          "sourcePath": "shared-utils/cc_loopback_host.py",
+          "sha256": "1b4d878bc412ceef07f2bdf636633307f1d2dcb92eda5c0af33d3564da8429ef"
+        },
         {
           "path": "client_intake/answers.provenance.schema.json",
           "sourcePath": "shared-utils/client_intake/answers.provenance.schema.json",
@@ -389,6 +394,16 @@
           "sha256": "59f868a5e4cabc8b60dcfcebc3800e4da7633aa18ed4b47ea34b56cdd2a62950"
         },
         {
+          "path": "fab_artifact.py",
+          "sourcePath": "shared-utils/fab_artifact.py",
+          "sha256": "18bfa0849a31d619ca16f7d32b363f6939ce57221cab90d9df58be5ed0b655e0"
+        },
+        {
+          "path": "fab_qc.py",
+          "sourcePath": "shared-utils/fab_qc.py",
+          "sha256": "377fd9407797947882b6e94562f704f1e668ae2866123e165ede6815035089e5"
+        },
+        {
           "path": "ghl/__init__.py",
           "sourcePath": "shared-utils/ghl/__init__.py",
           "sha256": "b517c4deaa50ac2b33481483d008e770e3289bce9be8be42e7ac42fe8deed602"
@@ -482,6 +497,11 @@
           "path": "kie_prompt_gates.json",
           "sourcePath": "shared-utils/kie_prompt_gates.json",
           "sha256": "f09c9409f74094b6ba33bb64c43864acb7017d94aa2eabd7d7d1f09aa31862ff"
+        },
+        {
+          "path": "owner_approval/owner_approval.py",
+          "sourcePath": "shared-utils/owner_approval/owner_approval.py",
+          "sha256": "b5decf462d63e04bb06d247f161a545a77e9a78aa2300ef44b1e482f5349ea17"
         },
         {
           "path": "prompt_policy.py",
@@ -1747,6 +1767,11 @@
           "path": "signature_launch_contract/tests/test_calendar_law.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_calendar_law.py",
           "sha256": "f62e5165db7be42692657a24df3d92089516334e41e74978b36d379226b2ab62"
+        },
+        {
+          "path": "signature_launch_contract/tests/test_callers_real_record.py",
+          "sourcePath": "shared-utils/signature_launch_contract/tests/test_callers_real_record.py",
+          "sha256": "e7ebd36e18c21d948fd6d2f3d448f89cb54d8d9345983a83d269318031c51d60"
         },
         {
           "path": "signature_launch_contract/tests/test_fixtures_buildable.py",
