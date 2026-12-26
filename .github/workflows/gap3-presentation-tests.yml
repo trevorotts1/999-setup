@@ -1,0 +1,48 @@
+name: gap3-presentation-tests
+
+# M16 GAP 3 (R35/AT35): the run hands Signature page briefs over by itself.
+# Six tests in the signature-presentation skill, run the same way the offline
+# helper runs them: Python 3.11, empty HOME, no network, no keys. The skill's
+# 74-kie-live-adapter link is what lets prompt_policy.find_adapter() resolve
+# the adapter; without it the tests time out at 90s.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.claude/skills/signature-presentation/**'
+      - 'installer-registration/helpers/74-kie-live-adapter/**'
+      - '.github/workflows/gap3-presentation-tests.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.claude/skills/signature-presentation/**'
+      - 'installer-registration/helpers/74-kie-live-adapter/**'
+      - '.github/workflows/gap3-presentation-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  gap3-presentation:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install the offline test packages
+        run: python3 -m pip install --quiet pytest pyyaml jsonschema requests pillow pypdf
+      - name: M16 gap3 page hand-off (six tests, empty HOME, offline)
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/empty-home"
+          mkdir -p "$HOME"
+          python3 -I -B -m pytest -q .claude/skills/signature-presentation/scripts/runner/tests/M16/test_m16_gap3_pages.py
