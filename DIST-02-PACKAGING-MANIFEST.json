@@ -45,7 +45,7 @@
       "source_version": "2.1.76",
       "files": 177,
       "evidence": "diff -r source vs destination -> identical",
-      "sha256": "sha256:b3bae7f3043707f48a30e41dc975b38b97e4328d63f7aa23b146aa4f8559ec50",
+      "sha256": "sha256:8ccec0f3b45b7ee2f45782a4ab77020e4cb88b30cf9480d5423a073c96263849",
       "999_version": "2.1.76",
       "source_sha256": "sha256:9b03af5940898d579d1e8f1da715afa2077c9daf381967c9ffb584c6bcab40da"
     },
@@ -153,7 +153,7 @@
       },
       "action": "not overwritten; 999-side copy left as-is",
       "files": 463,
-      "sha256": "sha256:32ec3b0088585a492f1df61e511cad023b524daca2070e1523277f03390df376",
+      "sha256": "sha256:b40e0a88a68020b442f4d9cef68242810d2207ca32cce5fd3024c98c18328029",
       "source_sha256": "sha256:b050345921d7a28bb387be1684c70c8d7e0565ff26857d9ce1e15b6b80897ae7"
     },
     {
@@ -164,11 +164,11 @@
       "999_path": ".claude/skills/council-of-wise-elders",
       "source_path": "77-council-of-wise-elders",
       "source_commit": "0da1dbf30631b38ffc7a90c670927d6c89b555c3",
-      "999_version": "1.0.80",
+      "999_version": "1.0.94",
       "source_version": "1.0.94",
       "action": "revendored by scripts/vendor-council-bundle.mjs; per-file distribution digests recorded in installer-registration/council-vendoring.json",
-      "files": 1220,
-      "sha256": "sha256:5d9adc10ef1f78d29d4b058dbb2d6aa110022ba5151faafb1c24b89e58503780",
+      "files": 1224,
+      "sha256": "sha256:37808ac57f871e29bf2bb7ef908cd58466f9092121ab06ae7c878c169865e11b",
       "note": "sha256 is the distribution aggregate recorded in council-vendoring.json (865 content files + 354 built runtime files).",
       "source_sha256": "sha256:427cc508434c0a76981cd6d84fae5445fbdf1649ced6d6d7169dcfeab2fcb8d1",
       "drift": {

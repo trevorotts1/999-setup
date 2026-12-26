@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Optional
 
-from cli_anything.gohighlevel.utils.safety_gate import check_write, SafetyRefused
+from cli_anything.gohighlevel.utils.safety_gate import _open_keyed, check_write, SafetyRefused
 from cli_anything.gohighlevel.internal.adapter import InternalAdapter
 from cli_anything.gohighlevel.internal.adapter_types import AdapterResult, AdapterError
 from cli_anything.gohighlevel.internal.transport import InternalTransport
@@ -112,7 +112,7 @@ class TokenManager:
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, context=CTX, timeout=10) as r:
+            with _open_keyed(req, context=CTX, timeout=10) as r:
                 data = json.loads(r.read())
                 return data.get("id_token", "")
         except Exception:
@@ -189,7 +189,7 @@ class InternalGHLClient:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body else None
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, context=CTX, timeout=30) as resp:
+            with _open_keyed(req, context=CTX, timeout=30) as resp:
                 text = resp.read().decode()
                 return json.loads(text) if text else {}
         except urllib.error.HTTPError as e:

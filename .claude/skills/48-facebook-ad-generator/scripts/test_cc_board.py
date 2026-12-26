@@ -52,7 +52,7 @@ class _FakeResp:
 
 
 class _Recorder:
-    """Stand-in for urllib.request.urlopen. Captures requests and replays a queue
+    """Stand-in for cc_board._open_keyed. Captures requests and replays a queue
     of (status, payload) responses; a response may be an Exception to raise."""
 
     def __init__(self):

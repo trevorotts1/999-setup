@@ -3,6 +3,8 @@
 // and Agnes AI. Queries the provider catalogs and validates that the required model
 // IDs exist. Never prints API keys.
 
+import { fetchKeyed } from "./safe-fetch.mjs";
+
 const DEEPSEEK_MODELS_URL = "https://api.deepseek.com/models";
 const OLLAMA_TAGS_URL = "https://ollama.com/api/tags";
 const AGNES_BASE = "https://apihub.agnes-ai.com/v1";
@@ -14,7 +16,7 @@ export const OLLAMA_0731 = "deepseek-v4.1-flash";
 export const REQUIRED_AGNES = ["agnes-2.5-flash"];
 
 async function fetchJson(url, headers = {}) {
-  const res = await fetch(url, { headers });
+  const res = await fetchKeyed(url, { headers });
   if (!res.ok) {
     throw new Error(`GET ${url} → HTTP ${res.status}`);
   }
@@ -85,7 +87,7 @@ export async function resolveAgnes(apiKey) {
     // fall through to probe
   }
   // Tiny chat-completions probe against agnes-2.5-flash.
-  const res = await fetch(`${AGNES_BASE}/chat/completions`, {
+  const res = await fetchKeyed(`${AGNES_BASE}/chat/completions`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -112,7 +114,7 @@ export async function resolveAgnes(apiKey) {
  * @returns {Promise<{free:string[], total:number, ids:string[]}>}
  */
 export async function resolveOpenRouter(apiKey) {
-  const auth = await fetch(`${OPENROUTER_BASE}/auth/key`, { headers: { Authorization: `Bearer ${apiKey}` } });
+  const auth = await fetchKeyed(`${OPENROUTER_BASE}/auth/key`, { headers: { Authorization: `Bearer ${apiKey}` } });
   if (auth.status === 401 || auth.status === 403) throw new Error(`OpenRouter credential rejected (HTTP ${auth.status})`);
   const data = await fetchJson(`${OPENROUTER_BASE}/models`, { Authorization: `Bearer ${apiKey}` });
   const ids = (data?.data || []).map((m) => m.id).filter(Boolean);

@@ -1,4 +1,88 @@
 # Council of Wise Elders (77): Changelog
+## v1.0.94 - 2026-12-25 - the model-list call refuses a redirect
+
+- `runtime/src/service/route-choice.ts`: the GET {baseUrl}/models call that carries the provider bearer now sets `redirect: 'error'`, so a redirect is refused and the key goes to the first address only (same-origin redirects included). The runtime is rebuilt and the package regenerated. Test: `runtime/tests/route-choice.test.ts`.
+- `scripts/ghl-client-emails.py`: the GoHighLevel bearer call uses shared-utils/safe_http.py `open_keyed` and never follows a redirect.
+
+## v1.0.91 - 2026-12-10 - G3 lockstep toward current main: PR 4304 content now differs from main v1.0.90, so the version moves once more
+
+- Main already shipped v1.0.90 (R21 lockstep roll). This PR changes skill content again, so G3 requires a fresh bump relative to main; 1.0.91 keeps every version marker in step. No behaviour change beyond PR 4304 itself.
+
+## v1.0.90 - 2026-12-08 - the interview bypass covers what the interview page itself loads, and a bypass app from an earlier release is extended, not reported as drift; G3 lockstep roll for R21 home-delete guard test fix (no behaviour change)
+
+- The interview page's own script fetches `/api/logo` and the page links `/favicon.svg`. Both sat behind the Cloudflare login: measured 2026-12-09 from outside with a phone identity, `https://trevor.zerohumanworkforce.com/api/logo` and `/favicon.svg` answered 302 to the Access login while `/interview` answered 200. The path list now matches the Command Center's own `setup-access-app.sh` (`/interview /onboarding /owner-login /api/interview /api/auth /_next /api/logo /favicon.svg`).
+- A host converted by 1.0.85-1.0.89 already holds an "Interview bypass - <slug>" app built from the six-path list. That app covered some interview paths, so the script reported DRIFT and could never add the rest. It is now EXTENDED: the missing public destinations are appended, every existing destination stays in order, the bypass policy and the whole-address login app are untouched, and a read-back proves the additive change before EXTENDED is printed. A bypass app this script did not create is still DRIFT and is never edited.
+- New `CC_BYPASS` word `EXTENDED`; the bypass counts line and the run receipt gain `bypass_extended`. No credential, provider or box setting is touched.
+- Version bumped so the R21 test-trap fix in scripts/tests/ensure-cc-access-bypass.test.sh carries the version G3 requires. No functional change. (Main lockstep note merged 2026-12-10; both v1.0.90 entries combined, no duplicate version header.)
+## v1.0.89 - 2026-12-07 - the installer no longer fails on Docker boxes or Macs with a removed Node
+
+- Docker client boxes put an npm-global `unzip` shim first on PATH. It ignores `-Z1` and `-p`, so the selected-tree gate saw an archive with no runtime entry and the installer exited 1 on every roll. The gate now reads the archive with python3 zipfile (real `unzip` only if python3 is absent).
+- When `active.json` recorded a Node that has since been removed (an uninstalled nvm version), `wire.sh` failed its entry check with "does not load". It now uses the Node it resolved and says so.
+- The skill's own QC (`qc-council-of-wise-elders.sh`) failed on every box with "entry point missing: runtime/dist/blackceo-council.mjs": `runtime/dist` is generated and gitignored, so no installed or checked-out copy has it. `verify-bundles.mjs` now reads the built executable from the shipped `council-of-wise-elders.skill` archive (whose SHA-256 it has just verified), checks it byte for byte against `manifest.json` `runtime_entry`, and loads it. A folder with neither a build nor a verified archive still fails.
+- The same QC failed with "em dash character found in package files" for `extensions/council-before-dispatch/INSTALL.md` and `CONTRACT.md`, the two fixture samples and `INSTRUCTIONS.md`. Those em dashes are now plain hyphens (wording unchanged).
+## v1.0.88 - 2026-12-07 - G3 lockstep roll for PR 4099 (no behaviour change)
+
+- Version bumped above main so the version-sync of the interview-path bypass release (1.0.87) passes G3. No functional change.
+
+## v1.0.87 - 2026-12-06 - G3 lockstep roll for the DEC 6 fixes (no behaviour change)
+
+- Version bumped so the interview-path bypass work in scripts/ensure-cc-access.sh carries the version G3 requires above main. No functional change.
+
+## v1.0.86 - 2026-11-09 - G3 lockstep roll for the batch fold (no behaviour change)
+
+- Version bumped so the folded content carries the version G3 requires above main. No functional change.
+
+## v1.0.85: model-id migration release
+
+The GPT Image 2.5 references were migrated to 2.6 across the skill library. This
+skill's shipped content changed (manifest and archive rebuilt to match), so the
+version moves. No behaviour change in the Council itself: no session was run, no
+provider call made, and no box was written.
+
+## v1.0.84: the resolver-copy refresh release (the install step that was missing)
+
+In plain English: the roll maintains `~/.openclaw/skills`, but the OpenClaw agent on some boxes reads a different copy (`~/.agents/skills/council-of-wise-elders`). Nothing in the roll ever wrote that copy, so it kept the PREVIOUS release's `.skill` archive while every version carrier said the new one — measured on a client box, where four copies all reported 1.0.80 and the agent-resolved copy still carried archive `33e4063d…` against the release's `4d921542…`. The selected-tree gate correctly refused it, which is why boxes stopped at 77/79 or 78/79 and the operator box only reached 79/79 after a hand rsync. `wire.sh` now converges the copy the resolver selects from the shipped tree and re-runs the SAME gate, so a box reaches readiness without a human step. The gate is unchanged. Source only: no box was written, no provider or Telegram call made, and no paid Council session run.
+
+- New install step: `scripts/selected-tree-refresh.mjs` converges the resolver-selected copy from the tree this update ships. A plain copy is mirrored file-for-file (manifest included); a 999 distribution copy, which differs from the canonical tree by design, has only the release archive replaced — the one artifact it may never keep from a previous release — while its own `manifest.json` and `DISTRIBUTION-RECONCILIATION.json` are preserved.
+- Never destructive: nothing is deleted, no symlink is followed or written through, no copy is created where none exists, and a git checkout is never rewritten. Files the copy alone carries are reported, not removed.
+- `wire.sh` converges before it verifies, for `COUNCIL_AGENT_SKILL_DIR`, for the `openclaw skills info` resolver answer, and for the copy the gate's own summary names; the gate itself is not relaxed and still refuses a genuinely stale or modified payload.
+- Tests: `scripts/tests/selected-tree-refresh.test.mjs` reproduces the measured defect (same version, same canonical aggregate, the previous release's archive), proves the same gate refuses it and then passes after the refresh, and adds the negative control that a modified archive is still refused after a refresh, plus the symlink and owner-data cases.
+- Version carriers: `version`, `skill-version.txt`, `SKILL.md` frontmatter and the regenerated manifest all read 1.0.84.
+
+## v1.0.83: the green-suite release (all 16 failing runtime tests fixed)
+
+In plain English: the runtime carried **16 failing tests** and nobody had looked. Some were real product defects — a decision cell showing `3/9` where the shipped design says a plain count, a verdict line that put an HTML tag between `Verdict:` and the label so the printed string was broken, a capability matcher that could never match a slug to its plan step, and a PDF refusal message that named the wrong missing piece. Others were stale expectations or a test fixture that was an incomplete copy of a real DOM.
+
+- **Product fixes (5 files):**
+  - `public/chamber/chamber-decision.js` — the decision cell now shows the plain count (`3`, `0`), with the share carried by the bar width and the full wording by the screen-reader text, matching the v1.0.28 design line "a bar and count per option".
+  - `src/reports/render.ts` — the summary verdict is plain text, so `Verdict: GO` is contiguous in the print HTML (it was `Verdict:<span…> GO`); the now-unused `.verdict-label` rule is gone.
+  - `src/reports/capability-snapshot.ts` — exact-name matching treats a slug separator as equivalent to a space (`weekly-episode` matches "weekly episode"), so installed capabilities can match a plan step; it is still whole-word and adjacency-only, with no stemming or token overlap.
+  - `src/reports/pdf-renderer.ts`, `src/reports/registry.ts` — the PDF refusal names the renderer that is actually probed (Playwright/Chromium, a Chrome binary, or cupsfilter) instead of only Chrome/CUPS.
+- **Test-side corrections (7 files), none weakening an assertion:** cross-realm arrays imported from `node:vm` are compared after `Array.from`/JSON copy (6 assertions rewritten in place, 0 deleted, 0 skipped); a fake DOM node gains the standard `hasAttribute`; two fixture ids now carry realistic ids; `ctr158`'s fixture plan step actually names the capabilities it claims to match; `landing`'s front-door layer allow-list gains `../reports/`, which the door legitimately imports; `modes-service` pins the current `OLLAMA_PLAN_REQUIRED` recovery text (the old string was superseded when the refusal began recommending OpenRouter).
+- **Proof:** `npm test` 1271 tests, **1266 pass, 0 fail** (5 skipped), exit 0. `tsc --noEmit` clean. No test deleted, no `skip`/`todo` added.
+- Version carriers read 1.0.83.
+
+## v1.0.82: the OpenRouter standing-default release
+
+In plain English: an OpenRouter route still refused to convene unless the caller named one of the client's own models, because a provider that allows many models and names no default was treated as "ambiguous, never guessed". In practice that was a wall between a client and the provider they wanted. OpenRouter now carries a standing default: **DeepSeek Flash, preferring the pinned `1017` variant, otherwise the newest DeepSeek Flash the provider offers.** It is deterministic from the candidate list, it shows in the route's model label, and an explicit `--model` still wins. Nobody is blocked from OpenRouter, and nobody is silently handed a model they did not ask for.
+
+- Route discovery: `providerPolicyDefault()` resolves OpenRouter's standing default instead of refusing `ROUTE_MODEL_AMBIGUOUS`. Other providers keep the refusal — the council still never guesses.
+- Ordering is explicit and testable: the `1017` variant wins when present; otherwise candidates are ranked by parsed numeric version so the newest DeepSeek Flash wins.
+- Instructions: step 7 now says `--route openrouter-configured` needs no model name, and that an explicit `--model` overrides the default.
+- Tests: four cases cover the pinned variant, the newest-fallback, a non-OpenRouter provider, and an OpenRouter allow-list with no DeepSeek Flash at all. `tests/route-discovery.test.ts` 15/15.
+- Version carriers: `version`, `skill-version.txt` and the `SKILL.md` frontmatter read 1.0.82.
+
+## v1.0.81: the "say why, and ask before you answer" release
+
+In plain English: on one client box an explicit "ask the council" never opened a chamber. The front door ran the runtime, the runtime refused, and the refusal arrived on stderr while the door only read stdout, so every real reason became the same empty `CONVENE_REFUSED`. The agent could not tell what was wrong, so it did what a helpful model does: it started answering the question in chat. Two more faults sat underneath — the brief carried the client's question with a stray leading sentence period, and an OpenRouter route could never be named because provider model ids contain a slash the opaque-ID rule forbids.
+
+- Front door: the convene child's refusal is parsed from stderr as well as stdout, so `OLLAMA_PLAN_REQUIRED`, `ROUTE_CHOICE_REQUIRED`, `COUNCIL_PREPARATION_REQUIRED` and the rest reach the agent intact. A regression test pins the stderr case.
+- Brief: `trimQuestion()` strips leading sentence punctuation, so `ask the council. What should…` produces the question, not a fragment of it. A regression test pins it.
+- Model ids: `requested_model_id` accepts a provider's own namespaced id (`vendor/model`). Every other ID field keeps the strict opaque pattern. Previously an OpenRouter route could not be convened by name at all.
+- Asking, not answering: when the route or plan is unknown the instruction is now to ask the client — Ollama $20 or $100 first, then, if there is no Ollama plan, recommend OpenRouter because its advisors run in parallel with no plan cap. `OLLAMA_PLAN_QUESTION`, `OLLAMA_PLAN_ACTION` and the `ROUTE_CHOICE_REQUIRED` recovery all say the same thing.
+- Chamber: a sitting that did not open must never be answered in chat. The old "tell the client the Council is running" fallback is gone; the public chamber URL is the deliverable and a failure reports its typed code in one line.
+- Version carriers: `version`, `skill-version.txt` and the `SKILL.md` frontmatter read 1.0.81.
+- Known pre-existing failure, unchanged by this release: `extensions/council-before-dispatch/test/core.test.mjs` "…" asserts `brief.options` holds the explore option while the code emits none (26 pass / 1 fail before and after these changes).
 
 ## v1.0.80: the manifest-carrier release (version moved so the corrected package can land)
 
@@ -42,12 +126,12 @@ In plain English: the batch that shipped 1.0.75-1.0.77 left six directory-test f
 In plain English: the client's explicit "ask the council" reached the model, the model followed the task-routing policy, and a Command Center card was created instead of a Council sitting. The chamber screen therefore never appeared. The deterministic interceptor that handles the ask before the model turn was shipped inside the skill but no install or update path ever deployed, registered or provisioned it. This release makes that one idempotent step and adds a narrow precedence rule to every place the routing policy is stamped or injected. It is a source package only: no box was written, no gateway restarted, no provider or Telegram call made, and no test suite run in this lane.
 
 - Install path: `wire.sh` now copies the whole declared `extensions/council-before-dispatch` package into `$OPENCLAW_ROOT/extensions`, validates the installed OpenClaw version against the package's own `openclaw.compat` floor, runs the package's `provision.mjs` against this box's trusted config, and writes only the derived entry (`plugins.entries`, `plugins.load.paths`, and an existing `plugins.allow`). It never creates an allowlist, never widens `allowFrom`, and never supplies an operator fallback. Config writes are atomic, JSON-validated and checked with `openclaw config validate`; a rejected candidate is restored byte-for-byte.
-- Real-box binding shape: OpenClaw 2026.10.8 writes `match.peer` as `{kind:"direct"|"group", id}` and omits `match.accountId` on Telegram bindings. `provision.mjs` now reads both the object and the legacy scalar peer, refuses a group/channel as a Council DM, accepts the sole Telegram account when no binding names one, and narrows several direct bindings by the account's own `allowFrom` before refusing. A fixture matching the observed Leanne shape (one account, one direct object peer, no `match.accountId`) derives `accountId=default`, `conversationId=<the direct peer>`, `agentId=remote-rescue`, one sender.
+- Real-box binding shape: OpenClaw 2026.10.8 writes `match.peer` as `{kind:"direct"|"group", id}` and omits `match.accountId` on Telegram bindings. `provision.mjs` now reads both the object and the legacy scalar peer, refuses a group/channel as a Council DM, accepts the sole Telegram account when no binding names one, and narrows several direct bindings by the account's own `allowFrom` before refusing. A fixture matching the observed a client shape (one account, one direct object peer, no `match.accountId`) derives `accountId=default`, `conversationId=<the direct peer>`, `agentId=remote-rescue`, one sender.
 - Fail closed: `PLUGIN_API_UNKNOWN`, `PLUGIN_API_INCOMPATIBLE`, `PLUGIN_BINDING_UNRESOLVED`, `PLUGIN_CONFIG_INVALID` and `PLUGIN_INSTALL_FAILED` are typed `COUNCIL_PLUGIN:` lines. A binding refusal disables any existing entry rather than leaving it on a stale identity. Nothing is enabled on a guess.
 - Provisioning matches the real gateway shape (plugin 1.2.1): OpenClaw 2026.10.8 writes `match.peer` as `{kind:"direct"|"group", id}` and omits `match.accountId` on Telegram bindings. `provision.mjs` normalizes object and scalar peers, counts only direct bindings, accepts the sole Telegram account when no binding names one, and narrows several direct bindings by the account's own `allowFrom`. Two distinct authorized DMs that cannot be narrowed remain a typed `AMBIGUOUS_CONVERSATION`, never a guess; the documented per-box `council-before-dispatch/binding.json` supplies the client DM. Group and channel peers are never a Council conversation.
 - Narrow precedence, in every carrier: an explicit Council ask is not board work and is never routed through `mc-route.sh`. The V4.3 policy, the classifier artifact, the master-orchestrator routing SOP, the `ceo-routing-doctrine` prompt preamble (and its decision-engine-off fallback), the presentation reflex in both stampers, and the skill-intent reflex all carry the same exception. A message that also asks for other work convenes the Council first and routes that work separately.
 - Remote Rescue bootstrap: the template now teaches the same boundary so a new operator-support agent does not reinterpret an explicit ask as a department task.
-- Pointer and process reconciliation (the second confirmed defect): a NOOP build is not a reconciled box. `active.json`, `service.json`, the generated launcher and the LIVE process can disagree even when the release bytes did not change; observed on the Leanne box, `active.json` named `rel-f39b7a232ccc` while `service.json` and the running launchd process still served `rel-1a68d8052f35`, so the old process had no `/report.pdf` route and a completed session had no PDF download. `wire.sh` now reads the live process command, compares it to the active release, re-points the launcher, rewrites `service.json`, restarts the same managed LaunchAgent/pm2 app, prints `COUNCIL_RECONCILE:`, and refuses READY with `SERVICE_RELEASE_MISMATCH` if a healthy `/status` comes from a process that does not exec the active release. The store, environment, identity and model are preserved. `install-runtime.mjs` NOOP now emits `WARN reconcile:` when `service.json` or the launcher disagree, so a NOOP install log can no longer read as fully installed.
+- Pointer and process reconciliation (the second confirmed defect): a NOOP build is not a reconciled box. `active.json`, `service.json`, the generated launcher and the LIVE process can disagree even when the release bytes did not change; observed on the client box, `active.json` named `rel-f39b7a232ccc` while `service.json` and the running launchd process still served `rel-1a68d8052f35`, so the old process had no `/report.pdf` route and a completed session had no PDF download. `wire.sh` now reads the live process command, compares it to the active release, re-points the launcher, rewrites `service.json`, restarts the same managed LaunchAgent/pm2 app, prints `COUNCIL_RECONCILE:`, and refuses READY with `SERVICE_RELEASE_MISMATCH` if a healthy `/status` comes from a process that does not exec the active release. The store, environment, identity and model are preserved. `install-runtime.mjs` NOOP now emits `WARN reconcile:` when `service.json` or the launcher disagree, so a NOOP install log can no longer read as fully installed.
 - Readiness: `verify-council-box.sh` checks the plugin package, registry entry, allow/load wiring, per-box binding against `provision.mjs`, and the loaded registry record. Missing states are `NOT_READY` with `PLUGIN_*` codes; an unavailable loaded-registry probe is `DEGRADED PLUGIN_HOOK_UNVERIFIED`, never a false PASS. Public origin remains its own precise code.
 - Packaging: `build-bundles.mjs` can reuse an unchanged runtime build (`COUNCIL_PACKAGE_REUSE_RUNTIME=1`) instead of recompiling it; the entry gate still hash- and load-checks the exact executable being packaged. The new named contract `tests/CRITICAL-CONTRACT-council-front-door.test.mjs` is created and deliberately not run in this lane.
 - Version carriers: `version`, `skill-version.txt`, `SKILL.md` frontmatter and the regenerated manifest all read 1.0.75.

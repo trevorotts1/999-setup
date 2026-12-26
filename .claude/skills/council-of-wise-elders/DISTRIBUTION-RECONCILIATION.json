@@ -4,10 +4,10 @@
   "canonical_source": {
     "repository": "trevorotts1/openclaw-onboarding",
     "skill_folder": "77-council-of-wise-elders",
-    "source_commit": "7e3ac06ee573d619a92bf7b1b42c22baad498bab",
-    "canonical_aggregate_sha256": "0a02f1b26c96fc6d3d5f3f2979df09ece247e610e34b4fdb3cfab307ef17fc02",
-    "canonical_file_count": 864,
-    "skill_version": "1.0.80"
+    "source_commit": "a1b2078225d18012b971be9551f0da64454ad119",
+    "canonical_aggregate_sha256": "e400527d447d078e1e87e63456c41a37faa88e4ae00e9b3726b473b7f13ffa77",
+    "canonical_file_count": 868,
+    "skill_version": "1.0.94"
   },
   "intentional_distribution_differences": [
     {
@@ -103,8 +103,8 @@
     {
       "kind": "generated_archive_not_vendored",
       "file": "council-of-wise-elders.skill",
-      "archive_sha256": "4d92154255c4a01cd5f0dec08368520d745263abfde2d6110b3b16b1439fee96",
-      "archive_bytes": 82697359,
+      "archive_sha256": "11a40674e894289499b7f9b57bacc6a848e3b2e42867dbb95c40cdc16931ccaa",
+      "archive_bytes": 82697011,
       "rule": "The canonical tree's generated distributable archive is a sibling artifact of the same tree (the canonical hash method excludes it from the tree identity). It is not vendored: the vendored folder is itself the 999 distribution of this tree. Its identity is recorded here and in the vendoring record."
     },
     {

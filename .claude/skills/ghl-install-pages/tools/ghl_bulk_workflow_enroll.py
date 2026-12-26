@@ -169,6 +169,14 @@ _LOCATION_PIT_ENV_NAMES = (
 )
 
 
+def _session():
+    """A requests session that refuses a redirect: a key never follows one (shared-utils/README.md)."""
+    import requests  # local import: never needed by the fixture/selftest tier
+    session = requests.Session()
+    session.max_redirects = 0
+    return session
+
+
 # ---------------------------------------------------------------------------
 # Named errors — the fail-closed / honest-failure vocabulary
 # ---------------------------------------------------------------------------
@@ -303,8 +311,6 @@ class GhlHttpClient:
         self, location_id: str, tag: str, page_limit: int = 100,
         search_after: Optional[str] = None,
     ) -> Dict[str, Any]:
-        import requests  # local import: never needed by the fixture/selftest tier
-
         body: Dict[str, Any] = {
             "locationId": location_id,
             "pageLimit": page_limit,
@@ -312,7 +318,7 @@ class GhlHttpClient:
         }
         if search_after:
             body["searchAfter"] = search_after
-        resp = requests.post(
+        resp = _session().post(
             f"{BASE_URL}/contacts/search", headers=self._headers(), json=body,
             timeout=self.timeout,
         )
@@ -320,9 +326,7 @@ class GhlHttpClient:
         return resp.json()
 
     def get_contact(self, contact_id: str) -> Optional[Dict[str, Any]]:
-        import requests
-
-        resp = requests.get(
+        resp = _session().get(
             f"{BASE_URL}/contacts/{contact_id}", headers=self._headers(),
             timeout=self.timeout,
         )
@@ -334,9 +338,7 @@ class GhlHttpClient:
 
     def enroll_contact_in_workflow(self, contact_id: str, workflow_id: str) -> Dict[str, Any]:
         _require_live_seams()  # live write: refused until the four seams pass
-        import requests
-
-        resp = requests.post(
+        resp = _session().post(
             f"{BASE_URL}/contacts/{contact_id}/workflow/{workflow_id}",
             headers=self._headers(), json={}, timeout=self.timeout,
         )
@@ -349,9 +351,7 @@ class GhlHttpClient:
 
     def delete_contact(self, contact_id: str) -> Dict[str, Any]:
         _require_live_seams()  # live write: refused until the four seams pass
-        import requests
-
-        resp = requests.delete(
+        resp = _session().delete(
             f"{BASE_URL}/contacts/{contact_id}", headers=self._headers(),
             timeout=self.timeout,
         )

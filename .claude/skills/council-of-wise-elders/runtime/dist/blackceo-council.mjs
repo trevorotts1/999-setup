@@ -253,6 +253,10 @@ var MAX_ID_LENGTH = 128;
 function isValidId(value) {
   return typeof value === "string" && value.length >= 1 && value.length <= MAX_ID_LENGTH && ID_PATTERN.test(value) && !value.includes(" ");
 }
+var MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+function isValidModelId(value) {
+  return typeof value === "string" && value.length >= 1 && value.length <= MAX_ID_LENGTH && MODEL_ID_PATTERN.test(value) && !value.includes(" ");
+}
 var SHA256_PATTERN = /^[0-9a-f]{64}$/;
 function isSha256Hex(value) {
   return typeof value === "string" && SHA256_PATTERN.test(value);
@@ -14986,6 +14990,7 @@ var SCHEMA_VERSIONS = {
   endpoint: "wise-elders.endpoint-contract/v1"
 };
 var idSchema = external_exports.string().refine(isValidId, { message: "must be an opaque ID (no names, text, or secrets)" });
+var modelIdSchema = external_exports.string().refine(isValidModelId, { message: "must be a provider model id (no names, text, or secrets)" });
 var sha256Schema = external_exports.string().refine(isSha256Hex, { message: "must be a SHA-256 hex digest" });
 var utcTimestampSchema = external_exports.string().refine(isUtcTimestamp, { message: "must be a UTC ISO 8601 timestamp" });
 var moneySchema = external_exports.strictObject({
@@ -15084,7 +15089,7 @@ var decisionBriefSchema = external_exports.strictObject({
 var modelPolicySchema = external_exports.strictObject({
   selection: external_exports.enum(MODEL_SELECTION_SOURCES),
   route_id: idSchema,
-  requested_model_id: idSchema.nullable(),
+  requested_model_id: modelIdSchema.nullable(),
   reasoning_preference: external_exports.string().min(1).nullable(),
   fallback_policy: external_exports.enum(FALLBACK_POLICIES)
 });
@@ -27802,6 +27807,23 @@ function capabilitySnapshotOf(entry) {
     supportedReasoningLevels: supported
   };
 }
+function providerPolicyDefault(providerId, candidates) {
+  const openRouter = providerId === "openrouter" || providerId.startsWith("openrouter-");
+  if (!openRouter) return null;
+  const flash = candidates.filter((id) => /deepseek/i.test(id) && /flash/i.test(id));
+  if (flash.length === 0) return null;
+  const pinned = flash.find((id) => /(?:^|[^0-9])1017(?:[^0-9]|$)/.test(id));
+  if (pinned) return pinned;
+  const versioned = flash.map((id) => ({ id, nums: (id.match(/\d+(?:\.\d+)*/g) ?? []).map((n) => Number(n)) })).sort((a, b) => {
+    const len = Math.max(a.nums.length, b.nums.length);
+    for (let i = 0; i < len; i += 1) {
+      const diff = (b.nums[i] ?? 0) - (a.nums[i] ?? 0);
+      if (diff !== 0) return diff;
+    }
+    return a.id.localeCompare(b.id);
+  });
+  return versioned[0]?.id ?? null;
+}
 function resolveConfiguredModel(providerId, provider, config2) {
   const listed = providerModelIds(provider);
   const agents = asRecord(config2.agents);
@@ -27845,6 +27867,15 @@ function resolveConfiguredModel(providerId, provider, config2) {
     return { modelId: id, entry: modelEntryOf(provider, id), candidates, failure: null };
   }
   if (allowed.length > 1) {
+    const policyDefault = providerPolicyDefault(providerId, candidates);
+    if (policyDefault !== null) {
+      return {
+        modelId: policyDefault,
+        entry: modelEntryOf(provider, policyDefault),
+        candidates,
+        failure: null
+      };
+    }
     return {
       modelId: null,
       entry: null,
@@ -29424,8 +29455,9 @@ function referencesEntry(proposal, entry) {
 function containsExactPhrase(haystack, needle) {
   const phrase = needle.trim().toLowerCase();
   if (phrase.length < MIN_NAMED_CAPABILITY_CHARS) return false;
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(haystack);
+  const pattern = phrase.split(/[\s_-]+/).filter((part) => part !== "").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s_-]+");
+  if (pattern === "") return false;
+  return new RegExp(`(^|[^a-z0-9])${pattern}([^a-z0-9]|$)`, "i").test(haystack);
 }
 function namedEntryInStep(proposal, entry) {
   const stepText = `${proposal.title} ${proposal.description}`;
@@ -31012,7 +31044,7 @@ var REPORT_FORMATS = [
   "print_html",
   "pdf"
 ];
-var PDF_MISSING_PIECE = "no headless Chrome/Chromium or CUPS PDF filter (cupsfilter) is installed or discoverable on this host; install one, or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
+var PDF_MISSING_PIECE = "no headless renderer is installed or discoverable on this host: install Playwright/Chromium, a Chrome/Chromium binary, or the CUPS PDF filter (cupsfilter), or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
 var REPORT_FORMAT_REGISTRY = {
   record_json: {
     format: "record_json",
@@ -31818,7 +31850,6 @@ p { margin: 0 0 3mm 0; orphans: 3; widows: 3; }
   font-size: 14pt;
   color: var(--gold-text);
 }
-.verdict-label { color: var(--gold-text); font-weight: bold; }
 .report-cover {
   page-break-after: always;
   break-after: page;
@@ -32276,7 +32307,7 @@ function pushSummaryHtml(out, model, fullRecord) {
   );
   out.push("</dl>");
   out.push(
-    `<p class="verdict-line"><span class="verdict-label">Verdict:</span> ${escapeHtml(asString2(verdict.label))}${asStringOrNull(summary.verdict_label_text) === null ? "" : ` \u2014 ${escapeHtml(asString2(summary.verdict_label_text))}`}</p>`
+    `<p class="verdict-line">Verdict: ${escapeHtml(asString2(verdict.label))}${asStringOrNull(summary.verdict_label_text) === null ? "" : ` \u2014 ${escapeHtml(asString2(summary.verdict_label_text))}`}</p>`
   );
   const recommended = asStringOrNull(verdict.recommended_option_id);
   out.push(
@@ -33365,7 +33396,7 @@ import {
 } from "node:fs";
 import { homedir as homedir4, tmpdir as tmpdir2 } from "node:os";
 import { delimiter as delimiter2, join as join10 } from "node:path";
-var PDF_RENDERER_MISSING_PIECE = "no headless Chrome/Chromium or CUPS PDF filter (cupsfilter) is installed or discoverable on this host; install one, or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
+var PDF_RENDERER_MISSING_PIECE = "no headless renderer is installed or discoverable on this host: install Playwright/Chromium, a Chrome/Chromium binary, or the CUPS PDF filter (cupsfilter), or set CHROME_PATH to a Chrome/Chromium binary, then retry the export";
 var MIN_PDF_BYTES = 1e3;
 function whichSync(command, env) {
   const pathVar = env.PATH ?? "";

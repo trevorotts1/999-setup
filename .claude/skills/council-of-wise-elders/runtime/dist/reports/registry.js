@@ -27,7 +27,7 @@ export const REPORT_FORMATS = [
     'print_html',
     'pdf',
 ];
-export const PDF_MISSING_PIECE = 'no headless Chrome/Chromium or CUPS PDF filter (cupsfilter) is installed or discoverable on this host; install one, or set CHROME_PATH to a Chrome/Chromium binary, then retry the export';
+export const PDF_MISSING_PIECE = 'no headless renderer is installed or discoverable on this host: install Playwright/Chromium, a Chrome/Chromium binary, or the CUPS PDF filter (cupsfilter), or set CHROME_PATH to a Chrome/Chromium binary, then retry the export';
 export const REPORT_FORMAT_REGISTRY = {
     record_json: {
         format: 'record_json',
