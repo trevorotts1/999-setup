@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-25T22:53:49Z",
+  "generatedAt": "2026-12-26T05:37:54Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:8fa5387fc03a",
+      "version": "sha256:4c3f9d5c0941",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 282,
-      "sizeBytes": 2557579,
-      "treeSha256": "8fa5387fc03a68e9d6d722f27ef93fb2dde5e0a4070e237f02b68555a83d7b94",
+      "fileCount": 283,
+      "sizeBytes": 2581564,
+      "treeSha256": "4c3f9d5c0941b95ee13b536964a6ae0850e7a0c9e04bb5e18c628983fee348f8",
       "skillMdSha256": null,
       "files": [
         {
@@ -1677,6 +1677,11 @@
           "path": "signature_launch_contract/tests/test_calendar_law.py",
           "sourcePath": "shared-utils/signature_launch_contract/tests/test_calendar_law.py",
           "sha256": "f62e5165db7be42692657a24df3d92089516334e41e74978b36d379226b2ab62"
+        },
+        {
+          "path": "signature_launch_contract/tests/test_callers_real_record.py",
+          "sourcePath": "shared-utils/signature_launch_contract/tests/test_callers_real_record.py",
+          "sha256": "e7ebd36e18c21d948fd6d2f3d448f89cb54d8d9345983a83d269318031c51d60"
         },
         {
           "path": "signature_launch_contract/tests/test_fixtures_buildable.py",

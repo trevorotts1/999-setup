@@ -116,7 +116,10 @@ RUNTIME_TEMPLATES = {
 # Plan timeouts (seconds): prompt write 15m, prompt review 10m, image review
 # 10m, wireframe part render 20m. Generation is bounded by Skill 74's own
 # wait unless --timeout-generation is given.
+# The words of a page have 30m: a real draft and the repairs its checks asked
+# for took 26, and at 15 it was cut off with nothing to review (2026-12-25).
 TIMEOUTS = {
+    ("copy", "work"): 30 * 60,
     ("image-inventory-prompts", "work"): 15 * 60,
     ("image-inventory-prompts", "review"): 10 * 60,
     ("image-generation-qc", "review"): 10 * 60,
@@ -470,6 +473,38 @@ def review_brief_for(stage):
     cls = criteria_class(stage)
     return REVIEW_BRIEFS.get((stage, cls), "generic-reviewer.md")
 
+SHORT_TEXT = 60  # how many characters a short text has at most (the writing desk's SHORT_TEXT, desk.py)
+
+def short_texts_from_manifest(run_dir):
+    """The short texts of the page, from copy/copy-manifest.json, in the list form the writing desk
+    writes for its reviewer (writing/small-texts.md): every string of 60 characters or fewer with a
+    letter, and every button's words. Read on a client's own box, where Skill 86's desk is not there."""
+    try:
+        held = json.loads((Path(run_dir) / "copy" / "copy-manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(held, dict):
+        return []
+    lines = []
+
+    def short(where, value):
+        if isinstance(value, dict):
+            for name, one in value.items():
+                short(f"{where}, {name}", one)
+        elif isinstance(value, list):
+            for one in value:
+                short(where, one)
+        elif isinstance(value, str) and re.search(r"[^\W\d_]", value) and len(value) <= SHORT_TEXT:
+            lines.append(f"- {where}: {value}")
+
+    for button in held.get("ctas") if isinstance(held.get("ctas"), list) else []:
+        if isinstance(button, dict) and isinstance(button.get("label"), str) and button["label"].strip():
+            lines.append(f"- section {button.get('section')}, button: {button['label']}")
+    for section, blocks in (held.get("copy") if isinstance(held.get("copy"), dict) else {}).items():
+        short(f"section {section}", blocks)
+    short("end of the page", held.get("parts"))
+    return lines
+
 
 def build_graph(run_dir, contract, stages):
     """Nodes: id -> dict(kind, stage, item, deps, capability)."""
@@ -692,6 +727,11 @@ class Runner:
             if art:
                 inputs.append(f"- Artifact under review: {art}")
             inputs.append(f"- Scores file to write: {note_file}.scores.json")
+            if stage == "copy":
+                short = short_texts_from_manifest(self.run_dir)
+                if short:
+                    inputs.append("- Short texts of the page, from copy/copy-manifest.json, "
+                                  "each read by itself:\n" + "\n".join("  " + line for line in short))
             outputs = [f"{note_file}.scores.json"]
             validators = ["scripts/write_review.py (executed by the runner "
                           "with your session id)"]
@@ -761,8 +801,10 @@ class Runner:
         argv = fill_command(cmd, values)
         started = self.clock.now()
         try:
+            # The worker is told how long it has, so it asks for no repair that cannot end in time.
             proc = subprocess.run(argv, text=True, capture_output=True,
-                                  timeout=timeout_s, cwd=str(self.run_dir))
+                                  timeout=timeout_s, cwd=str(self.run_dir),
+                                  env={**os.environ, "SKILL71_WORKER_SECONDS": str(timeout_s or "")})
             out = proc.stdout or ""
             session = None
             for line in out.splitlines():
@@ -1099,7 +1141,12 @@ class Runner:
             self.save_state()
             return
         attempt = len(ns["attempts"]) + 1
-        brief_path, note_file = self.render_brief(node, attempt=attempt)
+        earlier = ns.pop("refused_review", None)  # what this reviewer gave, when only its paper was refused
+        brief_path, note_file = self.render_brief(
+            node, attempt=attempt, extra_context=ns.pop("retry_context", ""))
+        scores_path = Path(str(note_file) + ".scores.json")
+        if earlier:
+            scores_path.unlink(missing_ok=True)  # the refused paper is never read a second time
         ns["status"] = "running"
         self.save_state()
         result = self.spawn_worker(node, brief_path, note_file,
@@ -1110,7 +1157,6 @@ class Runner:
                                "started_at": now_iso()})
         ns["session_id"] = result["session"]
         ns["assignment"]["session_id"] = result["session"]
-        scores_path = Path(str(note_file) + ".scores.json")
         if result["exit"] != 0 or not scores_path.exists():
             if attempt >= 2:
                 self.block_node(nid, node,
@@ -1122,12 +1168,20 @@ class Runner:
             return
         try:
             scores = json.loads(scores_path.read_text(encoding="utf-8"))
+            criteria, verdict = scores.get("criteria") or {}, scores.get("verdict")
+            marks = [verdict, {name: one["score"] for name, one in criteria.items()}]
         except Exception:
+            if earlier is None:
+                self.ask_review_again(ns, "the scores file is not valid JSON of the asked shape")
+                return
             self.block_node(nid, node, "review scores file is not valid JSON",
                             f"escalation: review lane for {nid}")
             return
-        criteria = scores.get("criteria") or {}
-        verdict = scores.get("verdict")
+        if earlier and earlier["marks"] not in (None, marks):
+            self.block_node(nid, node,
+                            "the reviewer changed its marks when it was asked only for its paper; "
+                            + earlier["refused"], f"escalation: review stamping failed for {nid}")
+            return
         artifact_rel = (expected_item_artifact(self.contract, stage, item)
                         if item != "stage" else None)
         env = {k: v for k, v in os.environ.items()
@@ -1147,6 +1201,9 @@ class Runner:
                     scores.get("defects") or "review verdict fail; see scores file"]
         proc = subprocess.run(cmd, text=True, capture_output=True, env=env)
         if proc.returncode != 0:
+            if earlier is None:
+                self.ask_review_again(ns, (proc.stdout + proc.stderr).strip()[:1000], scores, marks)
+                return
             self.block_node(nid, node,
                             "write_review.py refused the review: "
                             + (proc.stdout + proc.stderr).strip()[:300],
@@ -1191,6 +1248,17 @@ class Runner:
                                 f"escalation: gate refusal for {nid}")
                 return
             self.log("item_closed", node=nid)
+        self.save_state()
+
+    def ask_review_again(self, ns, refused, scores=None, marks=None):
+        """The review's paper was refused, not the item: the same reviewer writes it once more, told why."""
+        ns["status"] = "pending"
+        ns["refused_review"] = {"marks": marks, "refused": refused[:300]}
+        ns["retry_context"] = (
+            "\n## Retry context (failure class: validation, review paper)\n\n"
+            f"Your scores file was refused:\n{refused}\n"
+            + (f"\nWhat you gave:\n{json.dumps(scores, ensure_ascii=False)}\n\nEvery score and the verdict stand: write the "
+               "same ones again and change only what was refused.\n" if scores else ""))
         self.save_state()
 
     def execute_stageclose(self, nid, node):
