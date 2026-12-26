@@ -246,7 +246,9 @@ def _is_test(rel):
 def _code_files(tree, exts):
     found = []
     for dirpath, dirnames, filenames in os.walk(tree):
-        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
+        # A nested checkout (helper-pin-guard puts openclaw-onboarding at the root) is another repository's tree.
+        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS
+                       and not os.path.exists(os.path.join(dirpath, d, ".git"))]
         for name in filenames:
             if not name.endswith(exts):
                 continue
@@ -337,6 +339,11 @@ class NoNewKeyedSender(unittest.TestCase):
                 handle.write('curl -L -H "Authorization: Bearer x" "$url"\n')
             with open(os.path.join(tree, "safe_opener.py"), "w", encoding="utf-8") as handle:
                 handle.write('def _safe_http():\n    return urllib.request.urlopen(request, *args, **kwargs)\n\n_open_keyed = _safe_http().open_keyed\n')
+            # a nested checkout (CI's openclaw-onboarding) is another repository, never scanned
+            nested = os.path.join(tree, "other-repo")
+            os.makedirs(os.path.join(nested, ".git"))
+            with open(os.path.join(nested, "sender.py"), "w", encoding="utf-8") as handle:
+                handle.write('import urllib.request\nurllib.request.urlopen(url)\n')
             hits = sender_hits(tree)
             self.assertEqual({("new_sender.py", "urlopen"), ("new_page.js", "fetch"), ("new_download.sh", "curl_redirect")},
                              {(path, kind) for path, kind, _ in hits})

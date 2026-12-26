@@ -17,8 +17,12 @@ wait_for() { local n=0; while [ ! -s "$1" ] && [ $n -lt 100 ]; do sleep 0.1; n=$
 export GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
 
 python3 -I - "$T" >/dev/null 2>&1 <<'PY' &
-import base64, http.server, os, sys, threading
+import base64, http.server, os, socketserver, sys, threading
 out = sys.argv[1]
+class Server(http.server.HTTPServer):
+    def server_bind(self):                         # HTTPServer looks its own name up; no lookups here
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 class Second(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _go(self):
@@ -27,14 +31,14 @@ class Second(http.server.BaseHTTPRequestHandler):
         self.send_response(401); self.send_header("WWW-Authenticate", 'Basic realm="second"')
         self.send_header("Content-Length", "0"); self.end_headers()
     do_GET = do_POST = _go
-second = http.server.HTTPServer(("127.0.0.1", 0), Second)
+second = Server(("127.0.0.1", 0), Second)
 class First(Second):
     def _go(self):
         self.send_response(302); self.send_header("Location", "http://127.0.0.1:%d%s" % (second.server_address[1], self.path))
         self.send_header("Content-Length", "0"); self.end_headers()
     do_GET = do_POST = _go
 threading.Thread(target=second.serve_forever, daemon=True).start()
-first = http.server.HTTPServer(("127.0.0.1", 0), First)
+first = Server(("127.0.0.1", 0), First)
 open(out + "/tmp", "w").write(str(first.server_address[1])); os.rename(out + "/tmp", out + "/first.port")
 first.serve_forever()
 PY
