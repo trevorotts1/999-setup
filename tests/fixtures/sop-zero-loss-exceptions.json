@@ -158,7 +158,11 @@
     {
       "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
       "line_sha256": "445abc3a089646da8b0f1a2426e438104549fffee71fffb96ba95b00d2c5e4af",
-      "reason": "adapter parenthetical re-wrapped and extended on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers adapters/claude-nine/SKILL.md lines 10-15): old sentence retained verbatim plus 'One skill folder per host carries the plugin file: signature-presentation.' per Presentation-Dept.spec.md R39 lines 422-423; absent as a standalone line in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+      "reason": "adapter parenthetical re-wrapped and extended on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers adapters/claude-nine/SKILL.md lines 10-15): old sentence retained verbatim plus 'One skill folder per host carries the plugin file: signature-presentation.' per Presentation-Dept.spec.md R39 lines 422-423; absent as a standalone line in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "580a885f2f08ba3bfa576cbc63002ad1ec92b9f232a7402260882b17c79b7093",
+      "reason": "version stamp bumped v2.1.17 -> v2.1.18 by pins-follow presentation resync to onboarding <sha>; stamp line replaced, not lost SOP content (same form as existing v2.1.13 -> v2.1.15 and v2.1.15 -> v2.1.16 exceptions)"
     }
   ]
 }
