@@ -7,11 +7,16 @@ confirmed answers one of them, and a question with no answer is asked: nothing i
 """
 from __future__ import annotations
 
+import importlib.util
 import re
+from pathlib import Path
 
 # the fewest and the most pictures of the owner's that a layout shows, by copy form and the owner's look; tests/PAGEWRITER holds these equal to the ten
 # layouts. The page gets a layout with room for what was sent (desk.py), so only fewer than the fewest hold it back; the most is advice
 PICTURES = {"standard": {"A": (9, 10), "B": (12, 13), "C": (12, 13)}, "long-form": {"A": (9, 13), "B": (12, 15), "C": (12, 15)}}
+# Skill 71's own design library: the art direction and the layouts its page will get (shared-utils beside this skill; it is in the app's pack too)
+DESIGN = Path(__file__).resolve().parents[3].parent / "shared-utils" / "signature_launch" / "design"
+_DESIGN = None
 FEWEST_PICTURES = 9  # the look marks a page down that shows one picture twice, and no layout has fewer places; tests/PAGEWRITER holds this equal too
 FEWEST_DELIVERABLES = 5  # Section 7 of both copy specs lists 5 to 10 of them; tests/PAGEWRITER holds this equal to theirs
 
@@ -31,6 +36,12 @@ SALES_QUESTIONS = (
     ("price", "What is the price? Give one amount, like $97. A $ alone means US dollars."),
     ("checkout_url", "What is the web address of the checkout page where people pay?"),
     ("checkout_price", "What price does that checkout page show?"),
+)
+# A sign-up page's popup says what happens with the email and phone its form asks for, and how what the owner offers
+# arrives. Only the owner can tell that: it is asked before the words are written, and the popup says only what was told.
+FORM_QUESTIONS = (
+    ("form_reassurance", "When someone fills in your sign-up form, what should the form tell them: what you do with the email and phone they "
+                         "give, and how they get what they asked for? Write one plain sentence in your own words."),
 )
 OPTIONAL_QUESTIONS = (
     ("promise", "What do you promise people, in one sentence? It stands on the page in your own words, so save it word for word."),
@@ -55,14 +66,78 @@ NO_PROOF = ("none yet", "none", "no", "n a", "not applicable", "nothing")
 # colors of the brand is not asked for the logo's, and the logo's colors are the page's when no other brand colors were given
 OTHER_NAMES = {"audience": ("audience_profile",), "brand_colors": ("brand_colour", "logo_colors"), "logo_colors": ("brand_colors", "brand_colour"),
                "voice": ("tone_of_writing",)}
+OPTIONAL_ANSWERS = frozenset(name for name, _ in OPTIONAL_QUESTIONS)
+# needed answers of the page and the offer; terms and start_date are not here: their own questions say "say none"
+REQUIRED_ANSWERS = frozenset(name for name, _ in QUESTIONS + SALES_QUESTIONS) | {"page_pictures", "offer_name", "primary_action", "quality_outcome"}
+
+
+def clears(name, value):
+    """True when the owner's word takes an optional answer out: "none", for an optional question only."""
+    return name in OPTIONAL_ANSWERS and isinstance(value, str) and value.strip(" .!").casefold() == "none"
+
+
+def refuses_clear(name, value):
+    """True when the owner said "none" to a required question: it stays required and is not taken out."""
+    return name in REQUIRED_ANSWERS and isinstance(value, str) and value.strip(" .!").casefold() == "none"
+
+
+def _look_of(known):
+    """The owner's look as A, B or C, from their own answer; None when no look is recorded yet."""
+    said = (known.get("design_style") or "").strip().lower()
+    found = re.match(r"\(?([abc])\b", said) or re.search(r"\b(block|circle|hybrid)\b", said)
+    return found and {"block": "A", "circle": "B", "hybrid": "C"}.get(found[1], found[1].upper())
+
+
+def _design():
+    """Skill 71's own design library (art directions and layouts), loaded by path; None when it is not beside this skill."""
+    global _DESIGN
+    if _DESIGN is None:
+        path = DESIGN / "assemble.py"
+        if not path.is_file():
+            _DESIGN = False
+        else:
+            try:
+                spec = importlib.util.spec_from_file_location("ufa_writing_design", path)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                _DESIGN = module
+            except (OSError, ImportError, ValueError):
+                _DESIGN = False
+    return _DESIGN or None
+
+
+def _picked_places(known, look, form):
+    """(fewest, most) of the layouts that suit the owner's look and the art direction their answers pick; None when
+    the look or the form is not known yet or the design library is not on this machine."""
+    design = _design() if look and form in PICTURES else None
+    if design is None:
+        return None
+    try:
+        direction = design.art_direction.choose(
+            {}, {"design_style": look, "answers": {name: {"value": value, "status": "provided"} for name, value in known.items()}})[0]
+        layouts = [one for one in design.recipes.load()["layouts"]
+                   if look in one["suits_styles"] and direction["id"] in one["art_directions"]]
+    except (KeyError, TypeError, ValueError):
+        return None
+    counts = []
+    for layout in layouts:
+        places = 0
+        for row in layout["forms"][form]:
+            slots = design.GROUPS[design.GROUP_OF[row["block"]]].BLOCKS[row["block"]]["pictures"]
+            places += sum(3 if rule.get("per_entry") else 1 for rule in slots.values()
+                          if rule["treatment"] != "band-light-field" and (rule["required"] or rule["treatment"] == row.get("treatment")))
+        counts.append(places)
+    return (min(counts), max(counts)) if counts else None
 
 
 def picture_places(known, form):
-    """(the fewest pictures any layout this page can get shows, the most), of both copy forms while the page's kind is not known (`form` None)."""
-    look = re.match(r"\(?([abc])\b", said := (known.get("design_style") or "").strip().lower()) or re.search(r"\b(block|circle|hybrid)\b", said)
-    look = look and {"block": "A", "circle": "B", "hybrid": "C"}.get(look[1], look[1].upper())
+    """(the fewest pictures any layout this page can get shows, the most), of both copy forms while the page's kind is not known (`form` None).
+    The fewest is raised to what the layouts of the art direction the owner's answers pick need, when that is more."""
+    look = _look_of(known)
     counts = [count for one in ([form] if form else PICTURES) for name, count in PICTURES[one].items() if look in (None, name)]
-    return min(fewest for fewest, _ in counts), max(most for _, most in counts)
+    fewest, most = min(fewest for fewest, _ in counts), max(most for _, most in counts)
+    picked = _picked_places(known, look, form or "long-form")  # no page kind chosen yet is the sign-up page, whose copy is long-form (skill71_kind)
+    return (max(fewest, picked[0]) if picked else fewest), most
 
 
 def picture_question(form, known={}):
@@ -95,7 +170,7 @@ def answers(offer_body):
     for fact in (offer_body or {}).get("facts") or []:
         if fact.get("state") == "confirmed" and str(fact.get("value") or "").strip():  # a brand has one fact for each of its colours
             said[fact["name"]] = ", ".join([*filter(None, [said.get(fact["name"])]), fact["value"].strip()])
-    asked = [name for name, _ in QUESTIONS + SALES_QUESTIONS + OPTIONAL_QUESTIONS] + ["page_pictures"]
+    asked = [name for name, _ in QUESTIONS + SALES_QUESTIONS + FORM_QUESTIONS + OPTIONAL_QUESTIONS] + ["page_pictures"]
     found = {name: next((said[one] for one in (name, *OTHER_NAMES.get(name, ())) if one in said), None) for name in asked}
     return {name: value for name, value in found.items() if value}
 
@@ -139,7 +214,8 @@ def consent_line(fields):
 
 def missing(known, page_kind, form):
     """The questions the owner still has to answer. With no kind chosen yet (`page_kind` None) a sales page's own are named as such."""
-    wanted = QUESTIONS + (SALES_QUESTIONS if page_kind == "sales" else ()) + (picture_question(page_kind and form, known),)
+    wanted = QUESTIONS + (SALES_QUESTIONS if page_kind == "sales" else ()) + (FORM_QUESTIONS if page_kind == "opt_in" else ()) + (
+        picture_question(page_kind and form, known),)
     few = _too_few(known, page_kind and form)
     left = [{"name": name, "question": few.get(name, "") + text} for name, text in wanted if name not in known or name in few]
     if not left:
