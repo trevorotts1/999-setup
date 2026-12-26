@@ -15,11 +15,20 @@ Two claims:
   3. the department map kind (23-c): a map that names a retired pick-up job is
      behind even when onboarding carries no checkout, and the same map with the
      name gone is not named by the retired-name check.
+  4. bump order (PR 673): a vendoring step moves bytes in a bundled skill and
+     in a helper the Skill 86 pack needs AFTER the status snapshot taken at the
+     top of --bump. --bump must still leave bundle-digests and pack-manifest
+     matching the tree it wrote, and its own check must exit clean; --mint
+     must leave --check at 0. Real repo files in a temp copy, PINS_ONBOARDING
+     read only, no network.
 """
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "pins-follow.py")
@@ -78,6 +87,7 @@ def main():
     print("PASS pins-follow discriminates (behind on a newer stamp, current when restored)")
     department_map_rule()
     presentation_bytes_rule()
+    bump_order_rule()
 
 
 def department_map_rule():
@@ -143,6 +153,116 @@ def presentation_bytes_rule():
         with open(vendored, "w", encoding="utf-8") as handle:
             handle.write(text)
     print("PASS presentation-vendoring: record-only move is current, one changed byte is behind")
+
+
+def _git(onb, *args):
+    return subprocess.run(["git", "-C", onb, *args], capture_output=True, text=True)
+
+
+def _copy_onboarding(onb, onb_src, nine):
+    """Small onboarding checkout from a real one (read only) plus this repo's
+    vendored helper trees, so every helper pin equals its onboarding source."""
+    os.makedirs(onb, exist_ok=True)
+    for rel in ("51-signature-presentation",
+                os.path.join("23-ai-workforce-blueprint", "templates", "role-library", "presentations"),
+                os.path.join("universal-sops", "presentation-design-system"),
+                os.path.join("universal-sops", "presentation-image-library"),
+                os.path.join("universal-sops", "presentation-slide-craft")):
+        shutil.copytree(os.path.join(onb_src, rel), os.path.join(onb, rel), symlinks=False,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for rel in (os.path.join("scripts", "sync_presentations_to_999.py"),
+                os.path.join("23-ai-workforce-blueprint", "skill-department-map.json")):
+        dst = os.path.join(onb, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(onb_src, rel), dst)
+    with open(os.path.join(nine, "installer-registration", "helper-dependencies.json"), encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    helpers = os.path.join(nine, "installer-registration", "helpers")
+    for helper in manifest["helpers"]:
+        base = os.path.join(helpers, helper["name"])
+        if helper.get("kind") == "files":
+            for entry in helper.get("files") or []:
+                rel = entry["sourcePath"].split("openclaw-onboarding/", 1)[-1]
+                dst = os.path.join(onb, rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(os.path.join(base, entry["path"]), dst)
+        else:
+            rel = helper["sourcePath"].split("openclaw-onboarding/", 1)[-1]
+            shutil.copytree(base, os.path.join(onb, rel), symlinks=False,
+                            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+
+def bump_order_rule():
+    """PR 673: --bump revendors after its snapshot, so bundle-digests and the
+    Skill 86 pack manifest were left stale and --mint pinned the stale digest."""
+    onb_src = os.environ.get("PINS_ONBOARDING")
+    if not onb_src or not os.path.isdir(onb_src):
+        print("SKIP bump order rule (set PINS_ONBOARDING to an onboarding checkout)")
+        return
+    tmp = tempfile.mkdtemp(prefix="pins-follow-order-")
+    try:
+        nine = os.path.join(tmp, "999")
+        shutil.copytree(ROOT, nine, symlinks=True,
+                        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+        onb = os.path.join(tmp, "onboarding")
+        _copy_onboarding(onb, onb_src, nine)
+        ident = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
+        for args in (("init", "-q"), ("add", "-A"), (*ident, "commit", "-q", "-m", "onboarding baseline")):
+            done = _git(onb, *args)
+            assert done.returncode == 0, done.stderr
+        head1 = _git(onb, "rev-parse", "HEAD").stdout.strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", head1), head1
+
+        script = os.path.join(nine, "scripts", "pins-follow.py")
+
+        def run9(*args):
+            return subprocess.run([sys.executable, "-I", "-B", script, *args],
+                                  capture_output=True, text=True, cwd=nine)
+
+        # Baseline: the presentations vendored from this onboarding commit, then
+        # the tree's own records. The checkout is then moved by one byte of
+        # shared-utils, which both helper-deps and the presentation sync carry.
+        sync = subprocess.run([sys.executable, "-I", os.path.join(onb, "scripts", "sync_presentations_to_999.py"),
+                               "--onb-root", onb, "--nine-root", nine, "--source-commit", head1],
+                              capture_output=True, text=True)
+        assert sync.returncode == 0, sync.stdout + sync.stderr
+        write = subprocess.run([sys.executable, "-I", "-B", os.path.join(nine, "installer-registration",
+                                                                          "bundle_adapter.py"),
+                                "--root", nine, "--write-digests"], capture_output=True, text=True)
+        assert write.returncode == 0, write.stdout + write.stderr
+        base_pin = run9("--mint", "--commit", "0" * 40)
+        assert base_pin.returncode == 0, base_pin.stdout + base_pin.stderr
+        before = run9("--check", "--onboarding", onb, "--ref", "HEAD")
+        assert "KIND bundle-digests status=current" in before.stdout, before.stdout
+        assert "KIND presentation-vendoring status=current" in before.stdout, before.stdout
+
+        victim = os.path.join(onb, "shared-utils", "kie_prompt_enforcer.py")
+        assert os.path.isfile(victim), victim
+        with open(victim, "ab") as handle:
+            handle.write(b"\n# onboarding moved shared-utils\n")
+        for args in (("add", "-A"), (*ident, "commit", "-q", "-m", "onboarding moved shared-utils")):
+            done = _git(onb, *args)
+            assert done.returncode == 0, done.stderr
+        moved = run9("--check", "--onboarding", onb, "--ref", "HEAD")
+        assert moved.returncode == 10 and "KIND helper-deps status=behind" in moved.stdout, moved.stdout
+
+        bumped = run9("--bump", "--onboarding", onb, "--ref", "HEAD")
+        assert bumped.returncode == 0, "bump must end clean:\n" + bumped.stdout + bumped.stderr
+        pack = subprocess.run([sys.executable, "-I", "-B", os.path.join(
+            nine, ".claude", "skills", "ultimate-funnel-ai", "standalone", "pack.py"), "check"],
+            capture_output=True, text=True)
+        assert pack.returncode == 0, "bump left the Skill 86 pack manifest stale:\n" + pack.stdout
+        after = run9("--check", "--onboarding", onb, "--ref", "HEAD")
+        for kind in ("bundle-digests", "bundled-components", "helper-deps",
+                     "presentation-vendoring", "department-map"):
+            assert f"KIND {kind} status=current" in after.stdout, after.stdout
+        minted = run9("--mint", "--commit", "1" * 40)
+        assert minted.returncode == 0, minted.stdout + minted.stderr
+        final = run9("--check", "--onboarding", onb, "--ref", "HEAD")
+        assert final.returncode == 0 and "RESULT current" in final.stdout, final.stdout
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("PASS bump order: vendoring, pack manifest and digests land current; --bump exits clean")
 
 
 if __name__ == "__main__":

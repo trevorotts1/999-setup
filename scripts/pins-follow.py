@@ -24,12 +24,16 @@ Modes:
             Exit 0 current / 10 behind / 2 undetermined (an input could not
             be read; undetermined is never reported as current).
   --bump    content half: re-vendor stale helper trees from the onboarding
-            checkout, repin, recompute the bundle digests, sync the component
-            versions. Never touches the release pin (see --mint).
+            checkout, repin, rebuild the Skill 86 pack manifest when a helper
+            it needs moved, then recompute the bundle digests and sync the
+            component versions from the tree as it now stands. Never touches
+            the release pin (see --mint). Ends with its own check: a kind still
+            behind exits non-zero so the workflow opens no pull request.
   --mint    pin half: write CONTROL/release-pin.json naming --commit.
             Run it after --bump's commit exists, so tested_commit is a real
             commit whose skill content equals this tree (the pin file itself
-            is not covered by any digest).
+            is not covered by any digest). Ends with its own check; red exits
+            non-zero so no pull request opens.
   --table   the markdown pin-kind table (PR body).
 
 stdlib only; no network. The helper "newest" is read from a local checkout of
@@ -54,6 +58,7 @@ REGISTRY = "CONTROL/bundled-skills.txt"
 PIN = "CONTROL/release-pin.json"
 DIGESTS = "CONTROL/bundle-digests.json"
 COMPONENTS = "CONTROL/bundled-components.json"
+PACK = ".claude/skills/ultimate-funnel-ai/standalone/pack.py"
 
 RC_CURRENT, RC_BEHIND, RC_UNDETERMINED = 0, 10, 2
 
@@ -471,8 +476,56 @@ def revendor(onb, ref):
     return changes
 
 
+def pack_manifest_problems():
+    """What the Skill 86 standalone pack's own check says differs from its manifest."""
+    if not (ROOT / PACK).is_file():
+        return []
+    return load_module(PACK, "pins_follow_pack").problems()
+
+
+def rebuild_pack_manifest():
+    """Rebuild pack-manifest.json with pack.py's own builder (engine block kept)
+    when a vendored helper the pack needs moved. None when already current."""
+    pack = load_module(PACK, "pins_follow_pack")
+    if not pack.problems():
+        return None
+    data = pack.build()
+    text = json.dumps(data, indent=1) + "\n"
+    if text == pack.MANIFEST.read_text(encoding="utf-8"):
+        return None
+    pack.MANIFEST.write_text(text, encoding="utf-8")
+    return (f"BUMP pack-manifest: {pack.MANIFEST.name} rebuilt by pack.py build "
+            f"({len(data['files'])} files, {len(data['needs'])} skills beside them)")
+
+
+ONBOARDING_KINDS = ("helper-deps", "presentation-vendoring", "department-map")
+
+
+def red_lines(onb, ref, ignore=()):
+    """What is still not current after a write: every covered kind that is behind
+    (or undetermined), plus the Skill 86 pack check. --bump and --mint call this
+    so a red result exits non-zero before the workflow opens a pull request.
+    An onboarding kind is skipped only when no onboarding checkout was given."""
+    red = []
+    for kind, status, _pinned, _newest, details in compare(onb, ref):
+        if kind in ignore or status == "current":
+            continue
+        if onb is None and kind in ONBOARDING_KINDS and status == "undetermined":
+            continue
+        why = "; ".join(details[:4]) or "no detail"
+        red.append(f"SELF-CHECK RED: KIND {kind} status={status}: {why}")
+    for problem in pack_manifest_problems()[:8]:
+        red.append(f"SELF-CHECK RED: pack-manifest: {problem}")
+    return red
+
+
 def bump(onb, ref):
-    """Content half of the bump. Returns report lines."""
+    """Content half of the bump. Returns (report lines, exit code).
+
+    Order matters: every vendoring step runs first, then the Skill 86 pack
+    manifest, then the digest record and component versions read from the tree
+    as it now stands. The status snapshot at the top decides only which
+    vendoring steps are needed; it never decides what gets rewritten."""
     report = []
     rows = {kind: status for kind, status, _p, _n, _d in compare(onb, ref)}
     if rows.get("helper-deps") == "behind":
@@ -499,29 +552,37 @@ def bump(onb, ref):
                       f"({result.stdout.strip().splitlines()[0] if result.stdout.strip() else 'no copy output'})")
         if result.returncode != 0:
             report.append("  REFUSED: " + (result.stderr or result.stdout).strip()[-400:])
-    if rows.get("bundle-digests") == "behind":
-        subprocess.run([sys.executable, "-I", "-B", str(ROOT / ADAPTER), "--write-digests"],
-                       cwd=str(ROOT), check=True)
+    # The vendoring above moved bytes in a bundled skill (the presentation
+    # re-stamp copies shared-utils in) and in helpers the Skill 86 pack needs.
+    pack_line = rebuild_pack_manifest()
+    if pack_line:
+        report.append(pack_line)
+    # Recompute the record and the component versions from the tree as it now
+    # stands. bundle_adapter --write-digests is deterministic and writes the
+    # same bytes when nothing moved, so this runs every bump: --mint reads only
+    # this record, and it is what the PR's helper-pins check hashes against.
+    ba, bundle = snapshot()
+    dig_path = ROOT / DIGESTS
+    dig_before = dig_path.read_bytes() if dig_path.is_file() else b""
+    ba.write_digest_record(bundle)
+    if dig_path.read_bytes() != dig_before:
         report.append("BUMP bundle-digests: CONTROL/bundle-digests.json recomputed by bundle_adapter --write-digests")
-    if rows.get("bundled-components") == "behind":
-        _, bundle = snapshot()
-        comp = jload(COMPONENTS)
-        moved = []
-        for skill in bundle.skills:
-            entries = comp.get("components", {}).get(skill.name)
-            if entries and entries[0].get("version") != skill.version:
-                moved.append(f"{skill.name} {entries[0].get('version')} -> {skill.version}")
-                entries[0]["version"] = skill.version
-        if moved:
-            write_json(COMPONENTS, comp)
-            report.append(f"BUMP bundled-components: {len(moved)} version(s) synced to the tree")
-            report.extend("  " + line for line in moved)
+    comp = jload(COMPONENTS)
+    moved = []
+    for skill in bundle.skills:
+        entries = comp.get("components", {}).get(skill.name)
+        if entries and entries[0].get("version") != skill.version:
+            moved.append(f"{skill.name} {entries[0].get('version')} -> {skill.version}")
+            entries[0]["version"] = skill.version
+    if moved:
+        write_json(COMPONENTS, comp)
+        report.append(f"BUMP bundled-components: {len(moved)} version(s) synced to the tree")
+        report.extend("  " + line for line in moved)
     # README carries the version of the skills check-docs-fresh.sh names, so a
     # moved stamp there has to move here too or the PR is born red.
     readme = ROOT / "README.md"
     if readme.is_file():
         text = readme.read_text(encoding="utf-8")
-        _, bundle = snapshot()
         by_name = {s.name: s.version for s in bundle.skills}
         moved = []
         for name in ("spec-protocol", "nine-router-setup", "kaizen", "eli5", "bro",
@@ -538,10 +599,18 @@ def bump(onb, ref):
             readme.write_text(text, encoding="utf-8")
             report.append(f"BUMP README: {len(moved)} stamp(s) follow the tree (keeps check-docs-fresh green)")
             report.extend("  " + line for line in moved)
-    return report
+    # Self-check: release-pin is the one kind left behind (--mint writes it
+    # next); every other covered kind and the pack must now be current. Red
+    # exits non-zero: the workflow's bump step fails and no pull request opens.
+    red = red_lines(onb, ref, ignore=("release-pin",))
+    if red:
+        report.append("SELF-CHECK RED after bump — no pull request:")
+        report.extend("  " + line for line in red)
+        return report, 1
+    return report, 0
 
 
-def mint(commit):
+def mint(commit, onb=None, ref="origin/main"):
     pin = jload(PIN)
     dig = jload(DIGESTS)
     skills = {}
@@ -563,6 +632,14 @@ def mint(commit):
     pin["pin_id"] = "n999-%s-%s" % (time.strftime("%Y-%m-%d", time.gmtime()), commit[:7])
     write_json(PIN, pin)
     print(f"BUMP release-pin: re-minted at {commit[:12]} ({len(skills)} skills) pin_id={pin['pin_id']}")
+    # Self-check: the pin just written must name the tree, and the pack check
+    # must be clean (the onboarding kinds were checked by --bump). Red exits
+    # non-zero so the workflow stops before its pull-request step.
+    red = red_lines(onb, ref)
+    if red:
+        print("SELF-CHECK RED after mint — no pull request:")
+        print("\n".join("  " + line for line in red))
+        return 1
     return 0
 
 
@@ -603,11 +680,12 @@ def main(argv=None):
         return 1 if diverged else 0
     if args.mint:
         return mint(args.commit or subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                                                  capture_output=True, text=True, check=True).stdout.strip())
+                                                  capture_output=True, text=True, check=True).stdout.strip(),
+                    args.onboarding, args.ref)
     if args.bump:
-        report = bump(args.onboarding, args.ref)
+        report, rc = bump(args.onboarding, args.ref)
         print("\n".join(report) if report else "nothing to bump")
-        return 0 if report else 1
+        return rc if rc else (0 if report else 1)
 
     rows = compare(args.onboarding, args.ref)
     for kind, status, pinned, newest, details in rows:
