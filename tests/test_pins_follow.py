@@ -202,8 +202,18 @@ def bump_order_rule():
     tmp = tempfile.mkdtemp(prefix="pins-follow-order-")
     try:
         nine = os.path.join(tmp, "999")
-        shutil.copytree(ROOT, nine, symlinks=True,
-                        ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+        # CI checks the onboarding repository out INSIDE this workspace
+        # (PINS_ONBOARDING=openclaw-onboarding): never copy it into the temp tree.
+        inside = os.path.relpath(os.path.realpath(onb_src), os.path.realpath(ROOT))
+        nested = [inside.split(os.sep)[0]] if not inside.startswith("..") else []
+
+        def _skip(directory, names):
+            out = [n for n in names if n in (".git", "__pycache__") or n.endswith(".pyc")]
+            if nested and os.path.realpath(directory) == os.path.realpath(ROOT):
+                out += [n for n in names if n in nested]
+            return out
+
+        shutil.copytree(ROOT, nine, symlinks=True, ignore=_skip)
         onb = os.path.join(tmp, "onboarding")
         _copy_onboarding(onb, onb_src, nine)
         ident = ("-c", "user.name=test", "-c", "user.email=test@example.invalid")
