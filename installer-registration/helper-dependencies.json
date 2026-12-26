@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-26T07:18:23Z",
+  "generatedAt": "2026-12-26T08:06:45Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:bf36c7d8b6d2",
+      "version": "sha256:a0fcfd854f26",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 282,
-      "sizeBytes": 2560373,
-      "treeSha256": "bf36c7d8b6d2e8743b383b6874fb488f4bc408bcca7b1d21d410bb5de1b0de6a",
+      "fileCount": 296,
+      "sizeBytes": 3015545,
+      "treeSha256": "a0fcfd854f260ced56109293013acd0ac6f63e4b897d8deeac4df04cef2d63cf",
       "skillMdSha256": null,
       "files": [
         {
@@ -387,6 +387,76 @@
           "path": "client_intake/tests/test_page_profile.py",
           "sourcePath": "shared-utils/client_intake/tests/test_page_profile.py",
           "sha256": "59f868a5e4cabc8b60dcfcebc3800e4da7633aa18ed4b47ea34b56cdd2a62950"
+        },
+        {
+          "path": "ghl/__init__.py",
+          "sourcePath": "shared-utils/ghl/__init__.py",
+          "sha256": "b517c4deaa50ac2b33481483d008e770e3289bce9be8be42e7ac42fe8deed602"
+        },
+        {
+          "path": "ghl/capability_inventory.py",
+          "sourcePath": "shared-utils/ghl/capability_inventory.py",
+          "sha256": "02ee1925c70368879dacbe888ffaa70a41a06d26c6658ada79a2d6db02f77886"
+        },
+        {
+          "path": "ghl/embed_handoff.py",
+          "sourcePath": "shared-utils/ghl/embed_handoff.py",
+          "sha256": "53fc2c9fea525190fe11e9c07c0ff04adb993ac2d4d5bb73c7f3aeb4b0aa7e5e"
+        },
+        {
+          "path": "ghl/forms.py",
+          "sourcePath": "shared-utils/ghl/forms.py",
+          "sha256": "b511196b5995d7c104aa9ed87cc6b6c0bcf87e9b0226703bbd8f8e3345e2b145"
+        },
+        {
+          "path": "ghl/funnel_adapter.py",
+          "sourcePath": "shared-utils/ghl/funnel_adapter.py",
+          "sha256": "eb920712b22cf92883f9aea39cb72313ccd21948e8744987142885315b7d093e"
+        },
+        {
+          "path": "ghl/object_router.py",
+          "sourcePath": "shared-utils/ghl/object_router.py",
+          "sha256": "737b1eddbb8ad4613ee0289e8f72b7d4a81c3025cdd99b4d1a8b4dc829965abd"
+        },
+        {
+          "path": "ghl/primitives.py",
+          "sourcePath": "shared-utils/ghl/primitives.py",
+          "sha256": "b2f48d770461f7fb7e771a8a9f859c3487518cf8b6b47e64fa2f5a19b1f653b8"
+        },
+        {
+          "path": "ghl/products_prices.py",
+          "sourcePath": "shared-utils/ghl/products_prices.py",
+          "sha256": "af09a733a89cd014c3e2c936953cea268f4f93552b3df540dd0be6e52bc2359e"
+        },
+        {
+          "path": "ghl/recipe_transport.py",
+          "sourcePath": "shared-utils/ghl/recipe_transport.py",
+          "sha256": "765efd273b751019335263bf75c34fc2ab394f4158c4fab790423c58ba6c2b69"
+        },
+        {
+          "path": "ghl/spintax.py",
+          "sourcePath": "shared-utils/ghl/spintax.py",
+          "sha256": "4132a0e2c7fba15652b6068fb2086cb3c75af0aa3301b2c4896f7d6a15a01132"
+        },
+        {
+          "path": "ghl/surveys.py",
+          "sourcePath": "shared-utils/ghl/surveys.py",
+          "sha256": "77b3d12023301efe90c9f9a9c1c8b4cd6183af303d6ac35b391a3f110c9021c8"
+        },
+        {
+          "path": "ghl/test_products_prices_units.py",
+          "sourcePath": "shared-utils/ghl/test_products_prices_units.py",
+          "sha256": "fb119b6cb9ed6ba9e29c01f2053095cd2e754c6e3ad196a54c1fdb12bba415a2"
+        },
+        {
+          "path": "ghl/test_spintax_units.py",
+          "sourcePath": "shared-utils/ghl/test_spintax_units.py",
+          "sha256": "8c7a0bc81d01c29d85320df4ef1ecf7c8e621456fc6f28f84f16e1aae3244ef7"
+        },
+        {
+          "path": "ghl/website_adapter.py",
+          "sourcePath": "shared-utils/ghl/website_adapter.py",
+          "sha256": "823d5b64dfe840c7b321cea359670af187575764ef96ba3c9cde8d76b7633882"
         },
         {
           "path": "key_resolver.py",
