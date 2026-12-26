@@ -33,6 +33,8 @@ export declare const SCHEMA_VERSIONS: {
     readonly endpoint: "wise-elders.endpoint-contract/v1";
 };
 export declare const idSchema: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+/** A provider's own model id, which may be namespaced as `vendor/model`. */
+export declare const modelIdSchema: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
 export declare const sha256Schema: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
 export declare const utcTimestampSchema: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
 export declare const moneySchema: z.ZodObject<{

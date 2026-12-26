@@ -15,6 +15,7 @@
  */
 export declare const MAX_ID_LENGTH = 128;
 export declare function isValidId(value: unknown): value is string;
+export declare function isValidModelId(value: unknown): value is string;
 export declare function assertValidId(value: unknown, field: string): string;
 export declare function isSha256Hex(value: unknown): value is string;
 export declare function assertSha256Hex(value: unknown, field: string): string;

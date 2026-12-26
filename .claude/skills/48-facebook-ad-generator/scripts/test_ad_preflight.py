@@ -659,7 +659,6 @@ def _probe_kie_credit_body_code() -> list:
     """Owner rule: the credit probe checks the BODY code (HTTP 200 with code 401 is NOT
     a balance) and the required-balance multiplier is 1.30."""
     import io
-    import urllib.request
     out = []
     class _Resp(io.BytesIO):
         def __enter__(self):

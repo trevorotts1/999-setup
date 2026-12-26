@@ -47,6 +47,7 @@ from typing import Any, Optional
 import requests
 
 from cli_anything.gohighlevel.internal.adapter_types import AdapterError
+from cli_anything.gohighlevel.utils.safety_gate import _open_keyed
 
 # ── Constants — moved from ghl_internal_client.py ───────────────────────────
 FIREBASE_API_KEY = "REMOVED"
@@ -185,7 +186,7 @@ class InternalTransport:
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, context=_CTX, timeout=10) as r:
+            with _open_keyed(req, context=_CTX, timeout=10) as r:
                 data = json.loads(r.read())
                 return data.get("id_token", "")
         except Exception:
@@ -249,9 +250,11 @@ class InternalTransport:
         url = f"{_BASE_URL}{path}"
         data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body else None
         try:
-            resp = requests.request(
-                method, url, data=data, headers=headers, timeout=30
-            )
+            with requests.Session() as session:
+                session.max_redirects = 0  # a redirect would take token-id along; TooManyRedirects
+                resp = session.request(
+                    method, url, data=data, headers=headers, timeout=30
+                )
             if resp.status_code in (401, 403):
                 return None  # signal for retry
             if resp.status_code == 429:

@@ -54,13 +54,29 @@ AGG2="$(read_agg "$VENDORED")"
 [ -n "$AGG2" ] && pass "current vendored aggregate read: $AGG2" || { echo "FAIL: cannot read vendored manifest"; exit 1; }
 
 echo "== extract the previous vendored bundle from git history =="
-LAST_VENDOR_COMMIT="$(git -C "$REPO_ROOT" log -1 --format=%H -- ".claude/skills/$SKILL_NAME")"
-[ -n "$LAST_VENDOR_COMMIT" ] || { echo "FAIL: no vendoring commit found in git history"; exit 1; }
+# The previous bundle is the newest committed vendored tree that is a real
+# shipped tree: its own manifest still recomputes under the repository's
+# verifier (council-runtime-preflight.mjs --verify-source) and its aggregate
+# differs from the current bundle. Walking history skips an intermediate commit
+# that carried an un-resealed edit (never a release), which the parent of the
+# latest path commit can be on a branch.
 SKILL1="$BASE/skill-previous"
 mkdir -p "$SKILL1"
-git -C "$REPO_ROOT" archive "$LAST_VENDOR_COMMIT^" ".claude/skills/$SKILL_NAME" | tar -x -C "$BASE" \
-  || { echo "FAIL: could not extract the previous vendored bundle"; exit 1; }
-mv "$BASE/.claude/skills/$SKILL_NAME" "$SKILL1/bundle"
+FOUND=""
+for C in $(git -C "$REPO_ROOT" rev-list HEAD -- ".claude/skills/$SKILL_NAME" | head -20); do
+  rm -rf "$BASE/.claude" "$SKILL1/bundle"
+  git -C "$REPO_ROOT" archive "$C" ".claude/skills/$SKILL_NAME" | tar -x -C "$BASE" 2>/dev/null || continue
+  if ! node "$REPO_ROOT/scripts/council-runtime-preflight.mjs" --verify-source "$BASE/.claude/skills/$SKILL_NAME" >/dev/null 2>&1; then
+    rm -rf "$BASE/.claude"; continue
+  fi
+  [ "$(read_agg "$BASE/.claude/skills/$SKILL_NAME")" = "$AGG2" ] && { rm -rf "$BASE/.claude"; continue; }
+  mv "$BASE/.claude/skills/$SKILL_NAME" "$SKILL1/bundle"
+  rm -rf "$BASE/.claude"
+  FOUND="$C"
+  break
+done
+[ -n "$FOUND" ] || { echo "FAIL: no earlier vendored bundle in git history recomputes to its own manifest and differs from the current one"; exit 1; }
+echo "  note: previous bundle taken from $FOUND (newest verifiable vendored tree that differs from the current bundle)"
 SKILL1="$SKILL1/bundle"
 # runtime/dist/ is gitignored, so a git-archive extraction can never carry the
 # built entry: the historical bundle is source-only by construction. Materialise
