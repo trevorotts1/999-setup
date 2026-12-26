@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "a1b2078225d18012b971be9551f0da64454ad119",
+  "commit": "0225f9f463e1987e91c6a16a74480c8589d15f20",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.20"
+  "version": "1.0.21"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
@@ -93,9 +93,9 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/__init__.py": "6a2a0ad69495f5d8cafc27d69c9df2ef845e22c67d6c2d79b0b68ab7925c615a",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/adapter.py": "cd81722e8048ecc3b39f7fa2aa5adab3f07fb6c5236e3677b374c7d7a987342f",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/asking.py": "bb9896c7a1d3e0fe694e3a8cf2fdfa066e26d03b576d20677f12899faff71235",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/desk.py": "9bbcb817cf45912d778dcf7f511bba6aee63d252489a2fe4d5ddfedf6132956b",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/desk.py": "989d5fe0a5eb7739f21d65755e9b55c9eac9eb097fa4347c1417294ca963d8af",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/pictures.py": "718c41ec271387ae6ce654f07eb6e7ce7cae85dd6e299bf51c4b8c63876c1c73",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/promise.py": "62282a643dd18e69695639fd94436cee8210b77264f5be4f9b1e8de5b17e614d",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/promise.py": "e5b5954b70e479acf66c11d9e1d46320f50f99d74ee57983966e2003d9855a01",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/question_block.py": "ea164a227a9d01f1c7dea1a190bc7474410fdb7da1cd105910ec60480ae6e1f8",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/skill71.py": "543f08e304e6f8d5aad4fc73f91cddf6279b814b9cf623f54ff9caf2c526f1b3",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/writing.py": "494a88ee9622b49778f1e6360ceeac425b8f38c83a0d848f450d36f0feca60ed",
@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "6a8eaf0e7fda62dd75ce7f8752fa8200a72a36abd87b3dfbef1d644596fbc2c8"
+   "tree": "b7aea807f94607731c8f304084a002176b734dcbc4aa790a524b2f55baa9df26"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -369,7 +369,7 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "f4eb3b7c303ea6f4c0e594e5b0e9137c34bfe74e94a9d150297f3fcb2f42050e"
+   "tree": "70e3ce2c3caab56b6356b80ac1e81cbc8501728575f9573d733403102c18b343"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
@@ -413,7 +413,7 @@
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "23f2f94dbeb55779c447b2c0ab4d491f4d3a94d5f5eaf30378904ed7864ffc52"
+   "tree": "7a3e6cbaa376f916972ad8edbec5478b9e1f7dec5e9e0d9cd5c1c97b5931ddc8"
   }
  }
 }
