@@ -9,6 +9,8 @@
 
 # Changelog - ghl-install-pages
 
+999 v27.1.135: refreshed the embedded prompt enforcer from the canonical Skill 74 registry view. The only data change is the generated `veo-3-1` maximum of 5,000 characters. The pack's 999 runtime seams are unchanged.
+
 All notable changes to this skill wrapper are documented here.
 
 > **Versioning note:** This changelog tracks the skill's OWN semver

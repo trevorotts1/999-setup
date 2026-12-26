@@ -89,12 +89,14 @@ OPTIONAL_SPEC_IDS = {"63", "64"}
 # the onboarding ref, so a newer onboarding copy fails CI.
 #
 # shared-utils carries the whole launch RUNTIME, not a KIE-only subset (F13):
-# client_intake (the guided interview), signature_launch (the launch adapters,
-# events, scheduler and the experience modules) and signature_launch_contract
-# (the plan/approval contract Skill 83 requires). The list is DERIVED from the
-# vendored tree so adding a runtime module cannot silently leave it unpinned;
-# only the KIE files keep an explicit source path (their onboarding homes differ).
-_SHARED_UTILS_DIRS = ("client_intake", "signature_launch", "signature_launch_contract")
+# client_intake (the guided interview), ghl (GHL helpers incl. the {a|b|c}
+# word-choice resolver Skill 75's ghl_sender loads), signature_launch (the
+# launch adapters, events, scheduler and the experience modules) and
+# signature_launch_contract (the plan/approval contract Skill 83 requires).
+# The list is DERIVED from the vendored tree so adding a runtime module cannot
+# silently leave it unpinned; only the KIE files keep an explicit source path
+# (their onboarding homes differ).
+_SHARED_UTILS_DIRS = ("client_intake", "ghl", "signature_launch", "signature_launch_contract")
 KIE_FILE_SOURCES = {
     "key_resolver.py": "shared-utils/key_resolver.py",
     "kie_prompt_enforcer.py": "shared-utils/kie_prompt_enforcer.py",

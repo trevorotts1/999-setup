@@ -106,7 +106,7 @@
     ],
     "drama-song-ad-factory": [
       {
-        "version": "v2.9.236",
+        "version": "v2.9.268",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/drama-song-ad-factory",
@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.128",
+        "version": "v27.1.135",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.17",
+        "version": "v2.1.18",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",

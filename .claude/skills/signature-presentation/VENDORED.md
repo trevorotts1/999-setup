@@ -7,8 +7,8 @@ on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `given on the command line`
-- Source commit: `869adb137c6aee1f80af8efaef2fc14529cb96bb`
-- Source version (S51 `skill-version.txt`): `v2.1.17`
+- Source commit: `524afcd90e5f06e2c49b69f5b5bc29a7600a646e`
+- Source version (S51 `skill-version.txt`): `v2.1.18`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
   - `23-ai-workforce-blueprint/templates/role-library/presentations/scripts/` (excluding `tests/`)
@@ -20,8 +20,8 @@ on it. Refresh by re-running the sync from the source commit below.
   - `universal-sops/presentation-design-system/`, `presentation-image-library/`,
     `presentation-slide-craft/` (the master QC ruleset included)
   - `shared-utils/kie_prompt_enforcer.py`, `prompt_policy.py`, `kie_prompt_gates.json`
-- Files vendored: 778
-- Tree digest: `sha256:46d22560d63c6fc607e65b46851e0a1864d1ee1ba108c3c93ebaf9d55ef29879`
+- Files vendored: 785
+- Tree digest: `sha256:a74ce1bd5c347928ea2be02c9332a3c208efc606cdd937a8125dd4d3d20b581c`
 
 The digest is the generator's: SHA-256 over the newline-terminated,
 path-sorted lines `<file sha256>  <relative path>`, relative to this root.

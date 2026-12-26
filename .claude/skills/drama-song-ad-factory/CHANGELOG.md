@@ -4,6 +4,10 @@ All notable changes to this skill are documented here. The version of
 record is `skill-version.txt` (kept in agreement with the `SKILL.md`
 frontmatter `version:` field).
 
+## v2.9.268 - 2026-12-25 - Skill 75 follows onboarding's KIE branch
+
+- Repackaged the canonical core and companion files from `524afcd90e5f06e2c49b69f5b5bc29a7600a646e`. The sender now resolves `{a|b|c}` through the shipped `shared-utils/ghl/spintax.py` before building a text or email request.
+
 ## v2.9.236 - 2026-12-25 - this copy is onboarding's Skill 75 at 79d19f62572a, file by file
 
 - The whole skill follows onboarding commit `79d19f62572a1cd5075236d8b4ab0bf8973508bf`, not only `scripts/core/`: the engine with its tests, every client message, the choice card, the mini app and the bridge files. `engine_enabled` in `references/engine-settings.json` ships false, so a run works as before until the engine is switched on. With this commit came: an order for both shapes gives a tall and a wide finished video, the "Send a photo" button takes a photo, the chat asks the same details as the page, and a request that carries a key never follows a redirect.
