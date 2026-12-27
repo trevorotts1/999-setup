@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-27-05a0238",
-  "tested_at": "2026-12-27T17:45:01Z",
-  "tested_commit": "05a0238e77122d5ca5d6fc8016d21ae67d8de961",
+  "pin_id": "n999-2026-12-27-26bc1c8",
+  "tested_at": "2026-12-27T19:09:44Z",
+  "tested_commit": "26bc1c810ba078c98682d7def4d0ae1c9112ece8",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -66,8 +66,8 @@
       "digest": "sha256:645ebc2c65d7805c69ad40ab742b4d41fec261bb77fe92196506e836827d9ca0"
     },
     "black-friday-launcher": {
-      "version": "0.2.48",
-      "digest": "sha256:38b5337843a06c6e9dbba6c224484a3640237e3f9eb89a74b72283da9fae24be"
+      "version": "0.2.49",
+      "digest": "sha256:6a144f437eddb4edd7e926be93fd8b70639185ad8946ab64ebf2fbd4ec2c94d2"
     },
     "ghl-install-pages": {
       "version": "v27.1.139",
@@ -79,7 +79,7 @@
     },
     "signature-funnel": {
       "version": "2.1.78",
-      "digest": "sha256:03354b17cea66fad98d92d290b2341bca6c84756bdf68fcc7416cd01bbea17d3"
+      "digest": "sha256:7bb293c7b89296b28915014e635ae17eba08f183628e5be01275472d3e0cda91"
     },
     "signature-product-selection": {
       "version": "0.2.12",
@@ -103,7 +103,7 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:10067c354f111739e642c1e69e0fcacb172138ae251b18e1ba63956097fc3316"
+      "digest": "sha256:049c074ae490deb27d9baa7964be12f71a186bff37981f6d145fc5592b8067e4"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
