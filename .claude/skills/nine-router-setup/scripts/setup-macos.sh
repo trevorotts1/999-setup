@@ -369,11 +369,10 @@ ensure_gh() {
 # PRESERVATION (P15/XR-1): the adapter's plan decides, and its decide() is the
 # authority. `preserve` means an installation that is newer, unreadable, or not
 # the shipped bytes is left EXACTLY as it is - never replaced, and no backup
-# minted. Only the standalone fallback below (no repo checkout, so no adapter to
-# ask) still applies link_one_skill's own real-directory rule, which moves a
-# real directory to an EXTERNAL timestamped backup
-# ($HOME/.claude-skill-backups/<skill>.<timestamp>, never inside any Claude
-# config root) verified to exist BEFORE the link is created.
+# minted. The standalone fallback below (no repo checkout, so no adapter to
+# ask) applies link_one_skill's own real-directory rule: a real directory is
+# left EXACTLY as it is (no backup copy, nothing moved or deleted) and the
+# skill is reported skipped.
 # Missing sources fail per-skill with a clear error; other skills continue
 # and the function returns the failure count (nonzero = at least one failed).
 # Never creates a config root it was not handed — callers decide which roots
@@ -419,14 +418,17 @@ resolve_skill_source() {
 
 # link_one_skill <src> <dst> <name> — converge ONE skill to a link at <dst>
 # pointing at physical <src>. Order of operations is load-bearing:
-#   up-to-date check -> backup real dir EXTERNALLY -> VERIFY backup ->
-#   replace. An existing destination is never deleted before its backup is
-#   proven to exist. A symlink is removed as a link only (never rm -rf, never
-#   its target). Prints one status line per skill; returns 1 on failure.
+#   up-to-date check -> symlink: remove the link only -> real directory:
+#   SKIP it untouched (no backup copy, nothing moved or deleted) -> ln.
+# A real directory at <dst> belongs to the client: it is never moved to a
+# backup and never replaced. The skill is reported skipped and returns 0 (the
+# same outcome the adapter's `preserve` path gives).
+# A symlink is removed as a link only (never rm -rf, never its target).
+# Prints one status line per skill; returns 1 on failure.
 # Sourced by the fixture tests and called directly with fixture paths.
 link_one_skill() {
   local src="$1" dst="$2" name="$3"
-  local dst_real ts backup
+  local dst_real
   [ -n "$src" ] && [ -n "$dst" ] && [ -n "$name" ] || {
     echo "skill ERROR: $name: internal missing src/dst/name" >&2; return 1; }
   dst_real="$(cd -P "$dst" 2>/dev/null && pwd -P)" || dst_real=""
@@ -438,15 +440,8 @@ link_one_skill() {
     if [ -L "$dst" ]; then
       rm -f "$dst" || { echo "skill ERROR: $name: could not remove stale link at $dst" >&2; return 1; }
     else
-      ts="$(date +%Y%m%dT%H%M%S)"
-      backup="$HOME/.claude-skill-backups/$name.$ts"
-      mkdir -p "$HOME/.claude-skill-backups" || { echo "skill ERROR: $name: could not create backup parent $HOME/.claude-skill-backups" >&2; return 1; }
-      mv "$dst" "$backup" || { echo "skill ERROR: $name: could not move $dst to $backup" >&2; return 1; }
-      if [ ! -d "$backup" ]; then
-        echo "skill ERROR: $name: backup verification failed for $backup; leaving everything intact" >&2
-        return 1
-      fi
-      echo "skill backed up: $name: $dst -> $backup"
+      echo "skill skipped (your own copy kept): $name: $dst left untouched"
+      return 0
     fi
   fi
   mkdir -p "$(dirname "$dst")" 2>/dev/null || true
