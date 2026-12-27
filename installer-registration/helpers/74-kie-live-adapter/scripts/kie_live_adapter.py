@@ -29,6 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from pathlib import Path
 
 ADAPTER = "74-kie-live-adapter"
 API = "https://api.kie.ai"
@@ -264,6 +265,14 @@ def check(s, v, p="input"):
     return errs
 
 
+def canon_resolution(schema, payload):
+    """Match the model's enum case for K-suffixed resolutions, in place."""
+    enum = ((schema.get("properties") or {}).get("resolution") or {}).get("enum") or []
+    v = payload.get("resolution") if isinstance(payload, dict) else None
+    if isinstance(v, str) and re.fullmatch(r"[0-9]+[Kk]", v) and v not in enum and v.swapcase() in enum:
+        payload["resolution"] = v.swapcase()
+
+
 def modality_of(task_types):
     """Output modality from catalog taskType strings such as 'Text to Image'."""
     # ponytail: vocabulary inferred from KIE's examples ('Text to Video'); unknown labels map to 'other'
@@ -395,6 +404,9 @@ def parse_pricing(raw):
             "per-1k-chars" if _PER_KCHARS_RE.search(text) else
             "per-character" if _PER_CHAR_RE.search(text) else
             "per-image" if _PER_IMAGE_RE.search(text) else "per-job")
+    if unit == "per-1m-tokens":
+        # Token-billed prose states the rate once and follows with bare figures: "cached text input 225 ($1.125)".
+        nums += [float(x.replace(",", "")) for x in _TOKEN_BARE_FIG_RE.findall(text)]
     return {"credits_min": min(nums) if nums else None, "credits_max": max(nums) if nums else None,
             "unit": unit, "all": nums}
 
@@ -807,7 +819,8 @@ def _norm_request(req):
             "characters": first("characters", "chars", "text_length"),
             "tokens": r.get("tokens"), "input_tokens": r.get("input_tokens"),
             "output_tokens": r.get("output_tokens"), "cached_tokens": r.get("cached_tokens"),
-            "audio": r.get("audio"), "video_input": r.get("video_input")}
+            "audio": r.get("audio"), "video_input": r.get("video_input"),
+            "max_mode": r.get("max_mode")}
 
 
 def _positive_number(v):
@@ -838,6 +851,8 @@ def _entry_matches(e, req):
                 return False
     label = t.get("label")
     if label:
+        if label == "max" and req.get("max_mode") is False:
+            return False
         want = [str(x).strip().lower() for x in (req.get("quality"), req.get("mode")) if x]
         if want and label not in want:
             return False
@@ -964,7 +979,7 @@ def quote_price(raw, request):
               "input_tokens", "output_tokens", "cached_tokens"):
         if req.get(k) is not None and not _positive_number(req.get(k)):
             return refuse("price_request_invalid", "%s must be a positive number (got %r); no paid request" % (k, req.get(k)))
-    for k in ("audio", "video_input"):
+    for k in ("audio", "video_input", "max_mode"):
         if req.get(k) is not None and not isinstance(req.get(k), bool):
             return refuse("price_request_invalid", "%s must be true or false; no paid request" % k)
     for k in ("quality", "mode", "size"):
@@ -1275,11 +1290,12 @@ def catalog_diff(old_doc, new_doc):
 
 def _shared_module(name):
     """Import shared-utils/<name>.py (repo checkout or installed skills tree); None when it is not installed."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    roots = [os.path.join(here, "..", "..", "shared-utils"),
-             os.path.join(os.environ.get("OPENCLAW_SKILLS_DIR", ""), "shared-utils"),
-             os.path.join(os.path.expanduser("~"), ".openclaw", "skills", "shared-utils"),
-             "/data/.openclaw/skills/shared-utils"]
+    roots = [str(p / "shared-utils") for p in Path(__file__).resolve().parents]
+    envd = os.environ.get("OPENCLAW_SKILLS_DIR")
+    if envd:
+        roots.append(os.path.join(envd, "shared-utils"))
+    roots += [os.path.join(os.path.expanduser("~"), ".openclaw", "skills", "shared-utils"),
+              "/data/.openclaw/skills/shared-utils"]
     for d in roots:
         if os.path.isfile(os.path.join(d, name + ".py")):
             if os.path.abspath(d) not in sys.path:
@@ -1330,7 +1346,7 @@ _RULE_KEYS = ("type", "format", "enum", "const", "minLength", "maxLength", "mini
 
 
 def _finfo(sub):
-    keys = ("type", "format", "minLength", "maxLength", "enum", "minimum", "maximum", "multipleOf", "default",
+    keys = ("type", "format", "description", "minLength", "maxLength", "enum", "minimum", "maximum", "multipleOf", "default",
             "minItems", "maxItems", "nullable", "additionalProperties")
     d = {k: sub[k] for k in keys if k in sub}
     if "maxLength" not in d:
@@ -1500,8 +1516,9 @@ def policy_owner_cap_family(model_id, here=None):
     the family cap, so a sibling route can never quietly fall back to the
     vendor figure merely because it was added after the ruling.
     """
-    # The market id veo-3-1 is the dedicated veo3_fast tier (Skill 75 prompt_limits.MARKET_ALIASES).
-    cap, owner = policy_owner_cap({"veo-3-1": "veo3_fast"}.get(model_id, model_id), here)
+    # The market id veo-3-1 is the dedicated veo3_lite tier (KIE retired veo3_fast/veo3 on 2026-12-09;
+    # Skill 75 prompt_limits.MARKET_ALIASES points the same way).
+    cap, owner = policy_owner_cap({"veo-3-1": "veo3_lite"}.get(model_id, model_id), here)
     if cap is not None:
         return cap, owner
     family = model_id.rsplit("/", 1)[0]
@@ -1596,10 +1613,12 @@ def resolve_durable_layout(env=None, scope=DURABLE_SCOPE):
 
 def _repo_resolver():
     """Locate shared-utils/key_resolver.py (repo checkout or installed skills tree)."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    for d in (os.path.join(here, "..", "..", "shared-utils"),
-              os.path.join(os.environ.get("OPENCLAW_SKILLS_DIR", ""), "shared-utils"),
-              os.path.join(os.path.expanduser("~"), ".openclaw", "skills", "shared-utils")):
+    roots = [str(p / "shared-utils") for p in Path(__file__).resolve().parents]
+    envd = os.environ.get("OPENCLAW_SKILLS_DIR")
+    if envd:
+        roots.append(os.path.join(envd, "shared-utils"))
+    roots.append(os.path.join(os.path.expanduser("~"), ".openclaw", "skills", "shared-utils"))
+    for d in roots:
         if os.path.isfile(os.path.join(d, "key_resolver.py")):
             sys.path.insert(0, os.path.abspath(d))
             try:
@@ -2215,6 +2234,7 @@ class Adapter:
         rec = self._request_record(model, base.get("schema_fetched_at"))
         ep = rec.get("endpoint") or {}
         path, method = ep.get("path") or path, ep.get("method") or method  # special endpoints as the catalog names them
+        canon_resolution(record_input_schema(rec), payload)
         if path != JOB_PATH and isinstance(payload, dict):
             payload = dict(payload, **{"model": payload.get("model", model)})  # sync bodies carry model inside
         label = "input" if path == JOB_PATH else "body"
@@ -2254,6 +2274,7 @@ class Adapter:
             return self.fail(live_err, model_id=model)
         ep = rec.get("endpoint") or {}
         is_sync = ep.get("envelope") == "sync" or (ep.get("path") not in (None, JOB_PATH))
+        canon_resolution(record_input_schema(rec), payload)
         if is_sync and isinstance(payload, dict):
             payload = dict(payload, **{"model": payload.get("model", model)})
         label = "body" if is_sync else "input"
@@ -2650,14 +2671,14 @@ class Adapter:
         A saved copy older than its age limit (catalog TTL 6 h; registry 30 days) is stale: no paid request."""
         live_note = []
         try:
-            r = self.refresh_catalog()
-            st = r.get("state") or {}
-            fetched = float(r.get("fetched_at") or st.get("fetched_at") or 0)
+            models, fetched, src = self.catalog()
+            st = self._catalog_state() or {}
+            fetched = float(fetched or st.get("fetched_at") or 0)
             ttl = int(st.get("ttl_seconds") or CATALOG_TTL)
             age = max(0, int(self.now() - fetched))
             raw = None
             found = False
-            for m in r.get("models") or []:
+            for m in models or []:
                 if isinstance(m, dict) and m.get("model") == model:
                     raw, found = m.get("pricingDesc"), True
                     break
@@ -2668,7 +2689,7 @@ class Adapter:
                         found = True
                         break
             if found:
-                return {"raw": raw, "source": "catalog:" + str(r.get("source") or "cache"),
+                return {"raw": raw, "source": "catalog:" + str(src or "cache"),
                         "stale": age >= ttl, "age_seconds": age, "age_limit_seconds": ttl, "warnings": []}
             live_note = ["model not in the live catalog"]
         except KieError as e:
@@ -2712,21 +2733,25 @@ class Adapter:
         sid = src["source"]
         if sid == "none":
             return self.fail(KieError("price_unavailable", "no live catalog entry and no registry entry for %s" % model),
-                             model_id=model, warnings=w)
+                             model_id=model, warnings=w,
+                             data={"pricing_desc": None, "credits_estimate": None, "preflight_required": None,
+                                   "price_source": sid})
         age_kw = {"price_age_seconds": src["age_seconds"], "price_age_limit_seconds": src["age_limit_seconds"]}
         if src["stale"]:
             why = ("price is stale: %s copy is %s old (age limit %s); no paid request — refresh the catalog or "
                    "rebuild the registry first" % (sid, self._age_text(src["age_seconds"]),
                                                    self._age_text(src["age_limit_seconds"])))
             return self.fail(KieError("price_stale", why), model_id=model, warnings=w,
-                             data={"pricing_desc": src["raw"], "price_source": sid, "price_stale": True, **age_kw})
+                             data={"pricing_desc": src["raw"], "credits_estimate": None, "price_source": sid,
+                                   "price_stale": True, **age_kw})
         raw = src["raw"]
         if request is not None:
             q = quote_price(raw, request)
             if not q["ok"]:
                 return self.fail(KieError(q["code"], q["reason"]), model_id=model, warnings=w,
-                                 data={"pricing_desc": raw, "price_source": sid, "price_basis": "exact_request",
-                                       "price_stale": False, "request": q["request"], **age_kw})
+                                 data={"pricing_desc": raw, "credits_estimate": None, "price_source": sid,
+                                       "price_basis": "exact_request", "price_stale": False,
+                                       "request": q["request"], **age_kw})
             parsed = parse_pricing(raw)
             d = {"pricing_desc": raw, "credits_min": parsed["credits_min"], "credits_max": parsed["credits_max"],
                  "unit": q["unit"], "units": units, "credits_estimate": q["credits"],
@@ -2740,7 +2765,10 @@ class Adapter:
             bad = next(e["unit"] for e in spec["entries"] if e["unit"] in _UNKNOWN_PRICE_UNITS)
             return self.fail(KieError("price_unit_unknown",
                                       "pricing text prices in %s, which has no bounded cost; no paid request" % bad),
-                             model_id=model, warnings=w, data={"pricing_desc": raw, "price_source": sid, **age_kw})
+                             model_id=model, warnings=w,
+                             data={"pricing_desc": raw, "credits_min": None, "credits_max": None, "unit": None,
+                                   "units": units, "credits_estimate": None, "preflight_required": None,
+                                   "preflight_multiplier": PREFLIGHT_MULT, "price_source": sid, **age_kw})
         parsed = parse_pricing(raw)
         if parsed["credits_max"] is None:
             u = _unit_in(raw)
@@ -2749,7 +2777,10 @@ class Adapter:
             else:
                 code, msg = "price_unavailable", ("pricing text has no credit figure (price source: %s); no paid request" % sid)
             return self.fail(KieError(code, msg), model_id=model, warnings=w,
-                             data={"pricing_desc": raw, "price_source": sid, **age_kw})
+                             data={"pricing_desc": raw, "credits_min": parsed["credits_min"],
+                                   "credits_max": parsed["credits_max"], "unit": parsed["unit"], "units": units,
+                                   "credits_estimate": None, "preflight_required": None,
+                                   "preflight_multiplier": PREFLIGHT_MULT, "price_source": sid, **age_kw})
         est = (round(parsed["credits_max"] * units, 4) if parsed["unit"] == "per-character"
                else estimate_credits(parsed, units))
         if parsed["unit"] in SCALING_UNITS or parsed["unit"] == "per-character":
@@ -3255,16 +3286,18 @@ def _request_flags():
         ("--no-audio", {"action": "store_false", "dest": "audio", "default": None}),
         ("--video-input", {"action": "store_true", "default": None}),
         ("--no-video-input", {"action": "store_false", "dest": "video_input", "default": None}),
+        ("--max-mode", {"action": "store_true", "default": None}),
+        ("--no-max-mode", {"action": "store_false", "dest": "max_mode", "default": None}),
         ("--request", {"help": "exact request JSON file (or inline object): mode, quality, size, length/seconds, "
                                "quantity, input_length, output_length, characters, tokens, input_tokens, "
-                               "output_tokens, cached_tokens, audio, video_input"}),
+                               "output_tokens, cached_tokens, audio, video_input, max_mode"}),
     )
 
 
 def _request_from_args(a):
     req = {}
     for k in ("task_kind", "quality", "size", "output_length", "quantity", "input_length", "characters",
-              "tokens", "input_tokens", "output_tokens", "cached_tokens", "audio", "video_input"):
+              "tokens", "input_tokens", "output_tokens", "cached_tokens", "audio", "video_input", "max_mode"):
         v = getattr(a, k, None)
         if v is not None:
             req[k] = v
