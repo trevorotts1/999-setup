@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-26T18:51:57Z",
+  "generatedAt": "2026-12-27T14:39:05Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -204,14 +204,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.19",
+      "version": "v2.1.21",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 23,
-      "sizeBytes": 367777,
-      "treeSha256": "52acd54eb21442524b7609227851087e9ca6fa1ef80f81afb88a0758de8a8abc",
-      "skillMdSha256": "bd5546d6480143b96601b61b9cd752a479fc690167ee47f970c4bbd2050e3433"
+      "sizeBytes": 359527,
+      "treeSha256": "e58629661d326221f459c7ba6d10c8ff3b525e230bf76ecabf83251d9c0bbdd4",
+      "skillMdSha256": "2911947ce58940ce1791aac9387befcf78db92267b2c73d66c85ab6574e6a2f5"
     },
     {
       "id": "68",
@@ -236,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.34",
+      "version": "v1.1.36",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
-      "fileCount": 48,
-      "sizeBytes": 1134772,
-      "treeSha256": "b0ac4feaae532602150c28f8a3a8f2461b6a8b05457d87d6301508883be5250a",
-      "skillMdSha256": "ce4798694914ce8ce40fea68b4c091fcdefd1936fdae2d755e6b5b8cec56559e"
+      "fileCount": 49,
+      "sizeBytes": 1712176,
+      "treeSha256": "a6974b4b3431534fd1213671dc22d1e23369fbbbf861fe02539f756ff81cd17c",
+      "skillMdSha256": "cb226b5d76fcec7e5e5435b539faacf4c945292dbb119d8cf3540f3f2da68bbc"
     },
     {
       "id": "46",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:e197a64f75de",
+      "version": "sha256:209d9ea6e60c",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
-      "fileCount": 302,
-      "sizeBytes": 3164488,
-      "treeSha256": "e197a64f75dec32c4af5e33932d3a1d87a9a12296f73f6a8f4c56ef6b8671148",
+      "fileCount": 304,
+      "sizeBytes": 3290993,
+      "treeSha256": "209d9ea6e60c0f02023f376870bbc4c70b14e778eb9f6aef8b88c4363fb666a7",
       "skillMdSha256": null,
       "files": [
         {
@@ -496,7 +496,7 @@
         {
           "path": "kie_prompt_enforcer.py",
           "sourcePath": "shared-utils/kie_prompt_enforcer.py",
-          "sha256": "8aef93bffe4c4dd37b19254f933e34e0f309a57087bc7b42a747a173ec87b392"
+          "sha256": "1ad23f1fe44dcd939713e61e897143b45763bc6d5148ac47ad5de35feca901bf"
         },
         {
           "path": "kie_prompt_gates.json",
@@ -504,14 +504,24 @@
           "sha256": "f09c9409f74094b6ba33bb64c43864acb7017d94aa2eabd7d7d1f09aa31862ff"
         },
         {
+          "path": "llm_score.py",
+          "sourcePath": "shared-utils/llm_score.py",
+          "sha256": "b5dd165667db5ce3934cf91aa2f25778ccbfb4a42fecdcf03b49e0cd819a8f53"
+        },
+        {
           "path": "owner_approval/owner_approval.py",
           "sourcePath": "shared-utils/owner_approval/owner_approval.py",
           "sha256": "b5decf462d63e04bb06d247f161a545a77e9a78aa2300ef44b1e482f5349ea17"
         },
         {
+          "path": "persona_for_job.py",
+          "sourcePath": "shared-utils/persona_for_job.py",
+          "sha256": "86b0d56e103a72bcf0bfd9b5ddcc180da43368190b79ee580547f4da0547f583"
+        },
+        {
           "path": "prompt_policy.py",
           "sourcePath": "shared-utils/prompt_policy.py",
-          "sha256": "a95bf74539325fefcc15dfdb50003c2b470cc1e363876c8c3501de37eef20520"
+          "sha256": "c37dc5e23fac00a2cd04a59a96a59e78497398b558b58b60c59d6598d884e54d"
         },
         {
           "path": "signature_launch/__init__.py",
@@ -961,7 +971,7 @@
         {
           "path": "signature_launch/design/conversion/conversion_plan.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/conversion_plan.py",
-          "sha256": "aac38ef6b26086520e41d236bcac5681cb4bb37a6929b883dd5f6bbc4b9822d1"
+          "sha256": "c69f4e7e419473dbbff11b52c5f191e2cacfeaf8c7c44eb5ea80cc68d0b33945"
         },
         {
           "path": "signature_launch/design/conversion/rules.json",
@@ -976,7 +986,7 @@
         {
           "path": "signature_launch/design/conversion/tests/test_conversion.py",
           "sourcePath": "shared-utils/signature_launch/design/conversion/tests/test_conversion.py",
-          "sha256": "cfb154c1e6338243f1932e9f11cc7df7ab648cec38e2b4216f5cd3a749ba8d6a"
+          "sha256": "806684832508d3d7c8b4b42e3aa7cf7137b6e4df14fbc7a5db9be6c402b263eb"
         },
         {
           "path": "signature_launch/design/deadline_display/README.md",
@@ -1186,7 +1196,7 @@
         {
           "path": "signature_launch/design/tests/test_assemble.py",
           "sourcePath": "shared-utils/signature_launch/design/tests/test_assemble.py",
-          "sha256": "a55685632a039cbaf0b9edc81b85fe5c0c4db65405fed0a33b2986885bb42758"
+          "sha256": "eedf25ba1e583cd0ca3e78785206f44c2d853c6c9b288da1e5b725b710b0728f"
         },
         {
           "path": "signature_launch/design/tests/test_layouts_in_browser.py",
