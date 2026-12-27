@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-27T14:39:05Z",
+  "generatedAt": "2026-12-27T15:51:12Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -236,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.36",
+      "version": "v1.1.37",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
       "fileCount": 49,
-      "sizeBytes": 1712176,
-      "treeSha256": "a6974b4b3431534fd1213671dc22d1e23369fbbbf861fe02539f756ff81cd17c",
-      "skillMdSha256": "cb226b5d76fcec7e5e5435b539faacf4c945292dbb119d8cf3540f3f2da68bbc"
+      "sizeBytes": 1713602,
+      "treeSha256": "73f7514ed6eeadd9e77356b7cd003e243f3a5c3345c0f904ae8a52f6060b55f3",
+      "skillMdSha256": "dd687e6400ad6d3fa3fad0df8f1101c2b07faf4cc0bdbd25a43f334f98c17f33"
     },
     {
       "id": "46",
@@ -268,14 +268,14 @@
       "role": "KIE setup: credentials, router and the common rules 1 through 13 (references/kie-common-rules.md)",
       "kind": "skill",
       "required": true,
-      "version": "v7.2.15",
+      "version": "v7.2.16",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/07-kie-setup",
       "installPath": "skills/07-kie-setup",
       "fileCount": 16,
-      "sizeBytes": 385200,
-      "treeSha256": "fdeb0f71d7c52e7a246b0b1433b0b549b0a446fa2d40f967d4239a31da6af94e",
-      "skillMdSha256": "56e89986b8ed127696fc2af8141647ea4fcccb065f2b78c287d2c926c1e4958c"
+      "sizeBytes": 371276,
+      "treeSha256": "56c046b3f9a43d4881cc58f28e698db53260bbc725085b27a8bc185ab5ce2678",
+      "skillMdSha256": "350fc6025be2d4ab1a6c2c5c9af6c36cde0d792235666915cd336089acd59df7"
     },
     {
       "id": "shared-utils",
