@@ -159,9 +159,15 @@ check_eq "10.2D no nested skill1 dirs anywhere" "0" "$NESTED_2"
 # Portable stat: BSD (macOS) uses -f, GNU (Linux) uses -c.
 stat_inode() { case "$(uname -s)" in Darwin) stat -f '%i' "$1";; *) stat -c '%i' "$1";; esac; }
 stat_mtime() { case "$(uname -s)" in Darwin) stat -f '%m' "$1";; *) stat -c '%Y' "$1";; esac; }
-# snap_dir <dir> — relative path, mode, size, mtime and content sha256 of every entry.
-snap_dir() { (cd "$1" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -f '%N|%HT|%Lp|%z|%m' \
-  && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256); }
+# snap_dir <dir> — relative path, type, mode, size, mtime and content sha256 of every entry.
+snap_dir() {
+  case "$(uname -s)" in
+    Darwin) (cd "$1" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -f '%N|%HT|%Lp|%z|%m' \
+      && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256) ;;
+    *) (cd "$1" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n|%F|%a|%s|%Y' \
+      && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum) ;;
+  esac
+}
 
 # ---------------------------------------------------------------------------
 say "== 10.3 existing correct link: up to date, no rewrite (inode/mtime unchanged) =="
