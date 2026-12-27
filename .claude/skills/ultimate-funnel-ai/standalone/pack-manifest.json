@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+  "commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
   "parts": [
    "ufa",
    "kits",
@@ -369,7 +369,7 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "03354b17cea66fad98d92d290b2341bca6c84756bdf68fcc7416cd01bbea17d3"
+   "tree": "7bb293c7b89296b28915014e635ae17eba08f183628e5be01275472d3e0cda91"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
@@ -409,7 +409,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "e53a08a6f64a9c97a99bf2672e78beb990d99f8bb5eb2af38571709afb8deedd"
+   "tree": "5823ef7000963b8b72f2ddaebea5e6d31a11ac3ff0bbda1aa48fe64f90ac8f1e"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",

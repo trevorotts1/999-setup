@@ -13,7 +13,7 @@
   "sources": [
     {
       "repo": "trevorotts1/openclaw-onboarding",
-      "commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "used_for": [
         "49-signature-funnel",
         "71-blackceo-signature-page",
@@ -30,7 +30,7 @@
   ],
   "note_contract_location": {
     "declared_path": "83-black-friday-launcher/launcher_core/dependencies.json",
-    "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+    "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
     "present_at_source_commit": true
   },
   "entries": [
@@ -41,13 +41,13 @@
       "status": "vendored",
       "999_path": ".claude/skills/signature-funnel",
       "source_path": "49-signature-funnel",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "source_version": "2.1.78",
       "files": 177,
       "evidence": "diff -r source vs destination -> identical",
-      "sha256": "sha256:48af75f7f122076f64ce3c4bc829aff38be8269e692f9d5e9df7818076ca419c",
+      "sha256": "sha256:b3a103c6a3f57f18c4e25117532e231fd509dedd29c2c609c7ec5f521e2c1100",
       "999_version": "2.1.78",
-      "source_sha256": "sha256:c25055086e3ceb5c1001b4cc3e8d8f41449666e65c0c6c110a5f55b64da1ed29"
+      "source_sha256": "sha256:452a22e9f49dd3dc70fc7f04f331e30b9462514b00085e021f68219096f8356c"
     },
     {
       "id": "tree-78-signature-product-selection",
@@ -56,7 +56,7 @@
       "status": "vendored",
       "999_path": ".claude/skills/signature-product-selection",
       "source_path": "78-signature-product-selection",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "source_version": "0.2.12",
       "files": 64,
       "evidence": "diff -r source vs destination -> identical",
@@ -71,7 +71,7 @@
       "status": "vendored",
       "999_path": ".claude/skills/signature-order-form",
       "source_path": "79-signature-order-form",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "source_version": "0.1.13",
       "files": 49,
       "evidence": "diff -r source vs destination -> identical",
@@ -86,7 +86,7 @@
       "status": "vendored",
       "999_path": ".claude/skills/signature-upsell",
       "source_path": "80-signature-upsell",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "source_version": "0.2.9",
       "files": 129,
       "evidence": "diff -r source vs destination -> identical",
@@ -102,7 +102,7 @@
       "status": "already_present",
       "999_path": ".claude/skills/signature-downsell",
       "source_path": "81-signature-downsell",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "999_version": "0.1.11",
       "source_version": "0.1.11",
       "drift": {
@@ -123,7 +123,7 @@
       "status": "already_present",
       "999_path": ".claude/skills/signature-thank-you",
       "source_path": "82-signature-thank-you",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "999_version": "0.3.7",
       "source_version": "0.3.7",
       "drift": {
@@ -143,7 +143,7 @@
       "status": "already_present",
       "999_path": ".claude/skills/blackceo-signature-page",
       "source_path": "71-blackceo-signature-page",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "999_version": "1.3.63",
       "source_version": "1.3.65",
       "drift": {
@@ -163,7 +163,7 @@
       "status": "already_present",
       "999_path": ".claude/skills/council-of-wise-elders",
       "source_path": "77-council-of-wise-elders",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "999_version": "1.0.94",
       "source_version": "1.0.94",
       "action": "revendored by scripts/vendor-council-bundle.mjs; per-file distribution digests recorded in installer-registration/council-vendoring.json",
@@ -182,7 +182,7 @@
       "status": "vendored",
       "999_path": "shared-utils/signature_launch",
       "source_path": "shared-utils/signature_launch",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
       "files": 236,
       "evidence": "diff -r source vs destination -> identical",
       "sha256": "sha256:afc8f7ba79d4cf0d1ca8fbf0f48946bb4a569e4ea8cf34a7539ca678ee65d6a3",
@@ -256,13 +256,13 @@
       "status": "vendored",
       "999_path": ".claude/skills/black-friday-launcher",
       "source_path": "83-black-friday-launcher",
-      "source_commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
-      "source_version": "0.2.48",
+      "source_commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
+      "source_version": "0.2.49",
       "files": 149,
       "evidence": "diff -r source vs destination -> identical",
-      "sha256": "sha256:64171c5d63532057e3bd2e0a1118ff4e18d74896e09539f1b8be18b72b480c71",
-      "999_version": "0.2.48",
-      "source_sha256": "sha256:0bc66a05ffe235efb75d6bda26e715882ae63b81e754370a78fd3dde6bb3f943"
+      "sha256": "sha256:812a69b9854e4d825225fe1fc2700e104a44aa44ba43d1bb44ff6b8616143bed",
+      "999_version": "0.2.49",
+      "source_sha256": "sha256:49c09415c8afdb0e728b1e44fe1a0336b51a4366833122464b6dfadc848b4874"
     },
     {
       "id": "skill-number-assigned",
