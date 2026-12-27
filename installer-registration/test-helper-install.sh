@@ -168,6 +168,116 @@ else
   ok "second root untouched when CLAUDE_CONFIG_DIR pins one root"
 fi
 
+step "11. --preserve-existing: differing user file left byte-identical, NO backup dir"
+PRES_HOME="$TMP/preserve-home"
+mkdir -p "$PRES_HOME/.claude/skills/shared-utils"
+printf 'my own edit\n' > "$PRES_HOME/.claude/skills/shared-utils/key_resolver.py"
+BEFORE_PRES="$(cat "$PRES_HOME/.claude/skills/shared-utils/key_resolver.py")"
+run 1 "--preserve-existing fails closed on a differing shared-utils file" \
+  env -u CLAUDE_CONFIG_DIR HOME="$PRES_HOME" \
+  "$PY" "$DEP" install --preserve-existing
+expect_line "PRESERVE existing helper 'shared-utils'" "the failure names the preserved helper"
+expect_line "key_resolver.py" "the failure names the differing file"
+[ "$(cat "$PRES_HOME/.claude/skills/shared-utils/key_resolver.py")" = "$BEFORE_PRES" ] \
+  && ok "differing user file is byte-identical after the refused run" \
+  || bad "differing user file was modified"
+if [ -e "$PRES_HOME/.claude-skill-backups" ]; then
+  bad "--preserve-existing created a backup dir"
+else
+  ok "no backup dir created by --preserve-existing"
+fi
+# A clean root installs with the same flag and still creates no backup dir.
+PRES_CLEAN="$TMP/preserve-clean"
+mkdir -p "$PRES_CLEAN/.claude"
+run 0 "--preserve-existing succeeds on a clean root" \
+  env -u CLAUDE_CONFIG_DIR HOME="$PRES_CLEAN" \
+  "$PY" "$DEP" install --preserve-existing
+if [ -e "$PRES_CLEAN/.claude-skill-backups" ]; then
+  bad "--preserve-existing created a backup dir on a clean root"
+else
+  ok "no backup dir created on a clean root"
+fi
+# A symlinked target is refused, never written through.
+PRES_LINK="$TMP/preserve-link"
+mkdir -p "$PRES_LINK/.claude/skills/shared-utils" "$PRES_LINK/elsewhere"
+printf 'linked content\n' > "$PRES_LINK/elsewhere/key_resolver.py"
+ln -s "$PRES_LINK/elsewhere/key_resolver.py" "$PRES_LINK/.claude/skills/shared-utils/key_resolver.py"
+run 1 "--preserve-existing refuses a symlinked shared-utils file" \
+  env -u CLAUDE_CONFIG_DIR HOME="$PRES_LINK" \
+  "$PY" "$DEP" install --preserve-existing
+[ -L "$PRES_LINK/.claude/skills/shared-utils/key_resolver.py" ] \
+  && ok "symlinked user file is left as a link" \
+  || bad "symlinked user file was replaced"
+[ "$(cat "$PRES_LINK/elsewhere/key_resolver.py")" = "linked content" ] \
+  && ok "symlink target untouched" \
+  || bad "symlink target was written through"
+
+step "12. setup-macos.sh runs helper install in the full Mac path, not --skills-only"
+SETUP="$HERE/../.claude/skills/nine-router-setup/scripts/setup-macos.sh"
+if grep -qx '  install_skill_helpers' "$SETUP"; then
+  ok "setup-macos.sh main() calls install_skill_helpers"
+else
+  bad "setup-macos.sh never calls install_skill_helpers"
+fi
+if grep -q 'install --preserve-existing' "$SETUP"; then
+  ok "install_skill_helpers passes --preserve-existing"
+else
+  bad "install_skill_helpers does not pass --preserve-existing"
+fi
+if grep -q 'Skill helpers: \$SKILL_HELPERS_STATUS' "$SETUP"; then
+  ok "completion report carries the Skill helpers line"
+else
+  bad "completion report lacks the Skill helpers line"
+fi
+# --skills-only is skill-content only: its function body never calls the helper step.
+SKILLS_ONLY_BODY="$(sed -n '/^skills_only_mode() {/,/^}/p' "$SETUP")"
+case "$SKILLS_ONLY_BODY" in
+  *install_skill_helpers*|*helper-deps*) bad "--skills-only calls the helper install" ;;
+  *) ok "--skills-only never calls the helper install" ;;
+esac
+# Run the extracted helper step against a temp HOME (no other setup step runs).
+MAC_HOME="$TMP/mac-home"
+mkdir -p "$MAC_HOME/.claude" "$MAC_HOME/.claude-nine"
+{ echo 'set -euo pipefail'
+  echo 'log() { echo "$*" >&2; }'
+  echo 'fail() { echo "BLOCKER: $*" >&2; exit 1; }'
+  sed -n '/^install_skill_helpers() {/,/^}/p' "$SETUP"
+  echo 'REPO_ROOT="$1"'
+  echo 'install_skill_helpers'
+  echo 'echo "$SKILL_HELPERS_STATUS"'
+} > "$TMP/mac-step.sh"
+mac_step() { env -u CLAUDE_CONFIG_DIR HOME="$MAC_HOME" bash "$TMP/mac-step.sh" "$1"; }
+run 0 "setup helper step succeeds on a fresh HOME" mac_step "$HERE/.."
+every_pinned_helper_present "$MAC_HOME/.claude" "setup step: helpers in ~/.claude"
+every_pinned_helper_present "$MAC_HOME/.claude-nine" "setup step: helpers in ~/.claude-nine"
+expect_line "OK" "setup helper step reports OK"
+run 0 "setup helper step is safe to run twice" mac_step "$HERE/.."
+if [ -e "$MAC_HOME/.claude-skill-backups" ]; then
+  bad "setup helper step created a backup dir"
+else
+  ok "setup helper step created no backup dir"
+fi
+# A person's own differing file survives untouched and stops the step.
+printf 'my own edit\n' > "$MAC_HOME/.claude/skills/shared-utils/key_resolver.py"
+run 1 "setup helper step fails closed on a differing user file" mac_step "$HERE/.."
+expect_line "BLOCKER: the skill helpers were not installed" "the failure says what was not installed"
+[ "$(cat "$MAC_HOME/.claude/skills/shared-utils/key_resolver.py")" = "my own edit" ] \
+  && ok "the person's own file survived" \
+  || bad "a person's own file was lost"
+if [ -e "$MAC_HOME/.claude-skill-backups" ]; then
+  bad "setup helper step created a backup dir after a differing file"
+else
+  ok "no backup dir after a differing file"
+fi
+# A repository whose vendored helpers are gone cannot install them.
+mkdir -p "$TMP/broken/installer-registration"
+cp "$HERE/helper-deps.py" "$HERE/helper-dependencies.json" "$TMP/broken/installer-registration/"
+MAC_HOME2="$TMP/mac-home2"
+mkdir -p "$MAC_HOME2/.claude"
+mac_step2() { env -u CLAUDE_CONFIG_DIR HOME="$MAC_HOME2" bash "$TMP/mac-step.sh" "$1"; }
+run 1 "setup helper step stops when a helper cannot be installed" mac_step2 "$TMP/broken"
+expect_line "BLOCKER: the skill helpers were not installed" "broken repo fails the setup step"
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
 echo "ALL PASS"
