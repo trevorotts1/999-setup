@@ -395,6 +395,9 @@ def parse_pricing(raw):
             "per-1k-chars" if _PER_KCHARS_RE.search(text) else
             "per-character" if _PER_CHAR_RE.search(text) else
             "per-image" if _PER_IMAGE_RE.search(text) else "per-job")
+    if unit == "per-1m-tokens":
+        # Token-billed prose states the rate once and follows with bare figures: "cached text input 225 ($1.125)".
+        nums += [float(x.replace(",", "")) for x in _TOKEN_BARE_FIG_RE.findall(text)]
     return {"credits_min": min(nums) if nums else None, "credits_max": max(nums) if nums else None,
             "unit": unit, "all": nums}
 
@@ -807,7 +810,8 @@ def _norm_request(req):
             "characters": first("characters", "chars", "text_length"),
             "tokens": r.get("tokens"), "input_tokens": r.get("input_tokens"),
             "output_tokens": r.get("output_tokens"), "cached_tokens": r.get("cached_tokens"),
-            "audio": r.get("audio"), "video_input": r.get("video_input")}
+            "audio": r.get("audio"), "video_input": r.get("video_input"),
+            "max_mode": r.get("max_mode")}
 
 
 def _positive_number(v):
@@ -838,6 +842,8 @@ def _entry_matches(e, req):
                 return False
     label = t.get("label")
     if label:
+        if label == "max" and req.get("max_mode") is False:
+            return False
         want = [str(x).strip().lower() for x in (req.get("quality"), req.get("mode")) if x]
         if want and label not in want:
             return False
@@ -964,7 +970,7 @@ def quote_price(raw, request):
               "input_tokens", "output_tokens", "cached_tokens"):
         if req.get(k) is not None and not _positive_number(req.get(k)):
             return refuse("price_request_invalid", "%s must be a positive number (got %r); no paid request" % (k, req.get(k)))
-    for k in ("audio", "video_input"):
+    for k in ("audio", "video_input", "max_mode"):
         if req.get(k) is not None and not isinstance(req.get(k), bool):
             return refuse("price_request_invalid", "%s must be true or false; no paid request" % k)
     for k in ("quality", "mode", "size"):
@@ -1330,7 +1336,7 @@ _RULE_KEYS = ("type", "format", "enum", "const", "minLength", "maxLength", "mini
 
 
 def _finfo(sub):
-    keys = ("type", "format", "minLength", "maxLength", "enum", "minimum", "maximum", "multipleOf", "default",
+    keys = ("type", "format", "description", "minLength", "maxLength", "enum", "minimum", "maximum", "multipleOf", "default",
             "minItems", "maxItems", "nullable", "additionalProperties")
     d = {k: sub[k] for k in keys if k in sub}
     if "maxLength" not in d:
@@ -1500,8 +1506,9 @@ def policy_owner_cap_family(model_id, here=None):
     the family cap, so a sibling route can never quietly fall back to the
     vendor figure merely because it was added after the ruling.
     """
-    # The market id veo-3-1 is the dedicated veo3_fast tier (Skill 75 prompt_limits.MARKET_ALIASES).
-    cap, owner = policy_owner_cap({"veo-3-1": "veo3_fast"}.get(model_id, model_id), here)
+    # The market id veo-3-1 is the dedicated veo3_lite tier (KIE retired veo3_fast/veo3 on 2026-12-09;
+    # Skill 75 prompt_limits.MARKET_ALIASES points the same way).
+    cap, owner = policy_owner_cap({"veo-3-1": "veo3_lite"}.get(model_id, model_id), here)
     if cap is not None:
         return cap, owner
     family = model_id.rsplit("/", 1)[0]
@@ -2650,14 +2657,14 @@ class Adapter:
         A saved copy older than its age limit (catalog TTL 6 h; registry 30 days) is stale: no paid request."""
         live_note = []
         try:
-            r = self.refresh_catalog()
-            st = r.get("state") or {}
-            fetched = float(r.get("fetched_at") or st.get("fetched_at") or 0)
+            models, fetched, src = self.catalog()
+            st = self._catalog_state() or {}
+            fetched = float(fetched or st.get("fetched_at") or 0)
             ttl = int(st.get("ttl_seconds") or CATALOG_TTL)
             age = max(0, int(self.now() - fetched))
             raw = None
             found = False
-            for m in r.get("models") or []:
+            for m in models or []:
                 if isinstance(m, dict) and m.get("model") == model:
                     raw, found = m.get("pricingDesc"), True
                     break
@@ -2668,7 +2675,7 @@ class Adapter:
                         found = True
                         break
             if found:
-                return {"raw": raw, "source": "catalog:" + str(r.get("source") or "cache"),
+                return {"raw": raw, "source": "catalog:" + str(src or "cache"),
                         "stale": age >= ttl, "age_seconds": age, "age_limit_seconds": ttl, "warnings": []}
             live_note = ["model not in the live catalog"]
         except KieError as e:
@@ -2712,21 +2719,25 @@ class Adapter:
         sid = src["source"]
         if sid == "none":
             return self.fail(KieError("price_unavailable", "no live catalog entry and no registry entry for %s" % model),
-                             model_id=model, warnings=w)
+                             model_id=model, warnings=w,
+                             data={"pricing_desc": None, "credits_estimate": None, "preflight_required": None,
+                                   "price_source": sid})
         age_kw = {"price_age_seconds": src["age_seconds"], "price_age_limit_seconds": src["age_limit_seconds"]}
         if src["stale"]:
             why = ("price is stale: %s copy is %s old (age limit %s); no paid request — refresh the catalog or "
                    "rebuild the registry first" % (sid, self._age_text(src["age_seconds"]),
                                                    self._age_text(src["age_limit_seconds"])))
             return self.fail(KieError("price_stale", why), model_id=model, warnings=w,
-                             data={"pricing_desc": src["raw"], "price_source": sid, "price_stale": True, **age_kw})
+                             data={"pricing_desc": src["raw"], "credits_estimate": None, "price_source": sid,
+                                   "price_stale": True, **age_kw})
         raw = src["raw"]
         if request is not None:
             q = quote_price(raw, request)
             if not q["ok"]:
                 return self.fail(KieError(q["code"], q["reason"]), model_id=model, warnings=w,
-                                 data={"pricing_desc": raw, "price_source": sid, "price_basis": "exact_request",
-                                       "price_stale": False, "request": q["request"], **age_kw})
+                                 data={"pricing_desc": raw, "credits_estimate": None, "price_source": sid,
+                                       "price_basis": "exact_request", "price_stale": False,
+                                       "request": q["request"], **age_kw})
             parsed = parse_pricing(raw)
             d = {"pricing_desc": raw, "credits_min": parsed["credits_min"], "credits_max": parsed["credits_max"],
                  "unit": q["unit"], "units": units, "credits_estimate": q["credits"],
@@ -2740,7 +2751,10 @@ class Adapter:
             bad = next(e["unit"] for e in spec["entries"] if e["unit"] in _UNKNOWN_PRICE_UNITS)
             return self.fail(KieError("price_unit_unknown",
                                       "pricing text prices in %s, which has no bounded cost; no paid request" % bad),
-                             model_id=model, warnings=w, data={"pricing_desc": raw, "price_source": sid, **age_kw})
+                             model_id=model, warnings=w,
+                             data={"pricing_desc": raw, "credits_min": None, "credits_max": None, "unit": None,
+                                   "units": units, "credits_estimate": None, "preflight_required": None,
+                                   "preflight_multiplier": PREFLIGHT_MULT, "price_source": sid, **age_kw})
         parsed = parse_pricing(raw)
         if parsed["credits_max"] is None:
             u = _unit_in(raw)
@@ -2749,7 +2763,10 @@ class Adapter:
             else:
                 code, msg = "price_unavailable", ("pricing text has no credit figure (price source: %s); no paid request" % sid)
             return self.fail(KieError(code, msg), model_id=model, warnings=w,
-                             data={"pricing_desc": raw, "price_source": sid, **age_kw})
+                             data={"pricing_desc": raw, "credits_min": parsed["credits_min"],
+                                   "credits_max": parsed["credits_max"], "unit": parsed["unit"], "units": units,
+                                   "credits_estimate": None, "preflight_required": None,
+                                   "preflight_multiplier": PREFLIGHT_MULT, "price_source": sid, **age_kw})
         est = (round(parsed["credits_max"] * units, 4) if parsed["unit"] == "per-character"
                else estimate_credits(parsed, units))
         if parsed["unit"] in SCALING_UNITS or parsed["unit"] == "per-character":
@@ -3255,16 +3272,18 @@ def _request_flags():
         ("--no-audio", {"action": "store_false", "dest": "audio", "default": None}),
         ("--video-input", {"action": "store_true", "default": None}),
         ("--no-video-input", {"action": "store_false", "dest": "video_input", "default": None}),
+        ("--max-mode", {"action": "store_true", "default": None}),
+        ("--no-max-mode", {"action": "store_false", "dest": "max_mode", "default": None}),
         ("--request", {"help": "exact request JSON file (or inline object): mode, quality, size, length/seconds, "
                                "quantity, input_length, output_length, characters, tokens, input_tokens, "
-                               "output_tokens, cached_tokens, audio, video_input"}),
+                               "output_tokens, cached_tokens, audio, video_input, max_mode"}),
     )
 
 
 def _request_from_args(a):
     req = {}
     for k in ("task_kind", "quality", "size", "output_length", "quantity", "input_length", "characters",
-              "tokens", "input_tokens", "output_tokens", "cached_tokens", "audio", "video_input"):
+              "tokens", "input_tokens", "output_tokens", "cached_tokens", "audio", "video_input", "max_mode"):
         v = getattr(a, k, None)
         if v is not None:
             req[k] = v
