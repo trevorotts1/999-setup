@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-27T15:51:12Z",
+  "generatedAt": "2026-12-27T18:59:04Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -236,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.37",
+      "version": "v1.1.38",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
       "fileCount": 49,
-      "sizeBytes": 1713602,
-      "treeSha256": "73f7514ed6eeadd9e77356b7cd003e243f3a5c3345c0f904ae8a52f6060b55f3",
-      "skillMdSha256": "dd687e6400ad6d3fa3fad0df8f1101c2b07faf4cc0bdbd25a43f334f98c17f33"
+      "sizeBytes": 1713705,
+      "treeSha256": "3af42112abab2341747bfbdcee5a188a7d37f676c928a3c98e4adbea2a0ec25b",
+      "skillMdSha256": "2e9e7c5461dfe2173f0101f7956e0b5828c89cf15f6fcf3d0386f7b4afaf251d"
     },
     {
       "id": "46",
