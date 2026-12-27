@@ -12,11 +12,10 @@
 #      verbatim from setup-macos.sh) links the council into a normal Claude
 #      root AND a Claude-Nine root; both links resolve to the one vendored
 #      source and expose the same distribution manifest identity.
-#   D. Backup law (T113): a pre-existing REAL directory at the target is
-#      moved to an external timestamped backup under
-#      $HOME/.claude-skill-backups (never inside a config root), the backup
-#      content is intact, and a repeat run creates no second backup and no
-#      phantom registration.
+#   D. No-backup law (T113, Trevor 2026-12-27): a pre-existing REAL directory
+#      at the target is left exactly as it is, NO backup copy or backup
+#      directory is created, the run reports it skipped, and a repeat run
+#      changes nothing and leaves exactly one council registration.
 #   E. Negative control: a manifest WITHOUT the council entry does not
 #      link it, even though the source directory is on disk.
 #
@@ -117,33 +116,35 @@ AGG_VENDORED="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(proce
   && pass "both roots expose the same canonical identity (aggregate $AGG_CLAUDE)" \
   || fail "identity mismatch: claude=$AGG_CLAUDE nine=$AGG_NINE vendored=$AGG_VENDORED"
 
-echo "== D. update path: real directory backed up outside the roots (T113) =="
+echo "== D. update path: real directory preserved in place, NO backup copy (T113) =="
 HOME_D="$BASE/home-d"; mkdir -p "$HOME_D/.claude/skills/$SKILL_NAME"
 printf 'STALE FIXTURE SKILL\n' > "$HOME_D/.claude/skills/$SKILL_NAME/SKILL.md"
 OUT_D="$(HOME="$HOME_D" REPO_ROOT="$REPO_ROOT" \
   REPO_SKILL_DIR="$REPO_ROOT/.claude/skills/nine-router-setup" \
   bash "$WRAPPER" link_skills_into_root "$HOME_D/.claude" 2>&1)"
-[ -L "$HOME_D/.claude/skills/$SKILL_NAME" ] && pass "stale real directory replaced by the link" \
-  || fail "stale real directory was not replaced by a link"
-BACKUPS="$(ls -d "$HOME_D/.claude-skill-backups/$SKILL_NAME."* 2>/dev/null | wc -l | tr -d ' ')"
-[ "$BACKUPS" = "1" ] && pass "exactly one external backup created" \
-  || fail "expected 1 external backup, found $BACKUPS"
-BACKUP_DIR="$(ls -d "$HOME_D/.claude-skill-backups/$SKILL_NAME."* 2>/dev/null | head -1)"
-[ -f "$BACKUP_DIR/SKILL.md" ] && grep -q 'STALE FIXTURE SKILL' "$BACKUP_DIR/SKILL.md" \
-  && pass "backup content intact (the stale tree survives in the backup)" \
-  || fail "backup content missing or altered"
-case "$BACKUP_DIR" in
-  "$HOME_D/.claude"|"$HOME_D/.claude/"*|"$HOME_D/.claude-nine"|"$HOME_D/.claude-nine/"*)
-    fail "backup landed INSIDE a config root: $BACKUP_DIR" ;;
-  *) pass "backup is outside every config root: $BACKUP_DIR" ;;
+RC_D=$?
+[ ! -L "$HOME_D/.claude/skills/$SKILL_NAME" ] && [ -d "$HOME_D/.claude/skills/$SKILL_NAME" ] \
+  && pass "stale real directory is NOT replaced by a link" \
+  || fail "stale real directory was replaced by a link"
+grep -q 'STALE FIXTURE SKILL' "$HOME_D/.claude/skills/$SKILL_NAME/SKILL.md" \
+  && pass "stale real directory left byte-identical" \
+  || fail "stale real directory content altered"
+[ ! -e "$HOME_D/.claude-skill-backups" ] && pass "no backup directory created" \
+  || fail "a backup directory was created"
+case "$OUT_D" in
+  *"skill skipped: $SKILL_NAME"*|*"skill preserved: $SKILL_NAME"*)
+    pass "run reports the skill left untouched" ;;
+  *) fail "no preserve/skip line in output: $OUT_D" ;;
 esac
-# Repeat run: converged link, no second backup, no phantom.
+# Repeat run: still untouched, still no backup, still one council entry.
 OUT_D2="$(HOME="$HOME_D" REPO_ROOT="$REPO_ROOT" \
   REPO_SKILL_DIR="$REPO_ROOT/.claude/skills/nine-router-setup" \
   bash "$WRAPPER" link_skills_into_root "$HOME_D/.claude" 2>&1)"
-BACKUPS2="$(ls -d "$HOME_D/.claude-skill-backups/$SKILL_NAME."* 2>/dev/null | wc -l | tr -d ' ')"
-[ "$BACKUPS2" = "1" ] && pass "repeat run creates no second backup" \
-  || fail "repeat run created $BACKUPS2 backups (want 1)"
+[ ! -e "$HOME_D/.claude-skill-backups" ] && pass "repeat run creates no backup directory" \
+  || fail "repeat run created a backup directory"
+grep -q 'STALE FIXTURE SKILL' "$HOME_D/.claude/skills/$SKILL_NAME/SKILL.md" \
+  && pass "repeat run leaves the real directory untouched" \
+  || fail "repeat run altered the real directory"
 N_D="$(ls "$HOME_D/.claude/skills" | grep -cx "$SKILL_NAME" || true)"
 [ "$N_D" = "1" ] && pass "repeat run leaves exactly one council registration" \
   || fail "repeat run left $N_D council registrations"

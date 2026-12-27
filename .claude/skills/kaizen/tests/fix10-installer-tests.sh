@@ -203,7 +203,7 @@ grep -q 'OLD-CONTENT' "$OLD_DIR/SKILL.md" \
   || fail "10.4B old source dir was modified or deleted"
 
 # ---------------------------------------------------------------------------
-say "== 10.5 existing real dir: external backup, fresh link, no nested path =="
+say "== 10.5 existing differing real dir: left untouched, no backup copy =="
 F5="$(mktemp -d)"
 make_skel "$F5/repo"
 make_wrapper "$F5/wrapper.sh"
@@ -211,37 +211,37 @@ HOME_5="$F5/home"
 mkdir -p "$HOME_5/.claude/skills/skill1"
 printf -- '---\nname: skill1\ndescription: stale\n---\nSTALE-CONTENT\n' \
   > "$HOME_5/.claude/skills/skill1/SKILL.md"
+BEFORE_5="$(cat "$HOME_5/.claude/skills/skill1/SKILL.md")"
 OUT_5="$(
   HOME="$HOME_5" REPO_ROOT="$F5/repo" REPO_SKILL_DIR="$F5/repo/.claude/skills/nine-router-setup" \
     bash "$F5/wrapper.sh" link_skills_into_root "$HOME_5/.claude" 2>&1
 )"
-[ -L "$HOME_5/.claude/skills/skill1" ] \
-  && [ "$(norm "$HOME_5/.claude/skills/skill1")" = "$(norm "$F5/repo/.claude/skills/skill1")" ] \
-  && pass "10.5A dest is now a link to repo source" \
-  || fail "10.5A dest is not a link to repo source"
-BACKUP_5="$(find "$HOME_5/.claude-skill-backups" -maxdepth 1 -name 'skill1.*' -type d 2>/dev/null | head -1)"
-[ -n "$BACKUP_5" ] && [ -d "$BACKUP_5" ] \
-  && pass "10.5B backup exists: $BACKUP_5" \
-  || fail "10.5B no timestamped backup under $HOME_5/.claude-skill-backups"
-[ -f "$BACKUP_5/SKILL.md" ] && grep -q 'STALE-CONTENT' "$BACKUP_5/SKILL.md" \
-  && pass "10.5C backup contains the stale content" \
-  || fail "10.5C backup missing or lacks STALE-CONTENT"
-[ ! -d "$HOME_5/.claude/skills/skill1/skill1" ] \
-  && pass "10.5D no nested skills/skill1/skill1" \
-  || fail "10.5D nested skills/skill1/skill1 exists"
-NESTED_ANY_5="$(find "$HOME_5/.claude" -path '*/skills/*/*' -type d 2>/dev/null | wc -l | tr -d ' ')"
-check_eq "10.5E no nested skill dirs anywhere under config root" "0" "$NESTED_ANY_5"
-grep -q 'MARKER-REPO-1' "$HOME_5/.claude/skills/skill1/SKILL.md" \
-  && pass "10.5F dest SKILL.md has fresh repo marker (real content refreshed)" \
-  || fail "10.5F dest SKILL.md lacks repo marker"
-# The backup must live OUTSIDE any Claude config root (.claude/ or .claude-nine).
-case "$BACKUP_5" in
-  "$HOME_5/.claude/"*|"$HOME_5/.claude-nine"*) fail "10.5G backup is inside a Claude config root" ;;
-  *) pass "10.5G backup is external to any Claude config root" ;;
+RC_5=$?
+[ ! -L "$HOME_5/.claude/skills/skill1" ] && [ -d "$HOME_5/.claude/skills/skill1" ] \
+  && pass "10.5A real dir is not replaced by a link" \
+  || fail "10.5A real dir was replaced by a link"
+[ "$(cat "$HOME_5/.claude/skills/skill1/SKILL.md")" = "$BEFORE_5" ] \
+  && pass "10.5B differing file is byte-identical after the run" \
+  || fail "10.5B differing file was modified"
+[ ! -e "$HOME_5/.claude-skill-backups" ] \
+  && pass "10.5C no backup dir was created" \
+  || fail "10.5C a backup dir was created"
+case "$OUT_5" in
+  *"skill skipped: skill1"*) pass "10.5D run reports the skill skipped" ;;
+  *) fail "10.5D skip report missing (got: $OUT_5)" ;;
 esac
+check_eq "10.5E linker returns nonzero for a skipped real dir" "1" "$RC_5"
+[ ! -d "$HOME_5/.claude/skills/skill1/skill1" ] \
+  && pass "10.5F no nested skills/skill1/skill1" \
+  || fail "10.5F nested skills/skill1/skill1 exists"
+NESTED_ANY_5="$(find "$HOME_5/.claude" -path '*/skills/*/*' -type d 2>/dev/null | wc -l | tr -d ' ')"
+check_eq "10.5G no nested skill dirs anywhere under config root" "0" "$NESTED_ANY_5"
+grep -q 'STALE-CONTENT' "$HOME_5/.claude/skills/skill1/SKILL.md" \
+  && pass "10.5H stale content survives untouched" \
+  || fail "10.5H stale content was lost"
 
 # ---------------------------------------------------------------------------
-say "== 10.6 two real-dir installs at different times -> two timestamped backups =="
+say "== 10.6 repeat run on a real dir: still no backup dir, still untouched =="
 F6="$(mktemp -d)"
 make_skel "$F6/repo"
 make_wrapper "$F6/wrapper.sh"
@@ -250,25 +250,14 @@ mkdir -p "$HOME_6/.claude/skills/skill1"
 printf 'STALE-ONE\n' > "$HOME_6/.claude/skills/skill1/SKILL.md"
 HOME="$HOME_6" REPO_ROOT="$F6/repo" REPO_SKILL_DIR="$F6/repo/.claude/skills/nine-router-setup" \
   bash "$F6/wrapper.sh" link_skills_into_root "$HOME_6/.claude" >/dev/null 2>&1
-sleep 1
-# Replace the link with a REAL dir again to simulate a second generation of
-# pre-existing content.
-rm -f "$HOME_6/.claude/skills/skill1"
-mkdir -p "$HOME_6/.claude/skills/skill1"
-printf 'STALE-TWO\n' > "$HOME_6/.claude/skills/skill1/SKILL.md"
 HOME="$HOME_6" REPO_ROOT="$F6/repo" REPO_SKILL_DIR="$F6/repo/.claude/skills/nine-router-setup" \
   bash "$F6/wrapper.sh" link_skills_into_root "$HOME_6/.claude" >/dev/null 2>&1
-BACKUPS_6="$(find "$HOME_6/.claude-skill-backups" -maxdepth 1 -name 'skill1.*' -type d | sort)"
-COUNT_6="$(printf '%s\n' "$BACKUPS_6" | grep -c 'skill1\.' || true)"
-check_eq "10.6A two distinct backups" "2" "$COUNT_6"
-FIRST_6="$(printf '%s\n' "$BACKUPS_6" | head -1)"
-SECOND_6="$(printf '%s\n' "$BACKUPS_6" | tail -1)"
-[ -n "$FIRST_6" ] && [ -n "$SECOND_6" ] && [ "$FIRST_6" != "$SECOND_6" ] \
-  && pass "10.6B backup names differ" \
-  || fail "10.6B backup names identical"
-grep -q 'STALE-ONE' "$FIRST_6/SKILL.md" && grep -q 'STALE-TWO' "$SECOND_6/SKILL.md" \
-  && pass "10.6C each backup holds its own generation" \
-  || fail "10.6C backup contents do not match their generations"
+[ ! -e "$HOME_6/.claude-skill-backups" ] \
+  && pass "10.6A no backup dir after two runs" \
+  || fail "10.6A a backup dir was created"
+grep -q 'STALE-ONE' "$HOME_6/.claude/skills/skill1/SKILL.md" \
+  && pass "10.6B real dir content unchanged after two runs" \
+  || fail "10.6B real dir content changed"
 
 # ---------------------------------------------------------------------------
 say "== 10.7 missing source: per-skill error, others continue, nonzero return =="
@@ -315,15 +304,18 @@ for i in 1 2 3 4 5; do
     && LINKED_8=$((LINKED_8 + 1))
 done
 check_eq "10.8B all five linked" "5" "$LINKED_8"
-# Real-dir replacement under spaces too.
+# A differing real dir under spaces is left untouched and no backup dir appears.
 rm -f "$HOME_8/.claude/skills/skill1"
 mkdir -p "$HOME_8/.claude/skills/skill1"
 printf 'STALE\n' > "$HOME_8/.claude/skills/skill1/SKILL.md"
 HOME="$HOME_8" REPO_ROOT="$SKEL_8" REPO_SKILL_DIR="$SKEL_8/.claude/skills/nine-router-setup" \
   bash "$F8/fake home with spaces/wrapper.sh" link_skills_into_root "$HOME_8/.claude" >/dev/null 2>&1
-grep -q 'MARKER-REPO-1' "$HOME_8/.claude/skills/skill1/SKILL.md" \
-  && pass "10.8C real dir replaced by fresh link under spaces" \
-  || fail "10.8C real dir not replaced under spaces"
+grep -q 'STALE' "$HOME_8/.claude/skills/skill1/SKILL.md" && [ ! -L "$HOME_8/.claude/skills/skill1" ] \
+  && pass "10.8C real dir left untouched under spaces" \
+  || fail "10.8C real dir was replaced under spaces"
+[ ! -d "$HOME_8/.claude-skill-backups" ] \
+  && pass "10.8C2 no backup dir under spaces" \
+  || fail "10.8C2 backup dir created under spaces"
 [ -d "$HOME_8/.claude/skills/skill1/skill1" ] \
   && fail "10.8D nested dir under spaces" \
   || pass "10.8D no nested dir under spaces"
