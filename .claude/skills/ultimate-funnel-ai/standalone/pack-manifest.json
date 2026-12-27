@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "eff6512722e1ed25fb79f7879c6a15cf14eddfd8",
+  "commit": "12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0",
   "parts": [
    "ufa",
    "kits",
@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "62cfbbd3a6e6165a66f4b400ce6bd0bbbf8994eb7d368ffb53898f024055c7f7"
+   "tree": "85cef7bf2fcb2b5a6373c223b0948bdd15bfafdee7a646a543bcec9883b26c16"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -397,7 +397,7 @@
   },
   "07-kie-setup": {
    "path": "installer-registration/helpers/07-kie-setup",
-   "tree": "0bf26992dcab18d0b9c36ac369f7999ba55346ff9e538b4f0f6286c5ef183cfb"
+   "tree": "8f026ec7109f3d6c5f902afc1dcbf4326f4aa144d16872cb58f74d37c4513dd3"
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
@@ -409,7 +409,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "20889a29453ad1406b61fcc871f5e5e1a5302076a67ece04170c449e75cdf16a"
+   "tree": "e53a08a6f64a9c97a99bf2672e78beb990d99f8bb5eb2af38571709afb8deedd"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
