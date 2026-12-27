@@ -7,7 +7,7 @@ on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `given on the command line`
-- Source commit: `9f82dc041dc27faf75bfc2a9578b4d3ec83fdbae`
+- Source commit: `eff6512722e1ed25fb79f7879c6a15cf14eddfd8`
 - Source version (S51 `skill-version.txt`): `v2.1.19`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root
@@ -21,7 +21,7 @@ on it. Refresh by re-running the sync from the source commit below.
     `presentation-slide-craft/` (the master QC ruleset included)
   - `shared-utils/kie_prompt_enforcer.py`, `prompt_policy.py`, `kie_prompt_gates.json`
 - Files vendored: 792
-- Tree digest: `sha256:256ff82257100169a78b30f0f2dc5fe7c0e1c1d39681ba4dc024ce8d19901edd`
+- Tree digest: `sha256:b609e31a8e85117227f5e4739762837bf65945294837904d21e8760598bb46f5`
 
 The digest is the generator's: SHA-256 over the newline-terminated,
 path-sorted lines `<file sha256>  <relative path>`, relative to this root.
