@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-27-2a9eb81",
-  "tested_at": "2026-12-27T14:58:29Z",
-  "tested_commit": "2a9eb8104235f09bcdfd71fd62f0c96176af834e",
+  "pin_id": "n999-2026-12-27-16f179f",
+  "tested_at": "2026-12-27T15:53:54Z",
+  "tested_commit": "16f179f363aa28de07713e03ad40afe089ad160f",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.236",
-      "digest": "sha256:898d92c6ef0414a70e66dc60a210e8a4dc717977386e800b44ea3fc5488a080d"
+      "digest": "sha256:20375ab7a1cd339260d2e9331662a5c47ae9c84c8d79913248d5ed6f83e73ca7"
     },
     "drama-studio": {
       "version": "2.7.50",
@@ -70,8 +70,8 @@
       "digest": "sha256:38b5337843a06c6e9dbba6c224484a3640237e3f9eb89a74b72283da9fae24be"
     },
     "ghl-install-pages": {
-      "version": "v27.1.138",
-      "digest": "sha256:62cfbbd3a6e6165a66f4b400ce6bd0bbbf8994eb7d368ffb53898f024055c7f7"
+      "version": "v27.1.139",
+      "digest": "sha256:85cef7bf2fcb2b5a6373c223b0948bdd15bfafdee7a646a543bcec9883b26c16"
     },
     "convert-and-flow-operator": {
       "version": "v2.1.61",
@@ -99,11 +99,11 @@
     },
     "signature-presentation": {
       "version": "v2.1.19",
-      "digest": "sha256:b304c10c160251c6676bb636d63d94cfa258d028ed7b61d1e0343bbdea6ff56b"
+      "digest": "sha256:cee077a554f45956e7daefd0849a677096c4f71e656925febf202c1519f3f3cc"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:fdaeeb019228c3d5865c40a67178a8544c44ac9ed303827f38f5c94697902059"
+      "digest": "sha256:10067c354f111739e642c1e69e0fcacb172138ae251b18e1ba63956097fc3316"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
