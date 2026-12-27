@@ -14,6 +14,9 @@ Pinned versions and sha256 hashes live in helper-dependencies.json.
              covers EVERY config root the machine has: with no --root and no
              CLAUDE_CONFIG_DIR that is both ~/.claude and ~/.claude-nine when
              both exist, so plain claude and claude-nine receive the same set.
+             --preserve-existing NEVER writes a backup copy: a differing or
+             symlinked existing file or directory is left untouched and the run
+             fails closed (nonzero) instead.
   preflight  exit 0 only when every required helper is present at its pinned
              tree hash in every root; otherwise exit 1 naming each failing
              helper, the root and the exact repair command (actionable; stdlib
@@ -346,7 +349,21 @@ def _backup(dst, backup_dir):
         raise RuntimeError(f"backup verification failed: {backup}")
     return backup
 
-def _install_root(root, helpers, backup_dir, multi):
+def _symlinked_component(root, path):
+    """First symlink from <root>/skills down to path (inclusive), or None."""
+    root = Path(root)
+    try:
+        rel = Path(path).relative_to(root)
+    except ValueError:
+        return Path(path) if Path(path).is_symlink() else None
+    cur = root
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return cur
+    return None
+
+def _install_root(root, helpers, backup_dir, multi, preserve=False):
     errors = []
     suffix = f" @ {root}" if multi else ""
     for h in helpers:
@@ -378,6 +395,52 @@ def _install_root(root, helpers, backup_dir, multi):
         # through it and that is all this tool checks.
         if helper_kind(h) == "files":
             rows = h.get("files") or []
+            if preserve:
+                link = _symlinked_component(root, dst)
+                if link is not None:
+                    errors.append(
+                        f"SYMLINKED DESTINATION helper '{name}' (Skill {sid}): "
+                        f"{link} is a symlink; --preserve-existing refuses it "
+                        f"and writes nothing there.{suffix}")
+                    continue
+                blocked = []
+                for r in rows:
+                    target = dst / r["path"]
+                    link = _symlinked_component(root, target)
+                    if link is not None:
+                        blocked.append(f"{r['path']} (symlink component {link})")
+                    elif target.is_symlink() or (
+                            target.exists() and not target.is_file()):
+                        blocked.append(f"{r['path']} (not a regular file)")
+                    elif target.is_file() and r.get("sha256") \
+                            and sha256_file(target) != r["sha256"]:
+                        blocked.append(f"{r['path']} (differs from the pin)")
+                if dst.exists() and not dst.is_dir():
+                    blocked.append(f"{dst} (not a directory)")
+                if blocked:
+                    errors.append(
+                        f"PRESERVE existing helper '{name}' (Skill {sid}): "
+                        f"left untouched: {', '.join(blocked[:8])}"
+                        f"{' and more' if len(blocked) > 8 else ''}. Repair: "
+                        f"move those files aside yourself, then rerun."
+                        f"{suffix}")
+                    continue
+                missing = [r["path"] for r in rows
+                           if not (dst / r["path"]).is_file()]
+                try:
+                    dst.mkdir(parents=True, exist_ok=True)
+                    for r in rows:
+                        target = dst / r["path"]
+                        if target.is_file():
+                            continue
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(src / r["path"], target)
+                except Exception as e:
+                    errors.append(f"INSTALL FAILED helper '{name}': {e}{suffix}")
+                    continue
+                print(f"helper install: {name} {ver} -> {dst} "
+                      f"({'merged' if missing else 'up to date'})")
+                continue
             if dst.is_symlink():
                 missing = [r["path"] for r in rows if not (dst / r["path"]).is_file()]
                 if missing:
@@ -408,6 +471,38 @@ def _install_root(root, helpers, backup_dir, multi):
                   f"({'merged' if stale else 'up to date'})")
             continue
         # 2. converge the install target
+        if preserve:
+            link = _symlinked_component(root, dst)
+            if link is not None:
+                errors.append(
+                    f"SYMLINKED DESTINATION helper '{name}' (Skill {sid}): "
+                    f"{link} is a symlink; --preserve-existing refuses it and "
+                    f"writes nothing there.{suffix}")
+                continue
+            if dst.is_dir():
+                if pin and tree_hash(dst) == pin:
+                    print(f"helper install: {name} {ver} -> {dst} (up to date)")
+                    continue
+                errors.append(
+                    f"PRESERVE existing helper '{name}' (Skill {sid}): {dst} "
+                    f"differs from the pin and is left untouched; "
+                    f"--preserve-existing never writes a backup copy. Repair: "
+                    f"move {dst} aside yourself, then rerun.{suffix}")
+                continue
+            if dst.exists() or dst.is_symlink():
+                errors.append(
+                    f"PRESERVE existing helper '{name}' (Skill {sid}): {dst} "
+                    f"is not a directory and is left untouched; "
+                    f"--preserve-existing never writes a backup copy. Repair: "
+                    f"move {dst} aside yourself, then rerun.{suffix}")
+                continue
+            try:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(src, dst)
+                print(f"helper install: {name} {ver} -> {dst} (installed)")
+            except Exception as e:
+                errors.append(f"INSTALL FAILED helper '{name}': {e}{suffix}")
+            continue
         try:
             if dst.is_dir() and not dst.is_symlink():
                 if pin and tree_hash(dst) == pin:
@@ -442,13 +537,15 @@ def _install_root(root, helpers, backup_dir, multi):
 
 def cmd_install(a):
     roots = config_roots(a.root)
+    preserve = getattr(a, "preserve_existing", False)
     backup_dir = (Path(a.backup_dir).expanduser() if a.backup_dir
                   else Path.home() / ".claude-skill-backups")
     manifest = load_manifest(a.manifest)
     helpers = all_helpers(manifest)  # optional helpers ship too
     errors = []
     for root in roots:
-        errors += _install_root(root, helpers, backup_dir, len(roots) > 1)
+        errors += _install_root(root, helpers, backup_dir, len(roots) > 1,
+                                preserve)
     if errors:
         for e in errors:
             print(f"helper install: FAIL {e}")
@@ -598,6 +695,10 @@ def main(argv=None):
     p = sub.add_parser("install", help="Install pinned helpers, then preflight.")
     common(p)
     p.add_argument("--backup-dir", default=None)
+    p.add_argument("--preserve-existing", action="store_true",
+                   help="Never write a backup copy: leave any differing or "
+                        "symlinked existing file or directory untouched and "
+                        "fail the run (nonzero).")
 
     p = sub.add_parser("preflight",
                        help="Exit 1 unless every required helper is present "

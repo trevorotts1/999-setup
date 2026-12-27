@@ -148,23 +148,10 @@ Target:  <Claude config root>/skills/<skill-name>
 single default root (`$CLAUDE_CONFIG_DIR` if the user set one, otherwise `~/.claude`) on
 Windows. Where a step names one root, repeat it for each root the machine has.
 
-- If a previous copy of any bundled skill already exists at the target, **back it up**
-  first (move it aside with a timestamp suffix) before copying the new one. **Move it
-  OUTSIDE the config root** — not into another folder under `skills/`, and not into
-  `<Claude config root>/backups/` either. Observed directly on a real machine: a full
-  skill tree (`SKILL.md` and all) left anywhere beneath a config root is picked up by
-  the harness and registers as a **second, phantom skill** named after the backup
-  directory. That pollutes every future session with a duplicate entry and invites an
-  agent to load the stale copy by mistake. `spec-protocol`'s own
-  `tools/self-update.sh` defaults its backups to `$HOME/.spec-protocol-backups` for
-  exactly this reason. Use a home-level directory outside every config root:
-
-  ```text
-  macOS:    $HOME/.claude-skill-backups/<skill-name>.<timestamp>
-  Windows:  %USERPROFILE%\.claude-skill-backups\<skill-name>.<timestamp>
-  ```
-
-  Keep the timestamp suffix — it is what makes a repeat run non-destructive.
+- NO backup copies. If a previous copy of any bundled skill already exists at the target
+  and differs from the shipped tree, leave it EXACTLY as it is and report it skipped
+  (exit nonzero) — never move or copy it aside, never create a backup directory. The
+  operator decides what to do with their own copy.
 - Copy each whole skill directory, including `references/`, `scripts/`, `tools/`, and
   `PROMPT-QC-INSTRUCTIONS.md`.
 
@@ -184,13 +171,14 @@ prompt enforcer and gate list. A `files` helper is MERGED into the installed
 `skills/shared-utils` tree and never replaces it, so an install cannot downgrade a box to a
 KIE-only subset. After step 5's skill copies, run from the repository root:
 
-- macOS:   `python3 installer-registration/helper-deps.py install`
-- Windows: `py installer-registration\helper-deps.py install`
+- macOS:   `python3 installer-registration/helper-deps.py install --preserve-existing`
+- Windows: `py installer-registration\helper-deps.py install --preserve-existing`
 
 One install run lands **every** helper in **both** roots this machine has —
 `~/.claude/skills` and `~/.claude-nine/skills` — and still honors `CLAUDE_CONFIG_DIR` for a
-machine that runs a single root (a differing pre-existing copy is first moved to
-`$HOME/.claude-skill-backups/`, never deleted), verifies every vendored tree against its
+machine that runs a single root (`--preserve-existing` writes NO backup copy: any differing
+pre-existing file or directory, or a symlinked target, is left untouched and the run fails
+closed nonzero), verifies every vendored tree against its
 pin, and finishes by running the helper preflight. Treat a nonzero exit as a BLOCKER and
 follow the printed repair line; the output names the helper that failed and the exact
 command that fixes it. `claude-nine` exports `CLAUDE_CONFIG_DIR` itself; do not override it

@@ -366,14 +366,13 @@ ensure_gh() {
 # to the SAME source is left alone ("up to date"), a stale link is removed
 # (the link only, never its target) and recreated.
 #
-# PRESERVATION (P15/XR-1): the adapter's plan decides, and its decide() is the
-# authority. `preserve` means an installation that is newer, unreadable, or not
-# the shipped bytes is left EXACTLY as it is - never replaced, and no backup
-# minted. Only the standalone fallback below (no repo checkout, so no adapter to
-# ask) still applies link_one_skill's own real-directory rule, which moves a
-# real directory to an EXTERNAL timestamped backup
-# ($HOME/.claude-skill-backups/<skill>.<timestamp>, never inside any Claude
-# config root) verified to exist BEFORE the link is created.
+# PRESERVATION (P15/XR-1, Trevor 2026-12-27): the adapter's plan decides, and
+# its decide() is the authority. `preserve` means an installation that is newer,
+# unreadable, or not the shipped bytes is left EXACTLY as it is - never
+# replaced, and no backup minted. NO BACKUP COPIES, anywhere: the standalone
+# fallback below (no repo checkout, so no adapter to ask) leaves a differing
+# real directory in place and reports it as skipped (link_one_skill returns 1)
+# instead of moving it aside.
 # Missing sources fail per-skill with a clear error; other skills continue
 # and the function returns the failure count (nonzero = at least one failed).
 # Never creates a config root it was not handed — callers decide which roots
@@ -418,15 +417,16 @@ resolve_skill_source() {
 }
 
 # link_one_skill <src> <dst> <name> — converge ONE skill to a link at <dst>
-# pointing at physical <src>. Order of operations is load-bearing:
-#   up-to-date check -> backup real dir EXTERNALLY -> VERIFY backup ->
-#   replace. An existing destination is never deleted before its backup is
-#   proven to exist. A symlink is removed as a link only (never rm -rf, never
-#   its target). Prints one status line per skill; returns 1 on failure.
+# pointing at physical <src>. Order of operations:
+#   up-to-date check -> stale LINK removed (link only, never its target) ->
+#   VERIFY the link resolves -> create. A differing REAL directory is NEVER
+#   moved or copied: left exactly as it is, reported as skipped, returns 1.
+#   NO BACKUP COPIES — ~/.claude-skill-backups is never created. Prints one
+#   status line per skill; returns 1 on failure or skip.
 # Sourced by the fixture tests and called directly with fixture paths.
 link_one_skill() {
   local src="$1" dst="$2" name="$3"
-  local dst_real ts backup
+  local dst_real
   [ -n "$src" ] && [ -n "$dst" ] && [ -n "$name" ] || {
     echo "skill ERROR: $name: internal missing src/dst/name" >&2; return 1; }
   dst_real="$(cd -P "$dst" 2>/dev/null && pwd -P)" || dst_real=""
@@ -438,15 +438,8 @@ link_one_skill() {
     if [ -L "$dst" ]; then
       rm -f "$dst" || { echo "skill ERROR: $name: could not remove stale link at $dst" >&2; return 1; }
     else
-      ts="$(date +%Y%m%dT%H%M%S)"
-      backup="$HOME/.claude-skill-backups/$name.$ts"
-      mkdir -p "$HOME/.claude-skill-backups" || { echo "skill ERROR: $name: could not create backup parent $HOME/.claude-skill-backups" >&2; return 1; }
-      mv "$dst" "$backup" || { echo "skill ERROR: $name: could not move $dst to $backup" >&2; return 1; }
-      if [ ! -d "$backup" ]; then
-        echo "skill ERROR: $name: backup verification failed for $backup; leaving everything intact" >&2
-        return 1
-      fi
-      echo "skill backed up: $name: $dst -> $backup"
+      echo "skill skipped: $name: $dst is a real directory that differs from the shipped copy; left untouched (no backup copy)"
+      return 1
     fi
   fi
   mkdir -p "$(dirname "$dst")" 2>/dev/null || true
@@ -566,6 +559,33 @@ install_standalone_pack() {
     STANDALONE_PACK_STATUS="OK (installed from $skills; caf ready)"
   fi
   log "standalone pack: $STANDALONE_PACK_STATUS"
+}
+
+# install_skill_helpers — the pinned KIE/Agnes helpers
+# (installer-registration/helpers), installed by the repository's own
+# helper-deps.py into every config root this machine has. --preserve-existing:
+# NO backup copies — a differing existing user file or directory is left
+# untouched and helper-deps.py fails closed (nonzero), which stops setup here.
+# It ends with its preflight, so exit 0 means every helper is in place. A
+# standalone copy of this skill (no repository above it) has no helpers to
+# install. Sets SKILL_HELPERS_STATUS for the completion report.
+install_skill_helpers() {
+  local deps="${REPO_ROOT:-}/installer-registration/helper-deps.py" out rc
+  if [ ! -f "$deps" ]; then
+    SKILL_HELPERS_STATUS="SKIPPED - no repository checkout above this skill"
+    log "skill helpers: $SKILL_HELPERS_STATUS"
+    return 0
+  fi
+  set +e
+  out="$(python3 -I -B "$deps" install --preserve-existing 2>&1)"
+  rc=$?
+  set -e
+  printf '%s\n' "$out" | sed 's/^/[skill-helpers] /' >&2
+  if [ "$rc" -ne 0 ]; then
+    fail "the skill helpers were not installed (helper-deps.py exit $rc): $out"
+  fi
+  SKILL_HELPERS_STATUS="OK"
+  log "skill helpers: $SKILL_HELPERS_STATUS"
 }
 
 # Fix #52: the claude-nine launcher sources claude-code-lib.sh from its own
@@ -2014,6 +2034,10 @@ main() {
   #      A differing copy of the person's own is kept and setup goes on; a box
   #      without this skill folder skips the step.
   install_standalone_pack "$CLAUDE_SKILLS_ROOT/skills"
+  # 11a2. The pinned KIE/Agnes helpers into every config root (AGENT_INSTALL
+  #       section 5.1). --preserve-existing: no backup copies, fails closed on a
+  #       differing user file. Never runs in --skills-only (skill content only).
+  install_skill_helpers
   SKILL_MISSING=""
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -2367,6 +2391,7 @@ Personal skill in normal claude: $SKILL_VISIBLE
 Personal skill in claude-nine: $NINE_SKILL_VISIBLE
 Bundled skill links: $SKILL_LINK_STATUS
 Standalone ultimate-funnel-ai pack (caf): $STANDALONE_PACK_STATUS
+Skill helpers: $SKILL_HELPERS_STATUS
 Codex skill links: $CODEX_LINK_STATUS
 Auto-compaction: settings 500k tokens — $AUTO_COMPACT_STATUS; claude-nine compacts at 200k (launcher env, below the 256K fallback lane)
 Auto-compaction per root:
