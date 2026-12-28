@@ -339,14 +339,16 @@ function patchLevels(src) {
   // levels row whose pattern serves the family (generic AND qualified) in
   // place, mirroring the mimo/glm-5.2 correction choice; the post-check
   // now verifies each of them, so a refused drift can never be stamped.
-  for (const [rowRe, row] of [
-    [/\{(?:provider:"[^"]*",)?pattern:"\*agnes\*",levels:\[[^\]]*\]\}/g, AGNES_NEW],
-    [/\{(?:provider:"[^"]*",)?pattern:"\*nemotron\*",levels:\[[^\]]*\]\}/g, NEMO_NEW],
+  // N11-D2 residue (#591): a provider-qualified row keeps its provider on
+  // rewrite - a generic row carries the all-levels set for every provider,
+  // but a qualified row's set belongs to that provider alone.
+  for (const [rowRe, pattern, levels] of [
+    [/\{(?:provider:"([^"]*)",)?pattern:"\*agnes\*",levels:\[[^\]]*\]\}/g, '*agnes*', ALL_LEVELS],
+    [/\{(?:provider:"([^"]*)",)?pattern:"\*nemotron\*",levels:\[[^\]]*\]\}/g, '*nemotron*', ALL_LEVELS],
   ]) {
-    if (rowRe.test(rowPatched)) {
-      rowPatched = rowPatched.replace(rowRe, row);
-    }
-    rowRe.lastIndex = 0;
+    rowPatched = rowPatched.replace(rowRe, (m, prov) => (prov
+      ? `{provider:"${prov}",pattern:"${pattern}",levels:${levels}}`
+      : `{pattern:"${pattern}",levels:${levels}}`));
   }
   const hasAg = rowPatched.includes('*agnes*');
   const hasNe = rowPatched.includes('*nemotron*');
@@ -699,9 +701,21 @@ function selftest() {
     const s = fs.readFileSync(agFix.f, 'utf8');
     const rows = parseRows(s).filter((r) => r.pattern === '*agnes*');
     t(rows.length === 2 && rows.every((r) => r.levels === '["none","low","medium","high","xhigh","max"]'), 'unstamped agnes shadow: BOTH rows corrected to all-levels');
+    t(rows.some((r) => r.provider === 'agnes'), 'unstamped agnes shadow: provider attribute preserved on rewrite (#591 residue)');
     t(run(['--check', '--pkg', agFix.d, '--quiet']) === 0, 'unstamped agnes shadow: --check 0 after correction');
   }
   fs.rmSync(agFix.d, { recursive: true, force: true });
+  // (#591 residue) a provider-qualified nemotron row keeps its provider too.
+  const neFix = mkLevelsPkg('let o=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{provider:"openrouter",pattern:"*nemotron*",levels:["low"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},{provider:"ollama",pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];');
+  t(run(['--pkg', neFix.d, '--quiet']) === 10, 'unstamped nemotron shadow: apply corrects and stamps (10)');
+  {
+    const s = fs.readFileSync(neFix.f, 'utf8');
+    const rows = parseRows(s).filter((r) => r.pattern === '*nemotron*');
+    t(rows.length === 2 && rows.every((r) => r.levels === '["none","low","medium","high","xhigh","max"]'), 'unstamped nemotron shadow: BOTH rows corrected to all-levels');
+    t(rows.some((r) => r.provider === 'openrouter'), 'unstamped nemotron shadow: provider attribute preserved on rewrite (#591 residue)');
+    t(run(['--check', '--pkg', neFix.d, '--quiet']) === 0, 'unstamped nemotron shadow: --check 0 after correction');
+  }
+  fs.rmSync(neFix.d, { recursive: true, force: true });
   fs.rmSync(drift, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');
