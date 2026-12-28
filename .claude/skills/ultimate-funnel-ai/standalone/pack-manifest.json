@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "979c6fa10ec5d276ad6b2e9ae0e6ca954d2306ed595e08c24ffbe99187bdea91"
+   "tree": "491330783d1a517401e45dad69c223d5ef0d2b57fee1c03440ce8d4bf766e3a9"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -365,7 +365,7 @@
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "75ab2319b4b1c96bc758fb5f7c9c0a571813d32d68f58adc61bbc6fd40244ddf"
+   "tree": "13d67e88ee939a655aec2dca481240fd04b6e3f6c0375806ac81ce341e69aff6"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
