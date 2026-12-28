@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-28-c4c0b3e",
-  "tested_at": "2026-12-28T02:16:37Z",
-  "tested_commit": "c4c0b3e91e73a091bac0c6e6e6a54f1dfb2923c9",
+  "pin_id": "n999-2026-12-28-dd047f2",
+  "tested_at": "2026-12-28T17:43:41Z",
+  "tested_commit": "dd047f2c4ef87fcf43abb527b8f899c6e271eafe",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -31,7 +31,7 @@
     },
     "blackceo-signature-page": {
       "version": "1.3.63",
-      "digest": "sha256:d46776ded8132afdc9484ea7dc1b4143d047dd2e656eb0f09d0834f0659351e2"
+      "digest": "sha256:75ab2319b4b1c96bc758fb5f7c9c0a571813d32d68f58adc61bbc6fd40244ddf"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -71,11 +71,11 @@
     },
     "ghl-install-pages": {
       "version": "v27.1.139",
-      "digest": "sha256:85cef7bf2fcb2b5a6373c223b0948bdd15bfafdee7a646a543bcec9883b26c16"
+      "digest": "sha256:979c6fa10ec5d276ad6b2e9ae0e6ca954d2306ed595e08c24ffbe99187bdea91"
     },
     "convert-and-flow-operator": {
-      "version": "v2.1.61",
-      "digest": "sha256:4bb8e1746b9d91330679028791bb93eb85dadec117f60db3a1abdfe14fdf4e6e"
+      "version": "v2.1.63",
+      "digest": "sha256:56a4052236f81c150e0008ff71c9c0a4ea10e0679377cc063b2ec957f16bb2f5"
     },
     "signature-funnel": {
       "version": "2.1.78",
@@ -103,7 +103,7 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:049c074ae490deb27d9baa7964be12f71a186bff37981f6d145fc5592b8067e4"
+      "digest": "sha256:7180db04bc53df8fbe8facca170f4cf703b56067b28664ec653b4a28f7bb100c"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
