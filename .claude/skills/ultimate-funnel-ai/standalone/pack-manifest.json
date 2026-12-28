@@ -357,15 +357,15 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "85cef7bf2fcb2b5a6373c223b0948bdd15bfafdee7a646a543bcec9883b26c16"
+   "tree": "979c6fa10ec5d276ad6b2e9ae0e6ca954d2306ed595e08c24ffbe99187bdea91"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "4bb8e1746b9d91330679028791bb93eb85dadec117f60db3a1abdfe14fdf4e6e"
+   "tree": "56a4052236f81c150e0008ff71c9c0a4ea10e0679377cc063b2ec957f16bb2f5"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "d46776ded8132afdc9484ea7dc1b4143d047dd2e656eb0f09d0834f0659351e2"
+   "tree": "75ab2319b4b1c96bc758fb5f7c9c0a571813d32d68f58adc61bbc6fd40244ddf"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
@@ -413,7 +413,7 @@
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "40523f6df09b9b91481c12fc9cef8b29b17a6497b297b25bdd96fcc5fdec943a"
+   "tree": "8e6cafe41aac9e10724870ca9aacc071d50d73af3b927810a9603b9e135e08fd"
   }
  }
 }
