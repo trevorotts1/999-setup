@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "82b7ce483c52b7de80e09368ccc35cffcc78abfb",
+  "commit": "999b27710331a8f67ad24c2db81d254c32cd8884",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.21"
+  "version": "1.0.23"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
@@ -98,7 +98,7 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/promise.py": "e5b5954b70e479acf66c11d9e1d46320f50f99d74ee57983966e2003d9855a01",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/question_block.py": "ea164a227a9d01f1c7dea1a190bc7474410fdb7da1cd105910ec60480ae6e1f8",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/skill71.py": "543f08e304e6f8d5aad4fc73f91cddf6279b814b9cf623f54ff9caf2c526f1b3",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/writing.py": "494a88ee9622b49778f1e6360ceeac425b8f38c83a0d848f450d36f0feca60ed",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill71/writing.py": "e4834e4c31e90d369ad053caf09a3f6860c148803b30869e2a891bc9d3e81455",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/admatch/__init__.py": "43b7b0653c131072dce640354407c6a4c9a633050ec84d17df0b38ba728c15d5",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/admatch/brief.py": "645347abad89b92e94805fcc759a674ddf3b3ac685f66d7777922737d34b7641",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/campaign/audiences/__init__.py": "7614ab37fd1738ae116caeb32483e6b44a56a51d5ceceb5d53080faf9476c7ea",
