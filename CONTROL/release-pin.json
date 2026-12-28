@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-28-c4c0b3e",
-  "tested_at": "2026-12-28T02:16:37Z",
-  "tested_commit": "c4c0b3e91e73a091bac0c6e6e6a54f1dfb2923c9",
+  "pin_id": "n999-2026-12-28-e53ca59",
+  "tested_at": "2026-12-28T20:32:57Z",
+  "tested_commit": "e53ca597e96644fee80ef229c8f49f8e3f5fb6b5",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -31,7 +31,7 @@
     },
     "blackceo-signature-page": {
       "version": "1.3.63",
-      "digest": "sha256:d46776ded8132afdc9484ea7dc1b4143d047dd2e656eb0f09d0834f0659351e2"
+      "digest": "sha256:13d67e88ee939a655aec2dca481240fd04b6e3f6c0375806ac81ce341e69aff6"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -70,16 +70,16 @@
       "digest": "sha256:6a144f437eddb4edd7e926be93fd8b70639185ad8946ab64ebf2fbd4ec2c94d2"
     },
     "ghl-install-pages": {
-      "version": "v27.1.139",
-      "digest": "sha256:85cef7bf2fcb2b5a6373c223b0948bdd15bfafdee7a646a543bcec9883b26c16"
+      "version": "v27.1.143",
+      "digest": "sha256:60f7bba04a181344d0988fc67835d431987f3aacb190d89bfb1fc101a5c871a8"
     },
     "convert-and-flow-operator": {
-      "version": "v2.1.61",
-      "digest": "sha256:4bb8e1746b9d91330679028791bb93eb85dadec117f60db3a1abdfe14fdf4e6e"
+      "version": "v2.1.63",
+      "digest": "sha256:56a4052236f81c150e0008ff71c9c0a4ea10e0679377cc063b2ec957f16bb2f5"
     },
     "signature-funnel": {
       "version": "2.1.78",
-      "digest": "sha256:7bb293c7b89296b28915014e635ae17eba08f183628e5be01275472d3e0cda91"
+      "digest": "sha256:076103a01dfe56f8701a8e43d803a7a3b236c65623c5bdbc751d2af8e242cf39"
     },
     "signature-product-selection": {
       "version": "0.2.12",
@@ -99,11 +99,11 @@
     },
     "signature-presentation": {
       "version": "v2.1.19",
-      "digest": "sha256:cee077a554f45956e7daefd0849a677096c4f71e656925febf202c1519f3f3cc"
+      "digest": "sha256:43834b093c35765d282e277af1ddf70074e896c213fe7a07b89a2b15e0f66d3a"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:049c074ae490deb27d9baa7964be12f71a186bff37981f6d145fc5592b8067e4"
+      "digest": "sha256:b96cf45334f00bcbf99155ae8f40b4fb955832a60250ff0ede5ebfb8de70b8f2"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
