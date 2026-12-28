@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "999b27710331a8f67ad24c2db81d254c32cd8884",
+  "commit": "fd9eab03a148cfb3a65e402550fe17b35ed222b0",
   "parts": [
    "ufa",
    "kits",
@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "27304470789f8317a82b956cbd11ce6a7c8fb51f0ebe57eea6affdd2dcf55304"
+   "tree": "fd67f25835c91196729fef6deaef8344c83d4c3b1226d1e149e33d6b973da50b"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
