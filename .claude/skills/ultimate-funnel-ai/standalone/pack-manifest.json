@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "60f7bba04a181344d0988fc67835d431987f3aacb190d89bfb1fc101a5c871a8"
+   "tree": "27304470789f8317a82b956cbd11ce6a7c8fb51f0ebe57eea6affdd2dcf55304"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -365,7 +365,7 @@
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "13d67e88ee939a655aec2dca481240fd04b6e3f6c0375806ac81ce341e69aff6"
+   "tree": "77e384ac92ebcb8c45973179e1a2ad34b357362c111193e525ba0bbad56dc079"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
@@ -401,7 +401,7 @@
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "a5ec269f3a83456f45231e9c8c6b89241adf05c9be9db6b32a1dc1d858fb68c1"
+   "tree": "9440876878ee38e0ca53d39ca52fcd38b847250a6a390e379997b190e688267e"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,11 +409,11 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "5823ef7000963b8b72f2ddaebea5e6d31a11ac3ff0bbda1aa48fe64f90ac8f1e"
+   "tree": "7683dba8543e3c0ac678f5478d767810954bc75485040f8f48df3146a6213607"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "8e6cafe41aac9e10724870ca9aacc071d50d73af3b927810a9603b9e135e08fd"
+   "tree": "161032e92ddae4e4b9db0901b18f5fb398cc1589be791bc91daef92f38005b1d"
   }
  }
 }
