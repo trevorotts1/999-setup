@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-29-e888a7a",
-  "tested_at": "2026-12-29T18:28:25Z",
-  "tested_commit": "e888a7a11fddffae4b0ee58fd7119cde4cc02eec",
+  "pin_id": "n999-2026-12-29-6457991",
+  "tested_at": "2026-12-29T19:13:36Z",
+  "tested_commit": "64579913ac0b72d2901dcaa0139f3e4259829bec",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -31,7 +31,7 @@
     },
     "blackceo-signature-page": {
       "version": "1.3.63",
-      "digest": "sha256:f74b973ba9c659148507f016eacb9be2a6e66536f79f34d69ea5d002a2822892"
+      "digest": "sha256:a6d05d929244ebe58746da64d61a64e3bbaee70273c27da641bdf6b12b7fe36c"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.236",
-      "digest": "sha256:55dfed77f675c2a3add78f609313ae1e2916c8ce3b9e356a556712de9b72f20a"
+      "digest": "sha256:8c78f965d9a21fe4d32ea97bda264c9266a714e7bb7538a2872e423275131f0c"
     },
     "drama-studio": {
       "version": "2.7.50",
@@ -99,11 +99,11 @@
     },
     "signature-presentation": {
       "version": "v2.1.20",
-      "digest": "sha256:b50e9d98c2b1351c24f6f1d537de430977408609b27fc90517be6fe103be8718"
+      "digest": "sha256:4476026f8a4edfe01fdb7ed25c1afa2637deb37603e154dfca866c2e0b4505dd"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:f37f28f2ba73af41b62cd82b91410051b481724cc0836056520ff362a0e2fc33"
+      "digest": "sha256:3f56127d2f0deb7aa1627ae37703187d70f2370234bee4294f28486390f3be30"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
