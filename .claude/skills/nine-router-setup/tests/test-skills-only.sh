@@ -515,6 +515,35 @@ FAKE_SCRIPTS="$FE/.claude/skills/nine-router-setup/scripts"
 H26="$ROOT/h26"; okbox "$H26"; mkdir -p "$H26/.claude-nine/skills"; ln -s "$O51" "$H26/.claude-nine/skills/51-signature-presentation"
 run "$H26" --skills-only
 [ "$RC" -eq 0 ] && [ -L "$H26/.claude-nine/skills/51-signature-presentation" ] && pass "one copy per host: an only copy is never unlinked" || fail "one copy per host: removed the only copy (rc=$RC)"
+
+# --- 15. workflow copies saved before convert-and-flow-operator hid logins ------
+# Invented values only. One copy sits in the installed skill, one in an older tree that a stale
+# link leads to: apply repairs that link, so the pass must have looked there first.
+FC="$ROOT/fake-caf"; mkfake "$FC" convert-and-flow-operator
+FAKE_SCRIPTS="$FC/.claude/skills/nine-router-setup/scripts"
+H27="$ROOT/h27"; okbox "$H27"; mkdir -p "$H27/.claude-nine/skills"
+CAF_REL="convert-and-flow-operator/tools/engine/data/snapshots/LOC001/WF001"
+OLDCAF="$ROOT/elsewhere/old-caf"; mkdir -p "$H27/.claude/skills/$CAF_REL" "$OLDCAF/$CAF_REL"
+printf '0.0.1\n' > "$OLDCAF/convert-and-flow-operator/skill-version.txt"
+ln -s "$OLDCAF/convert-and-flow-operator" "$H27/.claude-nine/skills/convert-and-flow-operator"
+COPY1="$H27/.claude/skills/$CAF_REL/20260901T010203Z.json"; COPY2="$OLDCAF/$CAF_REL/20260901T010204Z-pre-update.json"
+for c in "$COPY1" "$COPY2"; do printf '{"id": "WF001", "authorization": {"type": "BEARER", "data": {"token": "FAKE-LOGIN-CANARY"}}, "kept": [1, "two"]}' > "$c"; done
+B27="$(snap "$H27")$(snap "$OLDCAF")"; run "$H27" --skills-only --check
+[ "$B27" = "$(snap "$H27")$(snap "$OLDCAF")" ] && pass "old copies: check writes nothing" || fail "old copies: check wrote"
+case "$OUT" in *"2 WOULD have logins hidden"*) pass "old copies: check counts what it would hide";; *) fail "old copies: check does not count them";; esac
+run "$H27" --skills-only
+[ "$RC" -eq 0 ] && ! grep -rq FAKE-LOGIN-CANARY "$H27" "$OLDCAF" && pass "old copies: apply hides the login in both, the older linked tree included" || fail "old copies: a login is still readable (rc=$RC)"
+[ -f "$COPY1" ] && [ -f "$COPY2" ] && grep -q '"two"' "$COPY1" && grep -q '"two"' "$COPY2" && pass "old copies: both files are still there with their other content" || fail "old copies: a file or its content is gone"
+SAID="$(grep -F '[old workflow copies]' <<< "$OUT")"
+case "$OUT$SAID" in *FAKE-LOGIN-CANARY*) fail "old copies: the output shows a value";; *) pass "old copies: the output shows no value";; esac
+case "$SAID" in *LOC001*|*WF001*) fail "old copies: the pass names a copy";; *"2 had logins hidden now"*) pass "old copies: the pass prints counts only";; *) fail "old copies: no count in the output";; esac
+B27="$(snap "$H27")$(snap "$OLDCAF")"; run "$H27" --skills-only
+[ "$RC" -eq 0 ] && [ "$B27" = "$(snap "$H27")$(snap "$OLDCAF")" ] && pass "old copies: second apply changes nothing" || fail "old copies: second apply changed something (rc=$RC)"
+# a copy that cannot be changed is reported, and the update still delivers and exits 0
+printf '{"authorization": "FAKE-LOGIN-CANARY"}' > "$COPY1"; chmod 500 "$(dirname "$COPY1")"
+run "$H27" --skills-only
+chmod 700 "$(dirname "$COPY1")"
+case "$OUT" in *"FAILED: 1 may still show a login"*"WARNING: not finished"*"RESULT (apply)"*) [ "$RC" -eq 0 ] && pass "old copies: one that cannot be changed is reported, the update goes on" || fail "old copies: a failed copy stopped the update (rc=$RC)";; *) fail "old copies: a failed copy is not reported";; esac
 FAKE_SCRIPTS=""
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
