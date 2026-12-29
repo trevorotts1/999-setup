@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "f975183ff90f7ad0e4e83ab928d43bbef3b51c79",
+  "commit": "f8102a7343930efdc171adadc4725d5983159cb6",
   "parts": [
    "ufa",
    "kits",
@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "13bebf996c320dc528c6134b26dc031929d0ac929f3d791d36e5265bc4e8cac0"
+   "tree": "923960518049e577ce13aedea1823b6fe93b40df7c7b7ebed59a6377f488fa55"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -365,11 +365,11 @@
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "13b496e0b3847824cd4cfecb0abe862bd903a28a96d06ec423515a69cd45d0b5"
+   "tree": "801672bb0b3cdb59cf92f247bc91e4585df7e6acff8abf6f8116cc33fc577829"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "13dd2bcc08d6d6cbc3d4128b4dda60b8ca9d0861454aebdb8e70c8f7cf61b1ac"
+   "tree": "c285619092c67df1f14501ca63fe112ae05f1a5a80e146d9a0dea3835761b5df"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
@@ -401,7 +401,7 @@
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "db22524a4e449e59e5bb2534a5436ec8ed019760c327cdce09d801bccc2842c6"
+   "tree": "8bd97a7605e6ef2f356d5a27468d0db20104399612272567ff466e456f14c247"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -413,7 +413,7 @@
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "161032e92ddae4e4b9db0901b18f5fb398cc1589be791bc91daef92f38005b1d"
+   "tree": "95324f6e8e2d8ac0d46c57b37232a0b1763d495642cdb8fbf4b127acb840168b"
   }
  }
 }

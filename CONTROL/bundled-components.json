@@ -160,7 +160,7 @@
     ],
     "ghl-install-pages": [
       {
-        "version": "v27.1.146",
+        "version": "v27.1.148",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/ghl-install-pages",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.19",
+        "version": "v2.1.20",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",
