@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "6f6460ee2c04eb2e251ec3fd2e07c38e13fe1ead8622ba0f798c5c1479c267db"
+   "tree": "5a51a19a5ecdfb7d3f1150c8554ac2cbcff1d3368c4f2428b2f69864e628bf47"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
