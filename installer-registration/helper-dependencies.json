@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-29T20:18:34Z",
+  "generatedAt": "2026-12-29T21:17:25Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -204,14 +204,14 @@
       "role": "KIE video routing (no hardcoded model registry)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.21",
+      "version": "v2.1.23",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/67-kie-video",
       "installPath": "skills/67-kie-video",
       "fileCount": 23,
-      "sizeBytes": 359527,
-      "treeSha256": "e58629661d326221f459c7ba6d10c8ff3b525e230bf76ecabf83251d9c0bbdd4",
-      "skillMdSha256": "2911947ce58940ce1791aac9387befcf78db92267b2c73d66c85ab6574e6a2f5"
+      "sizeBytes": 370969,
+      "treeSha256": "addcd97a1e1eff63b42513101b7d0fd6cfce0331c5634fa94f382201e394c82a",
+      "skillMdSha256": "bcb10457f5d6821a2a95b94871292eb13c6ba66ae2c5fca4a15396336e5cd732"
     },
     {
       "id": "68",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:4f47a4835147",
+      "version": "sha256:acde55506faf",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 304,
-      "sizeBytes": 3301360,
-      "treeSha256": "4f47a4835147d0f8962384edf6f73ca839e4b0d64ee5270fe449c9bdf29d9f7c",
+      "sizeBytes": 3301299,
+      "treeSha256": "acde55506faf86ce4a944b29d0d14c2ab779a1c5b7ff698f0065ab357f6214fc",
       "skillMdSha256": null,
       "files": [
         {
@@ -496,7 +496,7 @@
         {
           "path": "kie_prompt_enforcer.py",
           "sourcePath": "shared-utils/kie_prompt_enforcer.py",
-          "sha256": "1ad23f1fe44dcd939713e61e897143b45763bc6d5148ac47ad5de35feca901bf"
+          "sha256": "6a37c19c309621129ae653605910818aac529cb671a4c0b44df0e75b90d49e72"
         },
         {
           "path": "kie_prompt_gates.json",

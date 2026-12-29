@@ -1,7 +1,7 @@
 {
  "what": "Live commands of openclaw-onboarding 86-ultimate-funnel-ai ufa.campaign.composition.Engine dispatcher",
  "made_from": "openclaw-onboarding at `commit`: Engine(OpenClawHost(<temporary folder>, settings={}), now=...).dispatcher, every name with a real handler",
- "commit": "aeb0549fdcecda1f1acfa9a2f1431ac3bd4759bd",
+ "commit": "dd74fc655dbdc36c736c782aa8c0d96c0baf7d4c",
  "count": 75,
  "commands": [
   "ads.choose",

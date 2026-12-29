@@ -6177,7 +6177,7 @@
   "studio_bridge_twin": {
     "algorithm": "sha256",
     "canonical": {
-      "base_sha": "aeb0549fdcecda1f1acfa9a2f1431ac3bd4759bd",
+      "base_sha": "dd74fc655dbdc36c736c782aa8c0d96c0baf7d4c",
       "label": "ONBOARDING_CANONICAL",
       "repo": "trevorotts1/openclaw-onboarding",
       "tree": "75-drama-song-ad-factory/shared-bridge/"
