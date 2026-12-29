@@ -47,6 +47,7 @@
 .claude/skills/ghl-install-pages/tools/ghl_selector_drift_probe.py	urlopen	1	NOT KEYED: public page GET, no headers or key
 .claude/skills/ghl-install-pages/tools/ghl_survey_builder.py	urlopen	1	NOT KEYED: status GET, User-Agent only
 .claude/skills/ghl-install-pages/tools/ghl_vercel.py	urlopen	1	NOT KEYED: _fetch_with_headers embeddability GET, User-Agent only
+.claude/skills/ghl-install-pages/tools/ghl_verify.py	urlopen	1	NOT KEYED: read_page_data GET of the saved-page URL from the page record, no headers
 .claude/skills/ghl-install-pages/tools/playwright_recipes/contact_field_dependencies.py	requests	1	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding (marked UNDETERMINED/NONE there); follow-up on both sides
 .claude/skills/ghl-install-pages/tools/playwright_recipes/delivery.py	requests	2	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding (delivery.py:805 marked UNDETERMINED/NONE there); follow-up on both sides
 .claude/skills/ghl-install-pages/tools/playwright_recipes/radio_dependencies.py	requests	1	OPEN: keyed through Skill 44 _headers; neutral copy identical to onboarding; follow-up on both sides
