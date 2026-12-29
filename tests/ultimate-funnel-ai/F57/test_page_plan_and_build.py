@@ -110,11 +110,32 @@ PROBE = '''def run_probe():
                       "playwright_direct": {"available": True}, "cua": {"driverPresent": False}, "computer_peekaboo": {"likely": False}},
             "operationCapabilities": {"schema": "skill6-operation-capabilities/1", "transports": {"browser": {"routes": ["playwright_direct"]}}}}
 '''
-# Skill 6's own verifier, and so its own publish gate; only the browser session it opens is played.
+# Skill 6's own verifier, and so its own publish gate; only the browser session it opens and the account's side of its
+# read of the saved page (the sign-in and the signed download) are played. The read and the editor shape check are its own.
 SESSION = '''import contextlib
 from pathlib import Path
 exec(compile(Path(__file__).with_name("real_ghl_verify.py").read_text(encoding="utf-8"), "ghl_verify.py", "exec"))
 _live_browser_session = contextlib.nullcontext
+import io, json, re, sys, types, urllib.request
+def signed_in(session, location_id, folder):
+    Path(folder, "auth").mkdir()
+    seed = {"indexeddb": {"entry": {"value": {"stsTokenManager": {"accessToken": "played"}}}}}
+    Path(folder, "auth", "ghl-auth-seed.json").write_text(json.dumps(seed))
+def evaluate(session, js, timeout=20):
+    asked_for = re.search(r"/funnels/page/([\\w-]+)\\?locationId=([\\w-]+)", js)
+    if not asked_for:
+        return ""
+    return json.dumps({"status": 200, "body": {"pageDataDownloadUrl": "https://saved.invalid/%s/%s" % asked_for.groups()}})
+fetch = urllib.request.urlopen
+def download(url, *more, **named):
+    if not str(getattr(url, "full_url", url)).startswith("https://saved.invalid/"):
+        return fetch(url, *more, **named)
+    import ghl_rest_canvas
+    page_id, location_id = url.split("/")[3:5]
+    blob = ghl_rest_canvas.new_page_blob("<p>saved</p>", page_id=page_id, funnel_id="funnel-1", location_id=location_id)
+    return io.BytesIO(json.dumps(blob).encode())
+urllib.request.urlopen = download
+sys.modules["ghl_form_builder"] = types.SimpleNamespace(_seed_and_land=signed_in, _eval=evaluate, _close_session=lambda location_id: None)
 '''
 # Skill 6's own readers of the account's two public lists, on rows this walk plays.
 LISTS = '''import json

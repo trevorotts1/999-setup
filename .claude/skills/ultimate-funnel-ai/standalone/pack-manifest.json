@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "2da931a8ce9bcc5f98482849ab1879e7ff8da1cd",
+  "commit": "e023014a626271c3fd3e29074c1b7b64724bce89",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.23"
+  "version": "1.0.24"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
@@ -71,9 +71,9 @@
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/plai/video/placement.py": "e98a7eb102f827042f40a6e59ea61bc53e13d6df63159ad7adc032cf0f1be9ca",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/__init__.py": "542dfd04e3267690a8093540bf7ce3405334ef15961c8d47f06ca022284c9185",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/blocks.py": "8065ea6fd3ccb913a0fa9e0345878d833458932e1cd1ac2b336ade296c2acc13",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/bridge.py": "7b056d4c36bf8719a09a3082e0050f8890f23d1d875a0f8df3e3ddfb8265cf2d",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/bridge.py": "39bd4cc6ffe1fa0664a0c4c33321dd9bb58d5dd9cae34b334e73daccf729ced8",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/guards.py": "568783aad6755ca7e16cc8a068fb1efa0299fa582f412d7e1233be376b0a308d",
-  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/module.py": "3a657976e7ef33cdc973917c51d585ccf283cc24162ea6fa85ce64aa50dcb26c",
+  ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/module.py": "e3c2ad8d886a1d4a2de99284983d77429126316740e8b5b11c4fc6c115945284",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/placed.py": "54fc4bd8ca8cff110e113831253d7cc81fc68097ab802a0fef83898504b01d2d",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill06/steps.py": "d80c85ca79cde5a70ecb4aa84008bf90c45b451ce9ba41caada8d258405701bc",
   ".claude/skills/ultimate-funnel-ai/standalone/engine/86-ultimate-funnel-ai/ufa/adapters/skill44/__init__.py": "80860de93902e8a084cf3fbb1c553370e71a38377f4e74da625d73484776e811",
@@ -357,7 +357,7 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "27304470789f8317a82b956cbd11ce6a7c8fb51f0ebe57eea6affdd2dcf55304"
+   "tree": "13bebf996c320dc528c6134b26dc031929d0ac929f3d791d36e5265bc4e8cac0"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
@@ -365,11 +365,11 @@
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "77e384ac92ebcb8c45973179e1a2ad34b357362c111193e525ba0bbad56dc079"
+   "tree": "13b496e0b3847824cd4cfecb0abe862bd903a28a96d06ec423515a69cd45d0b5"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "67dfc959121faadec7e5fcdfcbee419a9aa49a65a6837edc0c41fadba0dff175"
+   "tree": "13dd2bcc08d6d6cbc3d4128b4dda60b8ca9d0861454aebdb8e70c8f7cf61b1ac"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
@@ -401,7 +401,7 @@
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "9440876878ee38e0ca53d39ca52fcd38b847250a6a390e379997b190e688267e"
+   "tree": "db22524a4e449e59e5bb2534a5436ec8ed019760c327cdce09d801bccc2842c6"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,7 +409,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "7683dba8543e3c0ac678f5478d767810954bc75485040f8f48df3146a6213607"
+   "tree": "fd90195d5490bad7159a111af00e3c6e8e98a73f0ceb26924920637c534b7fe9"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",

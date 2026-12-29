@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-28T22:07:55Z",
+  "generatedAt": "2026-12-29T01:45:06Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -236,14 +236,14 @@
       "role": "KIE paid transport: discovery, schemas, upload, submit, poll, credits",
       "kind": "skill",
       "required": true,
-      "version": "v1.1.39",
+      "version": "v1.1.41",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/74-kie-live-adapter",
       "installPath": "skills/74-kie-live-adapter",
-      "fileCount": 50,
-      "sizeBytes": 1731246,
-      "treeSha256": "1794fd474eae2ecd68a5daf0d8ab62854b7881481e9243af2f759d0ee87bd78a",
-      "skillMdSha256": "eb51bd0bdb4338745090e64dfa2fb8cfc198f627c5760446050506a71190d5dc"
+      "fileCount": 52,
+      "sizeBytes": 1742893,
+      "treeSha256": "f7015cbff32e59a3a04f9b20425a171bc2e33148ba8bf7a809596f09d4befc90",
+      "skillMdSha256": "1bf1f3368a3a41c9ffb582e04356bdc9618b65c1ad902686b937414e503e6424"
     },
     {
       "id": "46",
@@ -252,14 +252,14 @@
       "role": "Callback relay (webhook-primary result path for paid generations)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.5",
+      "version": "v2.1.8",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/46-kie-callback-relay",
       "installPath": "skills/46-kie-callback-relay",
       "fileCount": 13,
-      "sizeBytes": 209909,
-      "treeSha256": "9344c7c910110f591f76a90f71628d16bab985e2b257115e66b6d0110d0cf392",
-      "skillMdSha256": "d5d0e94e7bd4b8d5a88b48d85740219117d95d72666e5b194634cfcbea2635ee"
+      "sizeBytes": 215789,
+      "treeSha256": "1686a53c63782f5602601588662ea7f69736198637b648b001a03c60d2d7b0e9",
+      "skillMdSha256": "937706eb1c7772cf6b0f0cadf5fc42be18e7424cbd7c7e2f894a38756b57fdfc"
     },
     {
       "id": "07",

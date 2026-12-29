@@ -174,6 +174,91 @@
       "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
       "line_sha256": "9510d8963289d55a5a46e289d5e54888889d3d8e34d5126807588febf6e68a5c",
       "reason": "claude-nine door path replaced on purpose by U28b onboarding 1d228f601 (QC PASS, AT39 row covers adapters/claude-nine/SKILL.md lines 10-15) per Presentation-Dept.spec.md R39 lines 422-423 one skill folder per host: 51-signature-presentation -> signature-presentation, the surviving folder; absent in onboarding build fe52af5b and copy source 379cbf157, present only in onboarding main ac4a14a73"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "6d0197bb9a086c95fb7cd48048f4e386628615a894493e8c5da6211388576297",
+      "reason": "P4-PROMPT roster row reworded by onboarding #5078 (KDOCS); same retired 9,000-character wording; not in onboarding's SOP-LINE-EXCEPTIONS.json; approved by the XMAS lead on the board 2026-12-28 9:16 PM Eastern"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "d7b65656e101fab44487b77f7037d7a05a9a537dfd0cd5ae3827d5f78d6d0d7c",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "63c421121ef53bab9f2f18e6ce21690945e0c24b30ad32475f18bdfb2b32e156",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "756fb53e0cdc8f2a518da771d9bf135544b91bb451e6fc52e124168545807020",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "fad8d7c8e6001599fdfefda240bbe3b0e4a7cb85ec8d8231a7f281ae75a42794",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "c2c40e5b6fcd5d8712f72648f7b3ac8883da6084fc171dd59d835df366f99af0",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "a083264e312e3cfc74278926c96946e4fc572b50854ef6e1d2a09f7918081bfc",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "184b37009ccbff01da767cc1ac5cf025e8deae4c2d7d6d0c90113920df29f4b0",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "2b68238096f8ae2613ec0ec71a8f4b13294b65ae5489f926b3affab5af4a0307",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "654a76ec0e924f528ba5a11c59b72406599cfe03158d0c4580daa9d301b54caa",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "440d1ed05b3decc1244e96a686480d9e57266e7414efb7664239369de110f240",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
+      "line_sha256": "aa2612b90d52bb8eb86411d7b9e511bb51d7bffd8c2f15e2b239e4d247681899",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
+      "line_sha256": "5085a2fa2029922e43ea58245eb27b253b1b13bbccb6a333f2e16f03979a045b",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
+      "line_sha256": "8f4a8098aef52b6b1806f5b552757f26c44237e72c6577939426870991c58e7f",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
+      "line_sha256": "03dc96cbc4b19663618c84da1d1612bcaae8022a049dc8808c5fa61be00dd756",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
+      "line_sha256": "ceea7b42ba830081e72bddef3010eaaa79e0d6f51494e02c32800103cfba5b1d",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
+      "line_sha256": "654a76ec0e924f528ba5a11c59b72406599cfe03158d0c4580daa9d301b54caa",
+      "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
     }
   ]
 }
