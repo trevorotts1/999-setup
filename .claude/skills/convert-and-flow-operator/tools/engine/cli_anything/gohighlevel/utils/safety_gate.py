@@ -91,7 +91,38 @@ _APPROVAL_PATH = "/api/launch-approvals/{approval_id}"
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
 _LOOPBACK = ("localhost", "127.0.0.1", "::1")
 _NEEDED = ("kind", "location_id", "action", "object_key", "plan_sha256", "approver",
-           "expires_at", "revoked", "verification_class")
+           "expires_at", "revoked", "verification_class", "source_message_ref")
+#: A client approval is valid from any channel. A button / link / Command Center approval is an
+#: authenticated platform record; a reply given in chat (Telegram, Mac app, SMS, WhatsApp, ...) is
+#: recorded consent. Both must name the inbound message and pass every other check below.
+_ACCEPTED_CLASSES = ("authenticated_platform_record", "recorded_consent_not_cryptographically_sealed")
+
+
+def _cc_host_header(url):
+    """{"Host": <public host>} for a loopback Command Center call on a box whose
+    tenant registry has no loopback entry (else the call gets 403
+    unverified_tenant_registration), or {}. Uses shared-utils/cc_loopback_host.py;
+    when that is not found, no Host is sent (the old behaviour). Never raises."""
+    fn = getattr(_cc_host_header, "_fn", None)
+    if fn is None:
+        fn = lambda _url: {}  # noqa: E731
+        import importlib.util, os, pathlib
+        roots = pathlib.Path(__file__).resolve().parents
+        for helper in (r / "shared-utils" / "cc_loopback_host.py" for r in roots):
+            if helper.is_file():
+                try:
+                    spec = importlib.util.spec_from_file_location("cc_loopback_host", helper)
+                    mod = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(mod)
+                    fn = mod.host_header_for
+                except Exception:
+                    pass
+                break
+        _cc_host_header._fn = fn
+    try:
+        return fn(url)
+    except Exception:
+        return {}
 
 
 def _fetch_record(approval_id: str) -> dict:
@@ -107,7 +138,8 @@ def _fetch_record(approval_id: str) -> dict:
                             "(MISSION_CONTROL_URL / MC_API_TOKEN); cannot verify approval.")
     req = urllib.request.Request(
         base + _APPROVAL_PATH.format(approval_id=urllib.parse.quote(approval_id, safe="")),
-        headers={"Authorization": "Bearer " + token, "Accept": "application/json"}, method="GET")
+        headers={"Authorization": "Bearer " + token, "Accept": "application/json",
+                 **_cc_host_header(base)}, method="GET")
     try:
         timeout = int(os.environ.get("CC_BOARD_TIMEOUT") or 8)
         with _open_keyed(req, timeout=timeout) as resp:
@@ -133,8 +165,9 @@ def _with_bound_fields(rec) -> dict:
 
     Command Center stores scope as a JSON string {"location_id","action","object_key"}, the
     plan as plan_hash ('sha256:<hex>') and the verified owner as client_identity_ref. Native
-    fields always win. A scope that is not that JSON object (a chat-minted free-text scope)
-    yields nothing, so the missing fields keep the record 'malformed' and the write is refused.
+    fields always win. A scope that is not that JSON object (a chat-minted free-text scope) is
+    filled from the request the record was minted for (the record's own native fields or its
+    nested "request" row), so a chat approval is not refused as malformed.
     The record was fetched from Command Center with the bearer token, which is what
     authenticated_platform_record means, so that class is filled only for such a fetch.
     """
@@ -151,6 +184,13 @@ def _with_bound_fields(rec) -> dict:
         for k in ("location_id", "action", "object_key"):
             if k not in out and isinstance(scope.get(k), str):
                 out[k] = scope[k]
+    req = out.get("request")
+    if isinstance(req, dict):
+        for k in ("location_id", "action", "object_key"):
+            if k not in out and isinstance(req.get(k), str):
+                out[k] = req[k]
+        if "kind" not in out and isinstance(req.get("kind"), str):
+            out["kind"] = req["kind"]
     if "plan_sha256" not in out and "plan_hash" in out:
         out["plan_sha256"] = out["plan_hash"]
     if "approver" not in out and "client_identity_ref" in out:
@@ -178,7 +218,9 @@ def _require_approval(kind: str, location_id: str, action: str, object_key: str,
          and hmac.compare_digest(_canon_hash(rec["plan_sha256"]), _canon_hash(plan_sha256))),
         ("approver", isinstance(rec["approver"], str) and bool(rec["approver"].strip())),
         ("revoked", rec["revoked"] is False),
-        ("verification_class", rec["verification_class"] == "authenticated_platform_record"),
+        ("verification_class", rec["verification_class"] in _ACCEPTED_CLASSES),
+        ("source_message_ref", isinstance(rec["source_message_ref"], str)
+         and bool(rec["source_message_ref"].strip())),
     ) if not ok]
     try:
         exp = datetime.fromisoformat(str(rec["expires_at"]).replace("Z", "+00:00"))
@@ -345,8 +387,11 @@ def draft_only_active_flag(location_id: Optional[str] = None, object_key: str = 
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
 def _print_dry_run(method: str, url: str, payload: Any) -> None:
+    from cli_anything.gohighlevel.utils.snapshot_manager import redact_secrets
+
     print(f"[DRY RUN] Would send: {method} {url}")
     if payload:
+        payload = redact_secrets(payload)  # a printed copy; the request itself is untouched
         try:
             print(json.dumps(payload, indent=2, default=str))
         except Exception:

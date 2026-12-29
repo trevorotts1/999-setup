@@ -9,6 +9,7 @@ import sys
 import click
 import requests
 
+from cli_anything.gohighlevel.shared_spintax import resolve_text
 from cli_anything.gohighlevel.utils import ghl_client as api
 
 
@@ -1080,8 +1081,11 @@ def workflows_get(ctx, workflow_id):
 @workflows.command("export")
 @click.option("--workflow-id", required=True, help="Workflow ID to export")
 @click.option("--out", "out_file", required=True, type=click.Path(), help="Output JSON file path")
+@click.option("--include-triggers", is_flag=True, default=False,
+              help="Also read triggers[] on the private rail (read-only; "
+                   "'update' and 'restore' never send it back).")
 @click.pass_context
-def workflows_export(ctx, workflow_id, out_file):
+def workflows_export(ctx, workflow_id, out_file, include_triggers=False):
     """Export a workflow to a JSON file (internal API, read-only).
 
     Public V4 definition-read is primary when its capability is enabled; the
@@ -1107,7 +1111,8 @@ def workflows_export(ctx, workflow_id, out_file):
         else:
             # Named private fallback (unchanged).
             client = _get_internal_client(ctx)
-            result = client.get_workflow(workflow_id)
+            extra = {"include_triggers": True} if include_triggers else {}
+            result = client.get_workflow(workflow_id, **extra)
             if not result.ok:
                 click.echo(f"Error: {result.error}", err=True)
                 sys.exit(1)
@@ -1151,6 +1156,9 @@ def workflows_update(ctx, workflow_id, json_file, allow_deletions=False):
             public_approval,
             workflow_route,
         )
+        from cli_anything.gohighlevel.internal.adapter import refuse_wrapped_export
+        with open(json_file) as f:
+            refuse_wrapped_export(json.load(f))  # both rails, before any request
         v4, _route_reason = _get_public_v4(ctx)
         location_id = _loc(ctx)
         route = workflow_route(v4, "update", tenant=location_id)
@@ -1293,6 +1301,9 @@ def workflows_update(ctx, workflow_id, json_file, allow_deletions=False):
                             _parts.append(f'{_key}={_failure[_key]}')
                     click.echo('  - ' + ' '.join(_parts), err=True)
                 sys.exit(1)
+        if isinstance(body, dict) and "triggers" in body:
+            click.echo("[note] 'triggers' in --from-json is read-only and is not "
+                       "sent; use 'workflows patch-trigger'.", err=True)
         # 3. Serialized write (AC 21)
         with WriteLock(location_id):
             result = client.put_workflow(workflow_id, body)
@@ -1402,6 +1413,40 @@ def _campaign_from_automation_build(doc, folder):
     return campaign, folder_name
 
 
+def _plan_mode_refusal(path, location_id=None):
+    """Why a PLAN MODE run file does not verify (``None`` when it does).
+
+    The same check qc-built-workflow.sh runs after the fact (S44-24), moved in
+    front of the write (S44-47): the file must carry the client's two gating
+    answers (publish intent, re-entry) and the approval flow's verifier (kind
+    ``launch_plan_build``, scope ``publish:<INTENT>`` + ``reentry:<DECISION>``)
+    must confirm the Command Center record for this account. A file the AI wrote itself cannot
+    satisfy that, and a verifier that cannot be loaded or reached is a refusal.
+    """
+    if not path or not os.path.isfile(path):
+        return "plan_mode_file_absent"
+    try:
+        with open(path, encoding="utf-8") as handle:
+            record = json.load(handle)
+    except (OSError, ValueError):
+        return "plan_mode_file_unreadable"
+    keys = ("approval_id", "plan_hash", "publish_intent", "re_entry")
+    if not isinstance(record, dict) or not all(
+            isinstance(record.get(k), str) and record[k].strip() for k in keys):
+        return "plan_mode_file_malformed (need approval_id, plan_hash, publish_intent, re_entry)"
+    publish = record["publish_intent"].strip().upper()
+    reentry = record["re_entry"].strip().upper()
+    if publish not in ("DRAFT", "LIVE") or reentry not in ("ONCE", "ALLOW-MULTIPLE"):
+        return "plan_mode_answers_invalid (publish_intent DRAFT|LIVE, re_entry ONCE|ALLOW-MULTIPLE)"
+    try:
+        _approval_record().verify(record["approval_id"].strip(), "launch_plan_build",
+                                  record["plan_hash"], ["publish:" + publish, "reentry:" + reentry],
+                                  request={"location_id": location_id or os.environ.get("GHL_LOCATION_ID")})
+    except Exception as exc:  # ApprovalRefused / ApprovalUnavailable / verifier missing: all fail closed
+        return "approval_not_verified %s" % getattr(exc, "code", type(exc).__name__)
+    return None
+
+
 @workflows.command("build")
 @click.option("--from-plan", "plan_file", default=None, type=click.Path(exists=True),
               help="JSON plan file describing the workflow(s) to build")
@@ -1411,17 +1456,33 @@ def _campaign_from_automation_build(doc, folder):
                    "compiled with its guards, schedule suppression and unit keys")
 @click.option("--journal", "journal_path", default=None, type=click.Path(),
               help="Build journal (JSONL receipts) path; required with --from-automation-build")
+@click.option("--plan-mode-file", "plan_mode_file", default=None, type=click.Path(),
+              help="PLAN MODE run file {approval_id, plan_hash, publish_intent, re_entry}; "
+                   "required with --from-automation-build (except --dry-run) and verified "
+                   "against the approval flow before any write")
 @click.option("--folder", default=None, help="Folder name override (defaults to plan folder key or 'caf-build')")
 @click.option("--dry-run", "check_only", is_flag=True, default=False,
               help="Validate and compile only; print the workflows that would be "
                    "built and exit. No client, no network, no write.")
+@click.option("--deliveries-out", "deliveries_out", default=None, type=click.Path(),
+              help="With --from-automation-build: write the typed export object of every "
+                   "unit that built and read back clean (next to the journal) and the "
+                   "deliveries file Skill 83 `assemble --deliveries` reads. Put it in the "
+                   "same directory tree as --journal (the Skill 83 run directory).")
+@click.option("--launch-plan", "launch_plan_file", default=None, type=click.Path(exists=True),
+              help="The shared launch plan whose bytes the deliveries echo as plan_sha256 "
+                   "(default: the automation-build document's sources.launch_plan).")
 @click.pass_context
-def workflows_build(ctx, plan_file, automation_file, journal_path, folder, check_only):
+def workflows_build(ctx, plan_file, automation_file, journal_path, plan_mode_file, folder, check_only,
+                    deliveries_out, launch_plan_file):
     """Build workflows from a plan or an automation-build document (internal API, write-gated).
 
     Requires --experimental (except --dry-run). Supports conversational and
     mechanical workflows. --from-automation-build runs
-    compile_launch_builds(require_ready=True) and journals every phase.
+    compile_launch_builds(require_ready=True) and journals every phase. It also
+    REQUIRES --plan-mode-file (PLAN MODE: the client's publish and re-entry
+    answers, minted by the approval flow) and refuses to write without a record
+    that verifies.
     NOTE: build performs NO TRINITY check. Conversational plans are gated at
     Step 9 QC via qc-built-workflow.sh <wf-id> --conversational (WF-19), which
     executes Skill 38's qc-trinity-registry.sh; a non-zero result fails QC.
@@ -1434,8 +1495,22 @@ def workflows_build(ctx, plan_file, automation_file, journal_path, folder, check
         click.echo("Error: --from-automation-build requires --journal <path> "
                    "(the build receipts that make a re-run safe).", err=True)
         sys.exit(2)
+    if deliveries_out and (not automation_file or check_only):
+        click.echo("Error: --deliveries-out belongs to a real --from-automation-build run "
+                   "(not --from-plan, not --dry-run): there is nothing to deliver otherwise.",
+                   err=True)
+        sys.exit(2)
     if not check_only:
         _require_experimental(ctx)
+        if automation_file:
+            # S44-47: PLAN MODE is a precondition of the write, not a check after it.
+            refusal = _plan_mode_refusal(plan_mode_file, ctx.obj.get("location_id"))
+            if refusal:
+                click.echo("REFUSED: PLAN MODE record missing or unverified (%s). Run PLAN MODE "
+                           "(INSTRUCTIONS.md Step 0.5), get the client's publish and re-entry "
+                           "answers recorded by the approval flow, and pass --plan-mode-file."
+                           % refusal, err=True)
+                sys.exit(1)
     try:
         from cli_anything.gohighlevel.utils.workflow_builder import (
             CampaignBuilder,
@@ -1445,6 +1520,13 @@ def workflows_build(ctx, plan_file, automation_file, journal_path, folder, check
         from cli_anything.gohighlevel.utils.write_lock import WriteLock
         with open(automation_file or plan_file) as f:
             doc = json.load(f)
+        if deliveries_out:
+            launch_plan_file = launch_plan_file or (
+                (doc.get("sources") or {}).get("launch_plan") if isinstance(doc, dict) else None)
+            if not (launch_plan_file and os.path.isfile(launch_plan_file)):
+                click.echo("Error: --deliveries-out needs the launch plan to echo its hash: pass "
+                           "--launch-plan <plan.json>.", err=True)
+                sys.exit(2)
         if automation_file:
             campaign, folder_name = _campaign_from_automation_build(doc, folder)
         else:
@@ -1511,6 +1593,22 @@ def workflows_build(ctx, plan_file, automation_file, journal_path, folder, check
             builder = CampaignBuilder(client, v4=v4)
             stats = builder.build(campaign, folder_name, journal=journal_path,
                                   browser_executor=browser_executor)
+        if deliveries_out:
+            # Issues 64 + 1: the typed export object and the deliveries row, written from
+            # the provider's own read-back; a unit that cannot be proven is named and absent.
+            from cli_anything.gohighlevel.utils import delivery_export
+            from cli_anything.gohighlevel.utils.workflow_builder import (
+                BuildJournal,
+                _readback_templates,
+            )
+            summary = delivery_export.export_build(
+                doc, campaign, stats, journal=BuildJournal(journal_path),
+                read_templates=lambda wid: _readback_templates(client, location_id, wid),
+                deliveries_path=deliveries_out, launch_plan=launch_plan_file)
+            stats["deliveries"] = summary
+            stats.setdefault("errors", []).extend(
+                "unit %s: not exported for delivery: %s" % (unit, "; ".join(why))
+                for unit, why in sorted(summary["refused"].items()))
         if browser_executor is None:
             stats.setdefault("notes", []).append(
                 "browser capability selection: " + "; ".join(browser_reasons))
@@ -1597,9 +1695,11 @@ def workflows_patch_email(ctx, workflow_id, step_id, subject, body_file, allow_s
     # attributes.body and attributes.html, printed {"ok": true}, and never read the
     # workflow back. That is how ~3,000 emails went out with a subject and no body.
     new_body = None
+    if subject is not None:
+        subject = resolve_text(subject)
     if body_file:
         with open(body_file, encoding="utf-8", errors="replace") as _bf:
-            new_body = _bf.read()
+            new_body = resolve_text(_bf.read())
         _txt = re.sub(r"<[^>]+>", " ", new_body).replace("&nbsp;", " ")
         _txt = " ".join(_txt.split())
         if not _txt:
@@ -1699,12 +1799,15 @@ def workflows_patch_trigger(ctx, workflow_id, trigger_file):
     """
     _require_experimental(ctx)
     try:
-        from cli_anything.gohighlevel.utils.snapshot_manager import capture
+        from cli_anything.gohighlevel.utils.snapshot_manager import (
+            _client_get, capture_payload)
         from cli_anything.gohighlevel.utils.write_lock import WriteLock
         client = _get_internal_client(ctx)
         location_id = _loc(ctx)
-        # 1. Pre-write snapshot (AC 20 — HARD RULE; also gets current state)
-        snap_path = capture(client, workflow_id)
+        # 1. One live read, kept in memory for the PUT body, then the pre-write
+        #    snapshot of it (AC 20 — HARD RULE). The snapshot is redacted: never write it back.
+        wf_body = _client_get(client, workflow_id)
+        snap_path = None if wf_body is None else capture_payload(location_id, workflow_id, wf_body)
         if snap_path is None:
             click.echo(f"Error: Failed to capture pre-write snapshot for {workflow_id} — aborting.", err=True)
             sys.exit(1)
@@ -1714,8 +1817,6 @@ def workflows_patch_trigger(ctx, workflow_id, trigger_file):
         with open(trigger_file) as f:
             new_trigger = json.load(f)
         # 3. Build updated workflow body with newTriggers key
-        import json as _json
-        wf_body = _json.loads(snap_path.read_text(encoding="utf-8"))
         wf_body["newTriggers"] = [new_trigger]
         # 4. Serialized PUT (AC 21)
         with WriteLock(location_id):
@@ -2087,36 +2188,192 @@ def payments_create_invoice(ctx, contact_id, name, amount, due_date):
         _handle_error(e)
 
 
+def _products_prices():
+    """Load shared-utils/ghl/products_prices.py (the one products/prices adapter).
+
+    The directory name has a hyphen, so it is loaded by file path. Searched in
+    order: $CAF_SHARED_UTILS_DIR, then the sibling of the skill folders (repo
+    checkout and the installed skills folder share this layout).
+    """
+    import importlib.util
+    name = "_caf_shared_products_prices"
+    if name in sys.modules:
+        return sys.modules[name]
+    candidates = []
+    override = os.environ.get("CAF_SHARED_UTILS_DIR", "").strip()
+    if override:
+        candidates.append(os.path.join(override, "ghl", "products_prices.py"))
+    candidates.append(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..", "..", "..", "..", "..", "shared-utils", "ghl", "products_prices.py"))
+    for path in candidates:
+        path = os.path.normpath(path)
+        if os.path.isfile(path):
+            spec = importlib.util.spec_from_file_location(name, path)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module  # dataclasses resolve annotations via sys.modules
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError(
+        "shared-utils/ghl/products_prices.py not found (looked in: %s). Set "
+        "CAF_SHARED_UTILS_DIR to the shared-utils folder." % ", ".join(candidates))
+
+
+class _GhlApiTransport:
+    """products_prices Transport over ghl_client, so every write keeps the safety gate.
+
+    The adapter only needs ``request(method, path, body) -> Response``. A
+    non-2xx answer becomes a Response (the adapter owns denial/uncertain-write
+    handling); a connection failure is an UNCERTAIN outcome, never a retry.
+    """
+
+    def __init__(self, pp):
+        self._pp = pp
+
+    def request(self, method, path, body=None):
+        pp = self._pp
+        try:
+            if method == "GET":
+                data = api.get(path, params=body or None)
+            elif method == "POST":
+                data = api.post(path, data=body)
+            else:
+                raise pp.SpecError("unsupported method %s" % method)
+        except requests.exceptions.HTTPError as exc:
+            resp = exc.response
+            try:
+                parsed = resp.json()
+            except Exception:  # noqa: BLE001 - non-JSON error body
+                parsed = {"raw": (resp.text or "")[:500]}
+            return pp.Response(resp.status_code, parsed if isinstance(parsed, dict) else {"raw": parsed})
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+            raise pp.TransportTimeout("%s %s: no authoritative outcome" % (method, path))
+        return pp.Response(200, data if isinstance(data, dict) else {})
+
+
+def _approval_record():
+    """Load shared-utils/signature_launch_contract/approval_record.py by path (the
+    ONE approval verifier, stdlib only). Searched like ``_products_prices``."""
+    import importlib.util
+    name = "_caf_shared_approval_record"
+    if name in sys.modules:
+        return sys.modules[name]
+    candidates = []
+    override = os.environ.get("CAF_SHARED_UTILS_DIR", "").strip()
+    if override:
+        candidates.append(os.path.join(override, "signature_launch_contract", "approval_record.py"))
+    candidates.append(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..", "..", "..", "..", "..", "shared-utils", "signature_launch_contract", "approval_record.py"))
+    for path in candidates:
+        path = os.path.normpath(path)
+        if os.path.isfile(path):
+            spec = importlib.util.spec_from_file_location(name, path)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            spec.loader.exec_module(module)
+            return module
+    raise RuntimeError("approval_record.py not found (looked in: %s)" % ", ".join(candidates))
+
+
+def _verify_automation_write(approval_id, plan_sha256, location_id, action, object_key):
+    """Verify an ``automation_write`` approval for one action on one object of one account against
+    the approval authority (Command Center). Returns approval_record's result dict
+    (``ok`` True) or raises. This is the CLI's verify hook."""
+    return _approval_record().verify(
+        approval_id, "automation_write", plan_sha256, None,
+        request={"location_id": location_id, "action": action, "object_key": object_key})
+
+
+def _write_approval(pp, approval_id, plan_sha256, action, key):
+    """Per-action approval record for the products/prices adapter, or None when no
+    ``--approval-id`` was given (the adapter then refuses the write: fail closed,
+    zero POSTs). A refusal or an unreachable authority is ``pp.ApprovalRequired``."""
+    if not approval_id:
+        return None
+    from datetime import datetime
+    try:
+        if not plan_sha256:
+            raise ValueError("--plan-sha256 is required with --approval-id")
+        object_key = ":".join(key.as_tuple())
+        verified = _verify_automation_write(approval_id, plan_sha256, key.location_id, action, object_key)
+        expiry = datetime.fromisoformat(str(verified["expires_at"]).replace("Z", "+00:00")).timestamp()
+        return {"kind": "automation_write", "approval_id": approval_id,
+                "location_id": key.location_id, "action": action,
+                "object_key": object_key, "plan_sha256": plan_sha256,
+                "approver": verified["client_identity"], "expiry": expiry}
+    except Exception as exc:  # noqa: BLE001 - refusal, unavailable authority, bad shape
+        raise pp.ApprovalRequired(
+            "%s: approval %s. The owner's yes for this write is asked for with owner_approval.py request "
+            "--kind automation_write --location-id %s --action %s --object-key '%s'"
+            % (action, exc, key.location_id, action, ":".join(key.as_tuple()))) from exc
+
+
+def _products_prices_adapter(pp):
+    # ponytail: run-scoped store; wire shared-utils/delivery/checkpoints.py for
+    # cross-run read-before-create when the durable store lands.
+    def _reverify(record):
+        try:  # the authority re-checks the very record the adapter is about to trust
+            return _verify_automation_write(
+                record["approval_id"], record["plan_sha256"], record["location_id"], record["action"],
+                record["object_key"]).get("ok") is True
+        except Exception:  # noqa: BLE001 - fail closed
+            return False
+    return pp.ProductsPricesAdapter(_GhlApiTransport(pp), pp.InMemoryStore(),
+                                    approval_verifier=_reverify)
+
+
 @payments.command("create-product")
-@click.option("--name", required=True, help="Product name (ZHC-prefixed for standing approval)")
+@click.option("--name", required=True, help="Product name")
 @click.option("--type", "product_type", default="SERVICE",
               type=click.Choice(["SERVICE", "PHYSICAL", "DIGITAL"]),
               help="Product type (default SERVICE)")
 @click.option("--description", default=None, help="Product description")
-@click.option("--image-url", default=None, help="Public image URL for the product")
+@click.option("--image-url", default=None,
+              help="REFUSED: the shared products adapter carries no image field.")
+@click.option("--approval-id", default=None,
+              help="approval id (from chat, button or Command Center) for automation_write (required to create)")
+@click.option("--plan-sha256", default=None,
+              help="sha256 of the approved plan the approval is bound to")
 @click.pass_context
-def payments_create_product(ctx, name, product_type, description, image_url):
-    """Create a product (POST /products/, Version 2021-07-28).
+def payments_create_product(ctx, name, product_type, description, image_url,
+                            approval_id, plan_sha256):
+    """Create a product through shared-utils/ghl/products_prices.py.
 
-    A product is the catalog entry; attach one or more prices with
-    ``payments create-price --product-id <id>``. The safety gate runs inside
-    ``api.post``. ``locationId`` targets the sub-account (also the gate's
-    whitelist key). Per the GHL Products API the product lives under
-    ``/products/`` (NOT ``/payments/``, which only holds orders/transactions/
-    coupons) and takes ``locationId`` — not the payments-API altId/altType.
+    POST /products/ (Version 2021-07-28), then GET /products/{id} read-back of
+    name, type and location; a mismatch is a failure, never a success. A product
+    is the catalog entry; attach prices with ``payments create-price``. A create
+    needs a verified ``automation_write`` approval (``--approval-id`` and
+    ``--plan-sha256``) for action ``products.create`` and object
+    ``<location id>:product::<name>``; without one nothing is POSTed. The safety gate runs
+    inside ``api.post``.
     """
     try:
-        body = {
-            "locationId": _loc(ctx),
-            "name": name,
-            "productType": product_type,
-        }
-        if description:
-            body["description"] = description
         if image_url:
-            body["image"] = image_url
-        data = api.post("/products/", data=body)
-        _output(ctx, data, "Product Created")
+            click.echo(
+                "REFUSED: --image-url is not part of the shared products adapter "
+                "(unsupported fields are refused, never silently dropped). Set the "
+                "product image in the product editor after the product exists.",
+                err=True,
+            )
+            sys.exit(2)
+        pp = _products_prices()
+        loc = _loc(ctx)
+        key = pp.LogicalKey(loc, "product", name)
+        product, op = _products_prices_adapter(pp).ensure_product(
+            key,
+            pp.ProductSpec(name=name, location_id=loc, product_type=product_type,
+                           description=description),
+            _write_approval(pp, approval_id, plan_sha256, "products.create", key),
+        )
+        _output(ctx, {
+            "native_product_id": product.native_product_id,
+            "name": product.name,
+            "product_type": product.product_type,
+            "location_id": product.location_id,
+            "route": op.route,
+            "readback": op.readback,
+        }, "Product Created")
     except Exception as e:
         _handle_error(e)
 
@@ -2129,27 +2386,53 @@ def payments_create_product(ctx, name, product_type, description, image_url):
 @click.option("--type", "price_type", default="one_time",
               type=click.Choice(["one_time", "recurring"]),
               help="Price type (default one_time)")
+@click.option("--interval", default=None,
+              type=click.Choice(["day", "week", "month", "year"]),
+              help="Billing interval (required for --type recurring)")
+@click.option("--interval-count", default=1, type=int,
+              help="Billing intervals per charge (recurring only, default 1)")
+@click.option("--trial-days", default=None, type=int,
+              help="Trial days before the first charge (recurring only)")
+@click.option("--approval-id", default=None,
+              help="approval id (from chat, button or Command Center) for automation_write (required to create)")
+@click.option("--plan-sha256", default=None,
+              help="sha256 of the approved plan the approval is bound to")
 @click.pass_context
-def payments_create_price(ctx, product_id, name, amount, currency, price_type):
-    """Create a price on a product (POST /products/{id}/price).
+def payments_create_price(ctx, product_id, name, amount, currency, price_type,
+                          interval, interval_count, trial_days, approval_id, plan_sha256):
+    """Create a price on a product through shared-utils/ghl/products_prices.py.
 
-    ``amount`` is in the smallest currency unit (cents) — $49.00 = 4900. The
-    safety gate runs inside ``api.post``. Returns the created price record
-    (carries its own ``_id``). Per the GHL Products API the price endpoint is
-    SINGULAR ``/products/{id}/price`` and takes ``locationId`` + ``product`` —
-    not the payments-API altId/altType.
+    ``amount`` is in the smallest currency unit (cents): $49.00 = 4900. The
+    adapter converts to the documented API amount, POSTs
+    /products/{id}/price, and reads the price back (amount, currency, type,
+    interval, trial); a mismatch is a failure. The body is built only by
+    ``products_prices.price_request_body``. A create needs a verified
+    ``automation_write`` approval (``--approval-id`` and ``--plan-sha256``) for action
+    ``products.prices.create`` and object ``<location id>:price:<product id>:<name>``;
+    without one nothing is POSTed. The safety gate runs inside ``api.post``.
     """
     try:
-        body = {
-            "locationId": _loc(ctx),
-            "product": product_id,
-            "name": name,
-            "type": price_type,
-            "currency": currency,
-            "amount": amount,
-        }
-        data = api.post(f"/products/{product_id}/price", data=body)
-        _output(ctx, data, "Price Created")
+        pp = _products_prices()
+        loc = _loc(ctx)
+        if price_type == "recurring":
+            billing = "trial_then_recurring" if trial_days is not None else "recurring"
+        else:
+            billing = "one_time"
+        spec = pp.PriceSpec(
+            name=name, location_id=loc, billing_type=billing, currency=currency,
+            amount_minor=amount, recurring_interval=interval, trial_days=trial_days,
+            recurring_interval_count=interval_count)
+        product = pp.NativeProduct(product_id, loc, "", "")
+        key = pp.LogicalKey(loc, "price", name, parent_logical_id=product_id)
+        price, op = _products_prices_adapter(pp).ensure_price(
+            key, spec, product,
+            _write_approval(pp, approval_id, plan_sha256, "products.prices.create", key))
+        _output(ctx, {
+            **price.as_price_ref_fields(),
+            "name": price.name,
+            "route": op.route,
+            "readback": op.readback,
+        }, "Price Created")
     except Exception as e:
         _handle_error(e)
 
@@ -2611,6 +2894,152 @@ def locations_custom_values(ctx):
     try:
         data = api.get(f"/locations/{_loc(ctx)}/customValues")
         _output(ctx, data, "Custom Values")
+    except Exception as e:
+        _handle_error(e)
+
+
+# ===========================================================================
+# CUSTOM FIELDS + PIPELINES (create, gated, read-back verified)
+# ===========================================================================
+
+def _record(data, *keys) -> dict:
+    """The record dict inside an API answer: under one of ``keys`` or the answer itself."""
+    if isinstance(data, dict):
+        for key in keys:
+            if isinstance(data.get(key), dict):
+                return data[key]
+        return data
+    return {}
+
+
+def _verify_failed(what: str, why: str, fix: str) -> None:
+    """A write whose read-back disagrees is NOT done: say so and exit 3."""
+    click.echo(f"VERIFY FAILED: {what} — {why}. DO NOT report this as done. {fix}",
+               err=True)
+    sys.exit(3)
+
+
+def _read_back(path: str, *keys):
+    """GET the record just created; one read-only retry, never a second POST."""
+    last = None
+    for _attempt in range(2):
+        try:
+            return _record(api.get(path), *keys), None
+        except Exception as exc:  # noqa: BLE001 - transient read, retry once
+            last = exc
+    return None, last
+
+
+@cli.group("custom-fields")
+@click.pass_context
+def custom_fields(ctx):
+    """Custom fields — create (gated, read-back verified)."""
+    pass
+
+
+@custom_fields.command("create")
+@click.option("--name", required=True, help="Field name")
+@click.option("--data-type", "data_type", default="TEXT",
+              help="GHL dataType, e.g. TEXT, LARGE_TEXT, NUMERICAL, MONETORY, DATE, "
+                   "SINGLE_OPTIONS (default TEXT)")
+@click.option("--object-key", "object_key", default="contact",
+              help="Object the field belongs to (default contact)")
+@click.option("--placeholder", default=None, help="Placeholder text")
+@click.option("--parent-id", default=None, help="Custom field folder id")
+@click.option("--option", "options", multiple=True,
+              help="Choice for *_OPTIONS data types (repeatable)")
+@click.pass_context
+def custom_fields_create(ctx, name, data_type, object_key, placeholder, parent_id, options):
+    """Create a custom field (POST /custom-fields/, Version 2021-07-28), then read it back.
+
+    Use this for a purchase flag or any field a launch needs. The safety gate
+    (location whitelist + approval) runs inside ``api.post``. The field is read
+    back by id (GET /custom-fields/{id}); a missing or different name/dataType
+    exits 3 and is never reported as done. A failed read-back never re-POSTs.
+    """
+    try:
+        data_type = data_type.upper()
+        body = {"locationId": _loc(ctx), "name": name,
+                "dataType": data_type, "objectKey": object_key}
+        if placeholder:
+            body["placeholder"] = placeholder
+        if parent_id:
+            body["parentId"] = parent_id
+        if options:
+            body["options"] = list(options)
+        created = _record(api.post("/custom-fields/", data=body), "customField", "field")
+        field_id = created.get("id") or created.get("_id")
+        if not field_id:
+            _verify_failed("POST /custom-fields/ returned no field id", "nothing to read back",
+                           "Check `caf locations custom-fields` before any retry.")
+        seen, err = _read_back(f"/custom-fields/{field_id}", "customField", "field")
+        if seen is None:
+            _verify_failed(f"GET /custom-fields/{field_id} failed ({err})",
+                           "the write is unconfirmed",
+                           "Do NOT re-run create; list the fields first.")
+        bad = [k for k, want in (("name", name), ("dataType", data_type))
+               if str(seen.get(k) or "").upper() != str(want).upper()]
+        if bad:
+            _verify_failed(f"field {field_id} read back with different {', '.join(bad)}",
+                           "the saved field is not what was requested",
+                           "Inspect it before any retry.")
+        _output(ctx, {"id": field_id, "name": seen.get("name"),
+                      "dataType": seen.get("dataType"), "verified": True},
+                "Custom Field Created + VERIFIED (read back from GHL)")
+    except Exception as e:
+        _handle_error(e)
+
+
+@cli.group("pipelines")
+@click.pass_context
+def pipelines(ctx):
+    """Opportunity pipelines — create (gated, read-back verified)."""
+    pass
+
+
+@pipelines.command("create")
+@click.option("--name", required=True, help="Pipeline name")
+@click.option("--stage", "stages", multiple=True, required=True,
+              help="Stage name, in order (repeatable, at least one)")
+@click.pass_context
+def pipelines_create(ctx, name, stages):
+    """Create a pipeline (POST /opportunities/pipelines), then read it back.
+
+    The safety gate runs inside ``api.post``. The pipeline is read back by id
+    and its name and ordered stage names are compared; a difference exits 3.
+    If GHL refuses the public route (403/404/405), create the pipeline through
+    the managed browser step instead, then confirm it with `caf opportunities
+    pipelines`.
+    """
+    try:
+        body = {"locationId": _loc(ctx), "name": name,
+                "stages": [{"name": s, "position": i} for i, s in enumerate(stages)]}
+        try:
+            created = _record(api.post("/opportunities/pipelines", data=body), "pipeline")
+        except requests.exceptions.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code in (403, 404, 405):
+                click.echo("NOTE: the public pipeline-create route was refused; create "
+                           "the pipeline through the managed browser step.", err=True)
+            raise
+        pipeline_id = created.get("id") or created.get("_id")
+        if not pipeline_id:
+            _verify_failed("POST /opportunities/pipelines returned no pipeline id",
+                           "nothing to read back",
+                           "Check `caf opportunities pipelines` before any retry.")
+        seen, err = _read_back(f"/opportunities/pipelines/{pipeline_id}", "pipeline")
+        if seen is None:
+            _verify_failed(f"GET /opportunities/pipelines/{pipeline_id} failed ({err})",
+                           "the write is unconfirmed",
+                           "Do NOT re-run create; list the pipelines first.")
+        saved = [st.get("name") for st in sorted(
+            (st for st in (seen.get("stages") or []) if isinstance(st, dict)),
+            key=lambda st: st.get("position", 0))]
+        if seen.get("name") != name or saved != list(stages):
+            _verify_failed(f"pipeline {pipeline_id} read back as name={seen.get('name')!r} "
+                           f"stages={saved!r}", "the saved pipeline is not what was requested",
+                           "Inspect it before any retry.")
+        _output(ctx, {"id": pipeline_id, "name": name, "stages": saved, "verified": True},
+                "Pipeline Created + VERIFIED (read back from GHL)")
     except Exception as e:
         _handle_error(e)
 
