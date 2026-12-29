@@ -535,6 +535,18 @@ To revert a workflow to a previous state:
 caf workflows restore <engine>/data/snapshots/<location>/<workflow-id>/<timestamp>.json
 ```
 
+Snapshots never hold webhook logins or API keys. The 999 install and update also hide them inside
+snapshots saved before that rule (`setup-macos.sh` runs `hide_old_snapshots.py`; no file is deleted).
+**A login hidden this way cannot be restored from the copy.** `workflows restore` keeps the login the
+live step still has (same step, same URL); otherwise it writes nothing and names the steps, and the
+login must be entered again by hand in the CRM. The update sees `CAF_DATA_DIR` only when it is set in
+its own environment or in the `env` block of a Claude `settings.json`. If you set it anywhere else, or on
+Windows, run this once where it is set (add `--check` to count without changing anything):
+
+```bash
+python3 -I -B <engine>/cli_anything/gohighlevel/utils/hide_old_snapshots.py
+```
+
 ---
 
 ## Rate-limit protocol (inherited from skill 36)

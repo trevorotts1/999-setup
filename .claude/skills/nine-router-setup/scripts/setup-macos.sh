@@ -526,6 +526,17 @@ link_skills_into_root() {
   return "$failures"
 }
 
+# hide_old_workflow_copies <bundled-skills-dir> [--check] — hide the logins inside the workflow
+# copies convert-and-flow-operator saved before it hid them itself. Runs before the skills are
+# linked or synced, while a stale link still leads to the folder an older copy wrote in. Deletes
+# nothing, prints counts only, and never stops setup: a copy it could not change is reported.
+hide_old_workflow_copies() {
+  local tool="$1/convert-and-flow-operator/tools/engine/cli_anything/gohighlevel/utils/hide_old_snapshots.py"
+  [ -f "$tool" ] || return 0
+  python3 -I -B "$tool" ${2:+"$2"} 2>/dev/null \
+    || printf '[old workflow copies] WARNING: not finished (rc %s); setup goes on and the next update tries again\n' "$?"
+}
+
 # install_standalone_pack <skills-dir> — the standalone ultimate-funnel-ai pack
 # and the caf helper, from the skill folder just linked into a config root.
 # pack.py checks every file against pack-manifest.json before anything is
@@ -816,6 +827,8 @@ so_print_paths() {
     "      ~/.codex/skills, ~/.agents/skills (each only if it already exists; never created)" \
     "    <skills root>/51-signature-presentation - removed when it is a link and signature-presentation is in place;" \
     "      it is a second copy of that plugin. A real folder and the link's target are never touched" \
+    "    workflow copies saved by convert-and-flow-operator (its data/snapshots folders) - logins and keys hidden" \
+    "      in place, nothing else in them changed, none deleted" \
     "[skills-only] WILL NOT touch:" \
     "    9Router: ~/.9router (settings, database), the router process, its port, providers, combos, keys" \
     "    claude-nine: ~/.local/bin/claude-nine, claude-codex, claude-code-lib.sh, get-9router-key.sh," \
@@ -1219,6 +1232,7 @@ $d
     [ "$check" = 1 ] || fail "--skills-only is for boxes that already run 9Router; this box does not - use the full install instead. Nothing was written."
   fi
   so_print_paths
+  if [ "$check" = 1 ]; then hide_old_workflow_copies "$skills_root" --check; else hide_old_workflow_copies "$skills_root"; fi
 
   [ -n "$roots" ] || printf '[skills-only] no skills root exists on this box - nothing to do\n'
   while IFS= read -r d; do
@@ -2018,6 +2032,7 @@ main() {
   # pick up bundled skills added after the first install. The linker reports
   # per-skill failures itself and returns the failure count; never fatal here
   # (a missing manifest source must not block the rest of setup).
+  hide_old_workflow_copies "$REPO_SKILL_DIR/.."
   SKILL_LINK_FAILURES=0
   link_skills_into_root "$CLAUDE_SKILLS_ROOT" || SKILL_LINK_FAILURES=$?
   if [ -n "$CLAUDE_SKILLS_ROOT_ALT" ]; then
