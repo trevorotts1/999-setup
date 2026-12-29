@@ -13,8 +13,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="$(cd "$HERE/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/qc-gate-test-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
-# 999 seam: the script writes in the engine's own data folder unless CAF_DATA_DIR names another one.
-export CAF_DATA_DIR="$T/caf-data"
+# The 999 copy of the script writes where CAF_DATA_DIR says; name the folder OpenClaw uses, so both write there.
+export CAF_DATA_DIR="$T/home/.openclaw/tools/convert-and-flow-cli/data"
 
 mkdir -p "$T/44-convert-and-flow-operator" "$T/shared-utils/signature_launch_contract" "$T/bin" "$T/home"
 cp "$SKILL/qc-built-workflow.sh" "$T/44-convert-and-flow-operator/"
@@ -200,7 +200,7 @@ expect_nonzero "human grade FAIL"
 # 9. everything signed and graded -> exit 0, and the QC runner model is in build-events
 run export-plain.json "${COMMON[@]}" --plan-mode-file "$T/plan-good.json"
 if [ "$RC" -eq 0 ]; then ok "signed + graded + independent model exits 0"; else bad "happy path did not exit 0"; fi
-LEDGER="$CAF_DATA_DIR/build-events.jsonl"
+LEDGER="$T/home/.openclaw/tools/convert-and-flow-cli/data/build-events.jsonl"
 LAST="$(tail -n 1 "$LEDGER" 2>/dev/null || true)"
 case "$LAST" in *'"qc_model":"qc-model-b"'*'"plan_mode_gate":"PASS"'*'"verdict":"PASS"'*|*'"verdict":"PASS"'*'"qc_model":"qc-model-b"'*) ok "build-events records qc_model and gate" ;; *) bad "build-events lacks qc_model/gate: $LAST" ;; esac
 run export-plain.json "${COMMON[@]}" --plan-mode-file "$T/plan-good.json" --json
