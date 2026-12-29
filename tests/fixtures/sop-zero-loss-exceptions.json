@@ -444,6 +444,116 @@
       "path": ".claude/skills/signature-presentation/capacity-reliability-engineer.md",
       "line_sha256": "e7af6eef906ca10edcc83a76dfebda5ad330751db76abca66409eb842a69de17",
       "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "affa1d89ebf36bf74995030f55e3c5bbf3e7d97a0358142c2e5664f8ba2e01d5",
+      "reason": "Onboarding #5137 f2bee17e4035: Updated Skill 51 frontmatter from v2.1.20 to v2.1.21."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "5f1d29d5486340346800e76a4d94f8ebcfdd5bc279154df485ff09a24bb51c07",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted presentation_job.py dispatch with runner entry; blocking exit 9 remains."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "b38bcb137e15b1813ee05a923c3dcbe46ca960295d55ad60939532d8de8bfccb",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted presentation_job.py dispatch with runner entry; blocking exit 9 remains."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "134187e945d09f3aff0b3f15f92ace63d30951a65af61e5e5c230d6bc5854161",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted presentation_job.py dispatch with runner entry; blocking exit 9 remains."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "99202dc062b640773ebca0d43d1916490ed44ff3628284efce1fac614a8cc597",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted presentation_job.py dispatch with runner entry; blocking exit 9 remains."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "d674bdb4511054e96f5ed778a25d9e344aad2b66e202594b5baf499e78b714fa",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced the removed manifest walker with the runner unit ledger and on-disk completion evidence."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "9ac5d8434c58a97e153faa2bd0b961495d7bc4290ca1f6ce098a1ced3e83a589",
+      "reason": "Onboarding #5137 f2bee17e4035: Named the canonical entry and hook allowlist instead of removed engine commands."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "4dac18cf4f86307e2d7f6ddeac5fe753bfb58bacca3a471ebe8ea09c1d229949",
+      "reason": "Onboarding #5137 f2bee17e4035: Named the canonical entry and hook allowlist instead of removed engine commands."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "3d7b7a42766f8ba3ff8891fbbf85b3d1a61130a06d7c79a9d0d1d80ea4d6ff07",
+      "reason": "Onboarding #5137 f2bee17e4035: Named runner transactions and the real read-only hook allowlist; no gate or approval bypass."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "ecb8bd2a8e9595ed5afb1ff6e2d56aa173c53f400cb6e7de572b78acfab77043",
+      "reason": "Onboarding #5137 f2bee17e4035: Named runner transactions and the real read-only hook allowlist; no gate or approval bypass."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "9d8e1bdcdc05ec8ba3cd4c08e941b742cdd370da92b9eb815223c39609221e09",
+      "reason": "Onboarding #5137 f2bee17e4035: Named runner transactions and the real read-only hook allowlist; no gate or approval bypass."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "16d5f3a030ecc7d8691091fad3c39566448acf25e670530f32c26671c6426a0c",
+      "reason": "Onboarding #5137 f2bee17e4035: Named runner transactions and the real read-only hook allowlist; no gate or approval bypass."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-code/SKILL.md",
+      "line_sha256": "f2d8c69b029809ab1c5764561f5c53e6aa60bac6058072dc366461a0f248bbef",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-code/SKILL.md",
+      "line_sha256": "4fcc3b4a063909d1278074dfd5a49b0c53e75ec0090b6a22dd6985862f9263af",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-code/SKILL.md",
+      "line_sha256": "5703ceae6a13ee5fc4ce1dddd7b785d8b633344999adfae776a285f4f457693a",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
+      "line_sha256": "f2d8c69b029809ab1c5764561f5c53e6aa60bac6058072dc366461a0f248bbef",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
+      "line_sha256": "4fcc3b4a063909d1278074dfd5a49b0c53e75ec0090b6a22dd6985862f9263af",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-nine/SKILL.md",
+      "line_sha256": "5703ceae6a13ee5fc4ce1dddd7b785d8b633344999adfae776a285f4f457693a",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "4f7acb8c4bc7573e0942ac2e206227bd37a4313fb36d3970688e8bda3f35df45",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "cfb00fe7f42603609e7fdc285568567909db39623a3ced49a168e6096547a6bb",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "83e168e44c6496e44121f162296bbb08e631ca880a467f273187ac67d2c18903",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "bc74191d42d2f567593601a7cac8dbd9906dd471b2f8b0aeda3907c5caecccf4",
+      "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
     }
   ]
 }

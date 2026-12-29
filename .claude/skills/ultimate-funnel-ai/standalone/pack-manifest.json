@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "f8102a7343930efdc171adadc4725d5983159cb6",
+  "commit": "2fe2cfb293067dda1fe088b5faab51b138c79794",
   "parts": [
    "ufa",
    "kits",
@@ -12,7 +12,7 @@
    "workflows"
   ],
   "left_out": "ufa/adapters/access/host.py",
-  "version": "1.0.24"
+  "version": "1.0.25"
  },
  "files": {
   ".claude/skills/ultimate-funnel-ai/SKILL.md": "2d959632e1fe37ea3b73bbe30f107e54d3cb38fe9f7c0f9338bccb9f4a52fa08",
@@ -357,19 +357,19 @@
  "needs": {
   "ghl-install-pages": {
    "path": ".claude/skills/ghl-install-pages",
-   "tree": "923960518049e577ce13aedea1823b6fe93b40df7c7b7ebed59a6377f488fa55"
+   "tree": "5a51a19a5ecdfb7d3f1150c8554ac2cbcff1d3368c4f2428b2f69864e628bf47"
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "08dc3ec823af098276bcb2b53f146b4b4c6b4f06f694ee678d8c33400bb3cae5"
+   "tree": "b77d9072a9a509024c6ff0688f4903326b0e6b4b6fefad87e8232d0c4712614b"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
-   "tree": "801672bb0b3cdb59cf92f247bc91e4585df7e6acff8abf6f8116cc33fc577829"
+   "tree": "a6d05d929244ebe58746da64d61a64e3bbaee70273c27da641bdf6b12b7fe36c"
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "c285619092c67df1f14501ca63fe112ae05f1a5a80e146d9a0dea3835761b5df"
+   "tree": "f4062936c5fdd50d89a0d6cbb2991b2c8e9a42d6a479c4ce6ff69be1ccea011f"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
@@ -397,11 +397,11 @@
   },
   "07-kie-setup": {
    "path": "installer-registration/helpers/07-kie-setup",
-   "tree": "8f026ec7109f3d6c5f902afc1dcbf4326f4aa144d16872cb58f74d37c4513dd3"
+   "tree": "b1223842786087d4b1c4563aeb638defcde117a65afde8bf8f739aff57c3c6d2"
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "8bd97a7605e6ef2f356d5a27468d0db20104399612272567ff466e456f14c247"
+   "tree": "32af21a0f90811ffbaeb8932407a561ef110ce960541b3211898ad7799749f40"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,11 +409,11 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "fd90195d5490bad7159a111af00e3c6e8e98a73f0ceb26924920637c534b7fe9"
+   "tree": "797ec1de6ac3755011783b064512ea10f6348897ae7a2fe774e2d385edbbbb08"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "95324f6e8e2d8ac0d46c57b37232a0b1763d495642cdb8fbf4b127acb840168b"
+   "tree": "e98916745716f9246e8ce931ec5e9e8e12f075adbc6a5e56dc7922b0aa3254f9"
   }
  }
 }

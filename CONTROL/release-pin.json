@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-29-e0a9953",
-  "tested_at": "2026-12-29T13:14:07Z",
-  "tested_commit": "e0a99533cc9f2a1922618969c5085bb619b59b3a",
+  "pin_id": "n999-2026-12-29-f4c2b56",
+  "tested_at": "2026-12-29T22:07:04Z",
+  "tested_commit": "f4c2b56b23d8fbe652245900c1f6085fc2db94d8",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -11,7 +11,7 @@
   "skills": {
     "nine-router-setup": {
       "version": "1.29.0",
-      "digest": "sha256:1616b4e96a55ac5c7351bf5a4986d980f8041da3b262503041901ae409122d33"
+      "digest": "sha256:aa9c3ee4ad8fd20875259abbde35527f50d52fbc1a1e6ffc1d767c4bfcc36255"
     },
     "spec-protocol": {
       "version": "2.0.0",
@@ -31,7 +31,7 @@
     },
     "blackceo-signature-page": {
       "version": "1.3.63",
-      "digest": "sha256:801672bb0b3cdb59cf92f247bc91e4585df7e6acff8abf6f8116cc33fc577829"
+      "digest": "sha256:a6d05d929244ebe58746da64d61a64e3bbaee70273c27da641bdf6b12b7fe36c"
     },
     "hook-skill": {
       "version": "1.4.1",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.236",
-      "digest": "sha256:ec05190c52a06dfe5dbccdd9068cb5922eff85f3006bf3f8ec99dac692986dca"
+      "digest": "sha256:de5ce80047769aa97bb73f487656567ec9d1ec1a7fba26d4b91d8ef8034bea62"
     },
     "drama-studio": {
       "version": "2.7.50",
@@ -70,16 +70,16 @@
       "digest": "sha256:6a144f437eddb4edd7e926be93fd8b70639185ad8946ab64ebf2fbd4ec2c94d2"
     },
     "ghl-install-pages": {
-      "version": "v27.1.148",
-      "digest": "sha256:923960518049e577ce13aedea1823b6fe93b40df7c7b7ebed59a6377f488fa55"
+      "version": "v27.1.150",
+      "digest": "sha256:5a51a19a5ecdfb7d3f1150c8554ac2cbcff1d3368c4f2428b2f69864e628bf47"
     },
     "convert-and-flow-operator": {
-      "version": "v2.1.63",
-      "digest": "sha256:08dc3ec823af098276bcb2b53f146b4b4c6b4f06f694ee678d8c33400bb3cae5"
+      "version": "v2.1.64",
+      "digest": "sha256:b77d9072a9a509024c6ff0688f4903326b0e6b4b6fefad87e8232d0c4712614b"
     },
     "signature-funnel": {
       "version": "2.1.78",
-      "digest": "sha256:c285619092c67df1f14501ca63fe112ae05f1a5a80e146d9a0dea3835761b5df"
+      "digest": "sha256:f4062936c5fdd50d89a0d6cbb2991b2c8e9a42d6a479c4ce6ff69be1ccea011f"
     },
     "signature-product-selection": {
       "version": "0.2.12",
@@ -98,12 +98,12 @@
       "digest": "sha256:c18719ed99e570841e40ccfdf547285b3c73e0bf5cc5466d36ee26547c991c0e"
     },
     "signature-presentation": {
-      "version": "v2.1.20",
-      "digest": "sha256:124756c29483e98c7e4761479e3c2855473a0c338540ca2a0dae6181395fc6fd"
+      "version": "v2.1.21",
+      "digest": "sha256:7fb69562eecddf711192785bcab1362f2a66062c2d651c831b77b34bdad2b763"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:c0bb4e3eeef6b6396742f78d20fbec66ce40348fc1741ac4eece2a75f1fb1d92"
+      "digest": "sha256:8534bc84aaaea593ca946a41ec111bf05b4e180102cfd867dca49538a7aac3b6"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
