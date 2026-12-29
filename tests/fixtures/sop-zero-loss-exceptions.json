@@ -259,6 +259,191 @@
       "path": ".claude/skills/signature-presentation/scripts/WORKBOOK-PAGE-PROMPT-TEMPLATE.md",
       "line_sha256": "654a76ec0e924f528ba5a11c59b72406599cfe03158d0c4580daa9d301b54caa",
       "reason": "Retired 9,000-18,000 prompt band wording replaced on purpose by KIE rule 12 in onboarding #5078 (KDOCS); the same line hash is in onboarding's SOP-LINE-EXCEPTIONS.json"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "713c4d5de530e78b5ccffb895f18240e11490e8d3b726d4a24d670571fcb9d3d",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "60dca1dffcc96a3fe620472f8160c34e2b4edf32a4a7f59637ebb8ea540bfe67",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "1e9e034549b45a9a1dd9f8a73801a02c4d68426cf3cfcfd9d621c2f2ec665fa3",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "98edd9f614d6c7c68b3aaa2e2600350a568aa537cfee05ba5f2ae167f0c90229",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "95f0596a2bd59b7d3cb4f790478af8dc6ab9ffcc67ff7e674061af71bcf04f75",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/00-START-HERE.md",
+      "line_sha256": "155623bd73bb923d70c6a5beba5021ce3ccb2c2443084fa62cf94d8332a22f28",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "f9dfea49bc13f2787339c1004e087ab7c4c8d6c74216a2677e999bf0e191a472",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "a3e964e015f4f31278da9a378d231891a0caf32d479505af0251f78aed44e6da",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "1c795fd12153b9a73dc4552536c63b48ab98c8111340cce1ec1d374f9a6e627c",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "d36fe3dde4a9c15d8ff05f7ee51c5493425c3f9d0035f5d84b47828e4c4b1ea1",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "553d62a99173b25a4f5600f36d55f12cff0a66041f6988e2770271d075dbf7e5",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "3517b21d525b1161261aa8cad41a6caeb225e5946cf8672c4200ec5540cee9ff",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "703d5a74feaa9d2e2c96c8f9ab8689a0b875dedc7b91546191730d41f54d28e1",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "6ef41c164d7f284407949ef5132f134ec4d509ef6a3b4ba7cd09feef2ce1abf8",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "d3d27124f84915aa4c373e7fb54f71d1336885b0d41b5c73cefb1d8b38f2e932",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "728ec16a828587d95d1e131d992e86cf027fcd7c1225930ff5d5a989e9f2ab13",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "2e5e6e01bef706d6f097f528822a19c74474949fe77bd7aaf283aebfb596eed1",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "8a46f2bf8259839caeaf896b4c5496d81566840f3559c2af738629ee10945c3a",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "8232b86a0600e083ff8de7233ffc3289675ea955914c5f8461c711a53ac0f103",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "3392c8297eaa4a571ee9751f5c213a9fc14232776e895070f2b7ece170c616a3",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "e0e05b5ce47a70c80b6711df89be7b880135e2ed9c806c22cf667902eec1707a",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "4c1fcb4a30e43a29725b0cebbb633396e898fbb441d92cd4ac9f0c2b8957f513",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "797f7cdc4dbc068ec654b24fc4d0ee403f69b67ebd74a79ba7d641c5e97a319b",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/BUILDER-PROMPT.md",
+      "line_sha256": "0b329c85e375544c1b4a9fdd9a3ed2d3ab00eaa4da87300f7fa356b18c5aa296",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "460fb2a293e44e7d977a5350e7190eb6464544cf8a8ee6d091e611f4bf88e3d7",
+      "reason": "version stamp bumped v2.1.19 -> v2.1.20 by the presentation resync to onboarding f8102a734393; stamp line replaced, not lost SOP content"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "2a562b2491b33ae9ad180f89920f577f2cab0befee6778048e54cb5f641e2a85",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "9800dec13d594e4a6f1d450d03a07f99738cf5c09b74922ace180503f799f2c2",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "2fcc4b4a6f2a82f4e78ef30fcb1196439e1786e7d5dec850ac336fd26fea1f1e",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "18d691c35e3693c2221b150363d20687129e02b273de3456685cddbb245a1ff7",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "be34ae5ce604914ee90532e3fbf24be3db7f9905f1c39504f4ddb60260cfa369",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "97e1e518aa7929d8bb02e1ac8a74344cfa0c825b31f218f7033b8961cea9546e",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "da89482de4068bd8884e37e76e78a7151b009f0472f79169cdd225fcaf28d02f",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "d5928d820427e19952d14ffbfb5d942f5024037ecad44f0005dce09e8712abf1",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "8f617c6e30c49df0282b8889bc65ae207e8443e30150ef11c99a73ae5757abf4",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "bae21dcb1968a61ccb3a73899b1bc7e9ebb3df22a4826b473b31c9520f98ff1c",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/TOOLS.md",
+      "line_sha256": "01e47789f58cbe3a983f40cc5a7639ac9ba63cbcbd972c4dd6aa24e579601dfd",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
+    },
+    {
+      "path": ".claude/skills/signature-presentation/capacity-reliability-engineer.md",
+      "line_sha256": "e7af6eef906ca10edcc83a76dfebda5ad330751db76abca66409eb842a69de17",
+      "reason": "Line named the old slide maker engine; rewritten on purpose by onboarding #5110, which deleted that engine; onboarding records this document's exact new hash in SOP-CHANGES.d/L23-5068-engine-delete.csv (old slide maker removed - this file no longer names the removed engine)"
     }
   ]
 }
