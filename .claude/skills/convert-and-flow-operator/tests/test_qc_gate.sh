@@ -15,8 +15,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL="${SKILL44_DIR:-$(cd "$HERE/.." && pwd)}"
 T="$(mktemp -d "${TMPDIR:-/tmp}/qc-session-test-XXXXXX")"
 trap 'rm -rf "$T"' EXIT
-# 999 seam: the script writes in the engine's own data folder unless CAF_DATA_DIR names another one.
-export CAF_DATA_DIR="$T/caf-data"
+# The 999 copy of the script writes where CAF_DATA_DIR says; name the folder OpenClaw uses, so both write there.
+export CAF_DATA_DIR="$T/home/.openclaw/tools/convert-and-flow-cli/data"
 
 mkdir -p "$T/44-convert-and-flow-operator" "$T/shared-utils/signature_launch_contract" "$T/bin" "$T/home"
 cp "$SKILL/qc-built-workflow.sh" "$T/44-convert-and-flow-operator/"
@@ -117,7 +117,7 @@ refused() { # refused <label> <needle>
 # 1. The record the authority minted: exit 0, and the ledger names the signed model and session.
 run plan.json --qc-session "$T/qcs-minted.json"
 [ "$RC" -eq 0 ] && ok "minted QC session record exits 0" || bad "minted QC session record did not exit 0"
-LEDGER="$CAF_DATA_DIR/build-events.jsonl"
+LEDGER="$T/home/.openclaw/tools/convert-and-flow-cli/data/build-events.jsonl"
 case "$(tail -n 1 "$LEDGER" 2>/dev/null)" in
   *'"qc_model":"qc-model-b"'*'"qc_session_id":"sess-b-0001"'*) ok "build-events records the signed model and session id" ;;
   *) bad "build-events lacks qc_model/qc_session_id" ;;
@@ -268,7 +268,7 @@ done
 #    snapshot recorded N/A. Forced here: ~1500 snapshot paths (all under the workflow id, >64 KB of find output,
 #    larger than the pipe buffer) and a grep stand-in that quits after its first 4 KB for `-q`. For the second
 #    check the stand-in reports "no match" for the first check's id pattern, and for the first check it reports "no match" for the second, so each check must find the snapshot on its own.
-SNAPDIR="$CAF_DATA_DIR/snapshots/WFTEST001"
+SNAPDIR="$T/home/.openclaw/tools/convert-and-flow-cli/data/snapshots/WFTEST001"
 mkdir -p "$SNAPDIR"
 for _i in $(seq 1 1500); do echo '{"snap":1}' > "$SNAPDIR/snapshot-$(printf 'x%.0s' $(seq 1 40))-$_i.json"; done
 wf21() { printf '%s\n' "$OUT" | awk '$1 == "WF-21" { print $2; exit }'; }
@@ -298,7 +298,7 @@ chmod +x "$T/earlygrep2/grep"
 EXTRA_PATH="$T/earlygrep2" run plan.json --qc-session "$T/qcs-minted.json"
 EXTRA_PATH=""
 [ "$(wf21)" = PASS ] && ok "large snapshot dir with an early-quitting grep: WF-21 PASS (second check)" || bad "large snapshot dir with an early-quitting grep: WF-21 is '$(wf21)', not PASS (second check)"
-rm -rf "$CAF_DATA_DIR/snapshots"
+rm -rf "$T/home/.openclaw/tools/convert-and-flow-cli/data/snapshots"
 
 # 6c. The script's own stderr must carry no shell noise. A backtick pair inside the double-quoted WF-18 python
 #    block ran as command substitution and printed "referenced: command not found" on every run.
