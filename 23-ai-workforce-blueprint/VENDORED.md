@@ -5,9 +5,9 @@ rest of `23-ai-workforce-blueprint`.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `origin/main` of onboarding (`scripts/pins-follow.py --bump`)
-- Source commit: `12f9e232c5a4b1dfed765f38c2c0fe5c785e49b0`
-- Git blob: `f12798f0d286e1e0fe22cf99e0f8dc9a5912dd6b`
-- SHA-256: `b18bd68ffc0ebaf269cd9a8d579af9709297773051f2c71b597497e691f3224a`
+- Source commit: `e7db4271d0b1f81013c0be4d8c7e83f70dd42cbd`
+- Git blob: `d8762008838303da801ef43ccd8158b2bd9c1833`
+- SHA-256: `d0be43816a4495be0c7ca9cd34437aeee619e9705bddf3621a46d9309a2ba353`
 - Divergence: none; the map is byte-identical to onboarding main at the source commit above.
 - Entries: 81 (skill numbers 01 through 86; the archived skills are no longer
   shipped, as in the source), including `signature-downsell`,
