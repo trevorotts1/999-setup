@@ -15,6 +15,8 @@ fi
 #   ./qc-built-workflow.sh <workflow-id> [--publish-intent DRAFT|LIVE] [--re-entry ONCE|ALLOW-MULTIPLE] \
 #                          [--fab] [--evidence <evidence_root>] [--conversational] [--json]
 #                          [--deps <dependency-manifest.json>] [--handoff <path>]
+#                          --plan-mode-file <path> --qc-session <path> --grades <path> \
+#                          [--launch | --launch-schedule <path>]
 #
 #   workflow-id       GHL workflow id (required)
 #   --publish-intent  Client's publish decision: DRAFT (default) or LIVE
@@ -24,6 +26,25 @@ fi
 #   --conversational  Run Skill 38 qc-trinity-registry.sh as a HARD gate; WF-19 FAILs
 #                     mechanically (not REQUIRES_HUMAN_REVIEW) on non-zero trinity exit
 #   --json            Emit per-item PASS/FAIL as JSON to stdout (for QC sub-agent parsing)
+#   --plan-mode-file  PLAN MODE run file (S44-24): JSON {approval_id, plan_hash, publish_intent,
+#                     re_entry, build_model}. Exit 0 needs it: its publish_intent/re_entry must equal
+#                     --publish-intent/--re-entry AND the approval flow's verifier
+#                     (shared-utils/signature_launch_contract/approval_record.py, kind
+#                     launch_plan_build, scope publish:<INTENT> + reentry:<DECISION>) must confirm the
+#                     Command Center record. A file the AI wrote itself cannot satisfy that check.
+#   --qc-session      QC session record (S44-46): JSON {approval_id, plan_hash, qc_model, session_id}.
+#                     The approval flow's verifier (kind qc_session, scope qc_model:<model> +
+#                     qc_session:<session_id>, bound to the PLAN MODE file's plan_hash) must confirm the
+#                     Command Center record, so the QC model name is signed, never self-reported. The
+#                     signed model must differ from the PLAN MODE file's build_model. Required for exit 0.
+#                     (--qc-model, a free string anyone could type, is refused.)
+#   --grades          QC sub-agent grades for every REQUIRES_HUMAN_REVIEW item:
+#                     {"workflow_id": "<id>", "grades": {"WF-1": {"grade": "PASS|FAIL", "observed": "..."}, ...}}
+#                     Any ungraded item blocks exit 0 (exit 2).
+#   --launch          Launch (Skill 49/83) build: WF-9 becomes mechanical and needs --launch-schedule.
+#   --launch-schedule Compiled wait schedule JSON ({"waits":[{"kind":"until_date","until":"<ISO8601 with
+#                     offset>"} | {"kind":"delay","value":2,"unit":"days"}]}); implies --launch. WF-9
+#                     compares the export's wait nodes against it (S44-11).
 #
 # NOTE on export routing (Tier awareness): `caf workflows list` reads via the LOCATION
 # PIT (Tier 0, public API). `caf workflows get` / `caf workflows export` route through the
@@ -33,8 +54,13 @@ fi
 # (exit 2, REQUIRES_OPERATOR agent-browser read-back), never a silent pass.
 #
 # Exit codes:
-#   0  = ALL mechanically-checkable items PASS (and, when --fab, FAB-QC scored >= 8.5)
-#   1  = one or more items FAIL (or --fab and FAB-QC below 8.5 / unavailable — fail-closed)
+#   0  = ALL mechanically-checkable items PASS, every human-review item is graded PASS, the signed
+#        PLAN MODE file verifies, and a signed QC session record names a QC model (and, when --fab,
+#        FAB-QC scored >= 8.5)
+#   1  = one or more items FAIL (or --fab and FAB-QC below 8.5 / unavailable — fail-closed), a human
+#        grade is FAIL, or the PLAN MODE / QC-independence gate failed (file absent, intent differs,
+#        approval refused, QC session record absent/unverified, QC model equal to the build model)
+#   2 (also) = one or more human-review items are UNGRADED (not a pass: the caller must never see 0)
 #   2  = workflow not found, caf not available, or export blocked by a missing Firebase
 #        token on a Tier-4 build (hard prereq failure — REQUIRES_OPERATOR)
 #
@@ -46,6 +72,13 @@ fi
 #   WF-7  Action sequence: at minimum one action node present + delivery chain not empty
 #   WF-12 SMS From-number non-empty (for any SMS-type action nodes)
 #   WF-22 Email body non-empty + >=200 rendered chars (for any email-type action nodes)
+#   WF-25 SMS compliance (S44-32): for any SMS node, automation-templates/launch-text/
+#         sms_eligibility.py verify-saved proves consent, STOP/suppression, the aggregate
+#         contact cap, quiet hours and the launch deadline are SAVED NATIVE conditions in the
+#         export (prose never satisfies a rule). Missing or prose-only = FAIL. Appended after
+#         WF-24 because WF-22 is the email-body check (no renumbering).
+#   WF-16 Stop-on-Response + time window: mechanical on a workflow with SMS nodes, taken from the
+#         same verifier (suppression and quiet_hours rules); human review otherwise.
 #   WF-15 Delivery chain linkage: summary of the graph validator (0 orphans,
 #         0 dangling, 0 unwired branches, 0 cross-branch violations) with node/edge counts in the reason
 #   WF-18 Dependency manifest: every tag/field/custom value/calendar/pipeline
@@ -56,9 +89,11 @@ fi
 #         - root, reachability, referential integrity, branch completeness,
 #         termination, acyclicity, cross-branch containment. UNVERIFIED is never PASS.
 #   WF-24 Trigger entrance link: the trigger's targetActionId equals the root
-#         node id
+#         node id (an Advanced Builder workflow whose one trigger carries no
+#         target enters at the root: default_root). A deleted or other-workflow
+#         trigger record is refused.
 #
-# Non-mechanical items (WF-1,2,8,9,10,11,13,14,16,17,19,20) require human/LLM review;
+# Non-mechanical items (WF-1,2,8,9,10,11,13,14,17,19,20; WF-16 when no SMS node) require human/LLM review;
 # they are noted in the JSON output as "requires_human_review".
 #
 # Invoked by the independent QC sub-agent (different model than the build agent — INSTRUCTIONS.md Step 9.2) during Step 9.
@@ -74,6 +109,11 @@ FAB_EVIDENCE=""
 CONVERSATIONAL=0
 DEPS_MANIFEST=""
 HANDOFF_FILE=""
+PLAN_MODE_FILE=""
+QC_SESSION_FILE=""
+GRADES_FILE=""
+LAUNCH_MODE=0
+LAUNCH_SCHEDULE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -84,6 +124,12 @@ while [[ $# -gt 0 ]]; do
     --evidence)       FAB_EVIDENCE="${2:-}"; FAB_MODE=1; shift 2 ;;
     --deps)           DEPS_MANIFEST="${2:-}"; shift 2 ;;
     --handoff)        HANDOFF_FILE="${2:-}"; shift 2 ;;
+    --plan-mode-file) PLAN_MODE_FILE="${2:-}"; shift 2 ;;
+    --qc-session)     QC_SESSION_FILE="${2:-}"; shift 2 ;;
+    --qc-model)       echo "REFUSED: --qc-model is a self-reported string and is no longer accepted (S44-46). Pass --qc-session <record.json>: the Command Center-signed QC session record naming the QC model and session id." >&2; exit 2 ;;
+    --grades)         GRADES_FILE="${2:-}"; shift 2 ;;
+    --launch)         LAUNCH_MODE=1; shift ;;
+    --launch-schedule) LAUNCH_SCHEDULE="${2:-}"; LAUNCH_MODE=1; shift 2 ;;
     --conversational) CONVERSATIONAL=1; shift ;;  # WF-19: exec Skill 38 qc-trinity-registry.sh as a HARD gate
     -*)               echo "Unknown option: $1" >&2; exit 2 ;;
     *)                WORKFLOW_ID="$1"; shift ;;
@@ -92,7 +138,7 @@ done
 
 if [ -z "$WORKFLOW_ID" ]; then
   echo "ERROR: workflow-id required" >&2
-  echo "Usage: $0 <workflow-id> [--publish-intent DRAFT|LIVE] [--re-entry ONCE|ALLOW-MULTIPLE] [--conversational] [--handoff <path>] [--json]" >&2
+  echo "Usage: $0 <workflow-id> [--publish-intent DRAFT|LIVE] [--re-entry ONCE|ALLOW-MULTIPLE] [--conversational] [--handoff <path>] [--plan-mode-file <path>] [--qc-session <path>] [--grades <path>] [--launch-schedule <path>] [--json]" >&2
   exit 2
 fi
 
@@ -118,11 +164,12 @@ TMP=$(mktemp "${TMPDIR:-/tmp}/qc-wf-export-XXXXXX")
 trap 'rm -f "$TMP"' EXIT
 
 EXPORT_ERR=""
-if ! EXPORT_ERR=$(caf workflows export --workflow-id "$WORKFLOW_ID" --out "$TMP" 2>&1); then
+# --include-triggers: the bare read has no triggers[], so WF-3/4/24 could not see them.
+if ! EXPORT_ERR=$(caf workflows export --workflow-id "$WORKFLOW_ID" --out "$TMP" --include-triggers 2>&1); then
   # `caf workflows export` routes through the INTERNAL Firebase client (NOT the Tier-0
   # PIT). If the failure is a missing/expired Firebase token, this is a Tier-4 build whose
   # mechanical QC CANNOT run — fail-closed "no-token = NOT DONE" (never a silent pass).
-  if echo "$EXPORT_ERR" | grep -qiE 'firebase|refresh[ _-]?token|id[ _-]?token|internal client|no token|token[^"]*(missing|expired|not found)|tier[ _-]?4'; then
+  if grep -qiE 'firebase|refresh[ _-]?token|id[ _-]?token|internal client|no token|token[^"]*(missing|expired|not found)|tier[ _-]?4' <<< "$EXPORT_ERR"; then
     echo "REQUIRES_OPERATOR: caf workflows export needs the internal Firebase token, which is absent/expired." >&2
     echo "TIER-4 BUILD (agent-browser): mechanical Step-9 QC cannot run without export. NOT DONE." >&2
     echo "Backstop: an agent-browser read-back of the built workflow must confirm the build before done." >&2
@@ -175,6 +222,14 @@ FAIL_COUNT=0
 
 record_pass() {
   local item="$1" observed="$2" expected="$3" notes="${4:-}"
+  # A rule that reads steps proves nothing on an export with no steps.
+  if [ "${STEP_TOTAL:-}" = "0" ]; then
+    case "$item" in
+      WF-12|WF-18|WF-22|WF-25)
+        record_human "$item" "No workflow steps found in this export, so nothing was checked."
+        return ;;
+    esac
+  fi
   ITEM_STATUS["$item"]="PASS"
   ITEM_OBSERVED["$item"]="$observed"
   ITEM_EXPECTED["$item"]="$expected"
@@ -207,12 +262,69 @@ record_na() {
   ITEM_NOTES["$item"]="$notes"
 }
 
+# The export carries trigger records, with their own actions, flags and names. Only
+# WF-3/4/24 may read them; every other text rule reads the workflow without them.
+WF_BODY=$(python3 -I - "$TMP" <<'BODYPY' 2>/dev/null || cat "$TMP"
+import json, sys
+def strip(o):
+    if isinstance(o, dict):
+        return {k: strip(v) for k, v in o.items()
+                if k.lower() not in ('triggers', 'newtriggers', 'oldtriggers')}
+    return [strip(v) for v in o] if isinstance(o, list) else o
+print(json.dumps(strip(json.load(open(sys.argv[1], encoding='utf-8'))), ensure_ascii=False))
+BODYPY
+)
+
+# TRIGGERS_PRESENT: yes|no. TRIGGERS_ACTIVE: on (all)|off (all)|mixed|unknown.
+# Both are "legacy" when the export has no triggers list. A deleted record is ignored.
+TRIGGER_FACTS=$(python3 -I - "$TMP" <<'TRGPY' 2>/dev/null || echo "legacy legacy"
+import json, sys
+d = json.load(open(sys.argv[1], encoding='utf-8'))
+holders = [d, d.get('data'), d.get('workflow')] if isinstance(d, dict) else []
+holder = next((h for h in holders
+               if isinstance(h, dict) and isinstance(h.get('triggers'), list)), None)
+if holder is None:
+    print('legacy legacy')
+    sys.exit(0)
+own = holder.get('id') or holder.get('_id')
+records = [t for t in holder['triggers']
+           if not (isinstance(t, dict) and t.get('deleted'))]
+good = [t for t in records if isinstance(t, dict) and t.get('type')
+        and ('workflow_id' not in t or t['workflow_id'] == own)]
+wd = holder.get('workflowData')
+steps = wd.get('templates') if isinstance(wd, dict) else None
+nodes = any(isinstance(s, dict) and 'trigger' in str(s.get('type', '')).lower()
+            for s in steps or [])
+flags = [t.get('active', t.get('triggerActive')) if isinstance(t, dict) else None
+         for t in records]
+if flags and all(f is None for f in flags):
+    # Records without a flag: the workflow's own flag can show a draft is off or
+    # fail a build, but it cannot prove that every trigger is on.
+    top = holder.get('active', holder.get('triggerActive'))
+    active = 'off' if top is False else 'mixed' if top is True else 'unknown'
+elif flags and all(f is True for f in flags) and len(good) == len(records):
+    active = 'on'
+elif flags and all(f is False for f in flags):
+    active = 'off'
+elif any(f is True for f in flags):
+    active = 'mixed'
+else:
+    active = 'unknown'
+print('yes' if good or nodes else 'no', active)
+TRGPY
+)
+read -r TRIGGERS_PRESENT TRIGGERS_ACTIVE <<< "$TRIGGER_FACTS"
+
 # ── WF-3: Trigger present ─────────────────────────────────────────────────────
 TRIGGER_TYPE=""
-if echo "$EXPORT_OUT" | grep -qiE '"type".*"trigger|triggerType|trigger_type|event_type'; then
-  TRIGGER_TYPE=$(echo "$EXPORT_OUT" | grep -oiE '"triggerType"[[:space:]]*:[[:space:]]*"[^"]*"|"trigger_type"[[:space:]]*:[[:space:]]*"[^"]*"|"type"[[:space:]]*:[[:space:]]*"[A-Z_]*TRIGGER[^"]*"' | head -1 || echo "present")
+if [ "$TRIGGERS_PRESENT" = "no" ]; then
+  record_fail "WF-3" "no_trigger_found" "trigger present" "The export's triggers list holds no live trigger of this workflow"
+elif [ "$TRIGGERS_PRESENT" = "yes" ]; then
+  record_pass "WF-3" "present" "trigger present" "Live trigger record found in export"
+elif grep -qiE '"type".*"trigger|triggerType|trigger_type|event_type' <<< "$EXPORT_OUT"; then
+  TRIGGER_TYPE=$(grep -oiE '"triggerType"[[:space:]]*:[[:space:]]*"[^"]*"|"trigger_type"[[:space:]]*:[[:space:]]*"[^"]*"|"type"[[:space:]]*:[[:space:]]*"[A-Z_]*TRIGGER[^"]*"' <<< "$EXPORT_OUT" | head -1 || true)
   record_pass "WF-3" "${TRIGGER_TYPE:-present}" "trigger present" "Trigger node found in export"
-elif echo "$EXPORT_OUT" | grep -qiE 'trigger|contactCreated|formSubmitted|tagAdded|ContactCreate|FormSubmit|TagAdd'; then
+elif grep -qiE 'trigger|contactCreated|formSubmitted|tagAdded|ContactCreate|FormSubmit|TagAdd' <<< "$EXPORT_OUT"; then
   record_pass "WF-3" "trigger_found" "trigger present" "Trigger keyword found in export"
 else
   record_fail "WF-3" "no_trigger_found" "trigger present" "No trigger node detected in caf workflows export output"
@@ -223,24 +335,35 @@ EXPECTED_ACTIVE="false"
 [ "$PUBLISH_INTENT" = "LIVE" ] && EXPECTED_ACTIVE="true"
 
 OBSERVED_ACTIVE="unknown"
-# Anchored to the JSON "key":value shape (never a loose whole-body `active.*true`,
-# which false-matched innocent email copy) and portable ERE `[[:space:]]` (BSD grep
-# does not support `\s` / `\|`).
-if echo "$EXPORT_OUT" | grep -qiE '"active"[[:space:]]*:[[:space:]]*true|"triggerActive"[[:space:]]*:[[:space:]]*true'; then
-  OBSERVED_ACTIVE="true"
-elif echo "$EXPORT_OUT" | grep -qiE '"active"[[:space:]]*:[[:space:]]*false|"triggerActive"[[:space:]]*:[[:space:]]*false'; then
-  OBSERVED_ACTIVE="false"
-fi
+case "$TRIGGERS_ACTIVE" in
+  on) OBSERVED_ACTIVE="true" ;;
+  off) OBSERVED_ACTIVE="false" ;;
+  mixed) OBSERVED_ACTIVE="mixed" ;;
+  legacy)
+    # No triggers list to read. Anchored to the JSON "key":value shape (never a loose
+    # whole-body `active.*true`, which false-matched innocent email copy) and portable
+    # ERE `[[:space:]]` (BSD grep does not support `\s` / `\|`).
+    HAS_ON=""; HAS_OFF=""
+    grep -qiE '"(active|triggerActive)"[[:space:]]*:[[:space:]]*true' <<< "$EXPORT_OUT" && HAS_ON=1
+    grep -qiE '"(active|triggerActive)"[[:space:]]*:[[:space:]]*false' <<< "$EXPORT_OUT" && HAS_OFF=1
+    if [ -n "$HAS_ON" ] && [ -n "$HAS_OFF" ]; then OBSERVED_ACTIVE="mixed"
+    elif [ -n "$HAS_ON" ]; then OBSERVED_ACTIVE="true"
+    elif [ -n "$HAS_OFF" ]; then OBSERVED_ACTIVE="false"
+    fi ;;
+esac
 
+# DRAFT: no trigger may be active. LIVE: every trigger active passes, none active fails;
+# the documented promise names one trigger, so a mix goes to a human.
 if [ "$OBSERVED_ACTIVE" = "$EXPECTED_ACTIVE" ]; then
   record_pass "WF-4" "$OBSERVED_ACTIVE" "$EXPECTED_ACTIVE" "Trigger active state matches publish-intent ($PUBLISH_INTENT)"
 elif [ "$OBSERVED_ACTIVE" = "unknown" ]; then
   record_human "WF-4" "Trigger active state not visible in export — cannot machine-assert; requires human review per skill 36 for trigger-bucket state (MVP-deferred)"
+elif [ "$PUBLISH_INTENT" != "LIVE" ]; then
+  record_fail "WF-4" "$OBSERVED_ACTIVE" "$EXPECTED_ACTIVE" "publish-intent=$PUBLISH_INTENT but a trigger is active. A draft build must have every trigger inactive."
+elif [ "$OBSERVED_ACTIVE" = "mixed" ]; then
+  record_human "WF-4" "publish-intent=LIVE and only some triggers are active. A QC agent must confirm which triggers are meant to fire."
 else
-  WF4_NOTE="WF-ACTIVE BUG: publish-intent=$PUBLISH_INTENT but trigger active=$OBSERVED_ACTIVE. Workflow will silently never fire."
-  [ "$PUBLISH_INTENT" = "LIVE" ] && \
-    record_fail "WF-4" "$OBSERVED_ACTIVE" "$EXPECTED_ACTIVE" "$WF4_NOTE" || \
-    record_pass "WF-4" "$OBSERVED_ACTIVE" "$EXPECTED_ACTIVE" "Client chose DRAFT — inactive trigger is correct"
+  record_fail "WF-4" "$OBSERVED_ACTIVE" "$EXPECTED_ACTIVE" "WF-ACTIVE BUG: publish-intent=$PUBLISH_INTENT but trigger active=$OBSERVED_ACTIVE. Workflow will silently never fire."
 fi
 
 # ── WF-5: Publish state ────────────────────────────────────────────────────────
@@ -249,9 +372,9 @@ EXPECTED_STATUS="draft"
 
 OBSERVED_STATUS="unknown"
 # Anchored "status":"value" + portable ERE (no loose `status.*published`, no `\s`/`\|`).
-if echo "$EXPORT_OUT" | grep -qiE '"status"[[:space:]]*:[[:space:]]*"published"'; then
+if grep -qiE '"status"[[:space:]]*:[[:space:]]*"published"' <<< "$WF_BODY"; then
   OBSERVED_STATUS="published"
-elif echo "$EXPORT_OUT" | grep -qiE '"status"[[:space:]]*:[[:space:]]*"draft"'; then
+elif grep -qiE '"status"[[:space:]]*:[[:space:]]*"draft"' <<< "$WF_BODY"; then
   OBSERVED_STATUS="draft"
 fi
 
@@ -269,9 +392,9 @@ EXPECTED_REENTRY="false"
 
 OBSERVED_REENTRY="unknown"
 # Anchored key:value + portable ERE (no loose `allow_multiple.*true`, no `\s`/`\|`).
-if echo "$EXPORT_OUT" | grep -qiE '"allowMultiple"[[:space:]]*:[[:space:]]*true|"reEntry"[[:space:]]*:[[:space:]]*true|"allow_multiple"[[:space:]]*:[[:space:]]*true|"re_entry"[[:space:]]*:[[:space:]]*true'; then
+if grep -qiE '"allowMultiple"[[:space:]]*:[[:space:]]*true|"reEntry"[[:space:]]*:[[:space:]]*true|"allow_multiple"[[:space:]]*:[[:space:]]*true|"re_entry"[[:space:]]*:[[:space:]]*true' <<< "$WF_BODY"; then
   OBSERVED_REENTRY="true"
-elif echo "$EXPORT_OUT" | grep -qiE '"allowMultiple"[[:space:]]*:[[:space:]]*false|"reEntry"[[:space:]]*:[[:space:]]*false|"allow_multiple"[[:space:]]*:[[:space:]]*false|"re_entry"[[:space:]]*:[[:space:]]*false'; then
+elif grep -qiE '"allowMultiple"[[:space:]]*:[[:space:]]*false|"reEntry"[[:space:]]*:[[:space:]]*false|"allow_multiple"[[:space:]]*:[[:space:]]*false|"re_entry"[[:space:]]*:[[:space:]]*false' <<< "$WF_BODY"; then
   OBSERVED_REENTRY="false"
 fi
 
@@ -335,13 +458,28 @@ else
   ACTION_PATTERN="$WF7_INLINE_FALLBACK"
   WF7_NAME_SOURCE="inline fallback (VERIFIED_ACTIONS v2.1.12 + legacy)"
 fi
-ACTION_COUNT=0
-# Exact, quote-anchored match: a name that merely STARTS with a verified
-# type (e.g. "add_contact_tag_extra") is an unknown type and stays rejected.
-ACTION_COUNT=$(echo "$EXPORT_OUT" | grep -oiE "\"type\"[[:space:]]*:[[:space:]]*\"($ACTION_PATTERN)\"" | wc -l || echo 0)
-ACTION_COUNT=$(echo "$ACTION_COUNT" | tr -d ' ')
+# Count workflow STEPS only: a trigger's own add_to_workflow action is not a step.
+# The whole type must match: a name that merely STARTS with a verified type
+# (e.g. "add_contact_tag_extra") stays rejected. Prints "<steps> <actions> <untyped>".
+# workflowData.templates, when it is a list, is THE step list, even when empty.
+STEP_COUNTS=$(python3 -I - "$TMP" "$ACTION_PATTERN" <<'WF7COUNT' 2>/dev/null || echo "0 0 0"
+import json, re, sys
+d = json.load(open(sys.argv[1], encoding='utf-8'))
+wd = d.get('workflowData')
+lists = [wd.get('templates') if isinstance(wd, dict) else None]
+lists += [d.get(k) for k in ('steps', 'actions', 'nodes', 'templates')]
+entries = next((x for x in lists if isinstance(x, list)), [])
+steps = [x for x in entries
+         if isinstance(x, dict) and isinstance(x.get('type'), str) and x['type'].strip()]
+print(len(steps), sum(1 for x in steps if re.fullmatch(sys.argv[2], x['type'], re.I)),
+      len(entries) - len(steps))
+WF7COUNT
+)
+read -r STEP_TOTAL ACTION_COUNT STEP_UNTYPED <<< "$STEP_COUNTS"
 
-if [ "$ACTION_COUNT" -gt 0 ]; then
+if [ "${STEP_UNTYPED:-0}" -gt 0 ]; then
+  record_fail "WF-7" "${STEP_UNTYPED}_step(s)_without_a_type" "every step has a type" "A step without a type cannot be checked by any rule; open the workflow and repair it."
+elif [ "$ACTION_COUNT" -gt 0 ]; then
   record_pass "WF-7" "${ACTION_COUNT}_action_nodes_present" ">=1 action nodes" "Action-node names from $WF7_NAME_SOURCE. Node ordering and linkage are measured by WF-23/WF-15 from the saved graph, not asserted here."
 else
   record_fail "WF-7" "0_action_nodes_found" ">=1 action nodes" "No recognizable action nodes found in export (names from $WF7_NAME_SOURCE). Delivery chain may be empty."
@@ -361,9 +499,9 @@ live = os.environ.get('PUBLISH_INTENT','DRAFT').upper() == 'LIVE'
 try:
   obj = json.loads(data)
   # Steps may live at several keys depending on export shape.
-  steps = obj.get('steps') or obj.get('actions') or obj.get('nodes') or []
+  steps = obj.get('steps') or obj.get('actions') or obj.get('nodes') or obj.get('templates') or []
   wd = obj.get('workflowData') or {}
-  if isinstance(wd, dict) and wd.get('templates'):
+  if isinstance(wd, dict) and isinstance(wd.get('templates'), list):
     steps = wd['templates']
   if not isinstance(steps, list):
     steps = []
@@ -395,10 +533,10 @@ read -r SMS_MISSING_KEY SMS_EMPTY_LIVE SMS_EMPTY_DRAFT SMS_TOTAL <<< "$SMS_FROM_
 
 if [ "$SMS_MISSING_KEY" = "-1" ]; then
   # Could not parse JSON — use text-grep fallback
-  if echo "$EXPORT_OUT" | grep -qiE '"type"[[:space:]]*:[[:space:]]*"(sms|send_sms)"'; then
-    if echo "$EXPORT_OUT" | grep -qiE '"?(fromNumber|from_number|phoneNumber)"?[[:space:]]*:[[:space:]]*""'; then
+  if grep -qiE '"type"[[:space:]]*:[[:space:]]*"(sms|send_sms)"' <<< "$EXPORT_OUT"; then
+    if grep -qiE '"?(fromNumber|from_number|phoneNumber)"?[[:space:]]*:[[:space:]]*""' <<< "$EXPORT_OUT"; then
       record_fail "WF-12" "sms_node_with_empty_from_number" "fromNumber key present + non-empty on every SMS node" "CRITICAL: SMS node with empty From-number detected (text-grep fallback) — will silently fail to send"
-    elif echo "$EXPORT_OUT" | grep -qiE 'fromNumber|from_number|phoneNumber'; then
+    elif grep -qiE 'fromNumber|from_number|phoneNumber' <<< "$EXPORT_OUT"; then
       record_pass "WF-12" "from_number_key_present" "fromNumber key present on every SMS node" "Text-grep fallback: a From-number key is present (human review recommended for full JSON parse)"
     else
       record_fail "WF-12" "sms_present_no_from_number_key" "fromNumber key present on every SMS node" "CRITICAL: SMS node(s) present but no From-number key found (text-grep fallback). sms_step must emit fromNumber."
@@ -423,7 +561,7 @@ fi
 # and still passed QC. WF-12 covered SMS From-numbers; NOTHING covered email
 # bodies. An email node whose body/html renders to no text is a blank send.
 # Output: "<total_email_nodes> <empty_bodies> <short_bodies> <parse_ok>"
-EMAIL_BODY_CHECK=$(printf '%s' "$EXPORT_OUT" | python3 -c "
+EMAIL_BODY_CHECK=$(printf '%s' "$WF_BODY" | python3 -c "
 import sys, json, re
 def rendered(s):
     if not isinstance(s, str): return ''
@@ -456,7 +594,7 @@ read -r EMAIL_TOTAL EMAIL_EMPTY EMAIL_SHORT EMAIL_PARSE_OK <<< "$EMAIL_BODY_CHEC
 
 if [ "${EMAIL_PARSE_OK:-0}" != "1" ]; then
   # Parse failed — fall back to a text grep for literally-empty body/html values.
-  if printf '%s' "$EXPORT_OUT" | grep -qE '"(body|html)"[[:space:]]*:[[:space:]]*""'; then
+  if grep -qE '"(body|html)"[[:space:]]*:[[:space:]]*""' <<< "$EXPORT_OUT"; then
     record_fail "WF-22" "empty_email_body_detected_textgrep" "every email node has a non-empty body" \
       "CRITICAL: an email node with an EMPTY body/html was found (text-grep fallback). This ships a subject line with no message. DO NOT send."
   else
@@ -473,6 +611,57 @@ elif [ "${EMAIL_SHORT:-0}" -gt 0 ]; then
 else
   record_pass "WF-22" "all_${EMAIL_TOTAL}_email_nodes_have_nonempty_body" "every email node has a non-empty body" \
     "All $EMAIL_TOTAL email node(s) carry a non-empty body of >= 200 rendered characters"
+fi
+
+# ── WF-25: SMS COMPLIANCE AS SAVED NATIVE CONDITIONS (S44-32) ──────────────────
+# The launch-text README calls consent, STOP/suppression, the aggregate contact cap, quiet
+# hours and the launch deadline non-negotiable, and sms_eligibility.verify_saved_conditions()
+# is the ONE mechanical verifier of them -- but nothing ran it, and WF-12 only looks at
+# fromNumber. Prose in a purpose/copy/note field never satisfies a rule: a missing or
+# prose-only rule FAILS. A verifier that is absent (or cannot read the export) can never pass
+# a workflow that carries an SMS node. (Id WF-25: WF-22 is the email-body check above.)
+SMS_VERIFIER="$SCRIPT_DIR/automation-templates/launch-text/sms_eligibility.py"
+SMS_RC=0
+SMS_JSON=""
+if [ ! -f "$SMS_VERIFIER" ]; then
+  SMS_RC=99
+else
+  SMS_JSON=$(python3 -I "$SMS_VERIFIER" verify-saved --export "$TMP" 2>/dev/null) || SMS_RC=$?
+fi
+SMS_FIELDS=$(printf '%s' "$SMS_JSON" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+j = lambda v: ",".join(v) if isinstance(v, list) and v else "none"
+f = d.get("found") if isinstance(d.get("found"), dict) else {}
+print("OK" if d.get("ok") is True else "NOTOK", d.get("category") or "none", int(d.get("sms_nodes") or 0),
+      j(d.get("missing")), j(d.get("prose_only")), int(f.get("suppression") is True), int(f.get("quiet_hours") is True))
+' 2>/dev/null || echo "MALFORMED none 0 none none 0 0")
+read -r SMS_OK SMS_CAT SMS_NODES SMS_MISSING SMS_PROSE SMS_SUPP SMS_QH <<< "$SMS_FIELDS"
+
+if [ "$SMS_RC" -eq 99 ] && [ "${SMS_TOTAL:-0}" = "0" ]; then
+  record_pass "WF-25" "no_sms_nodes" "n/a — no SMS nodes" "No SMS nodes in this workflow (sms_eligibility.py not needed)"
+elif [ "$SMS_RC" -eq 99 ]; then
+  record_fail "WF-25" "sms_verifier_missing" "sms_eligibility.py verify-saved present and exit 0" "Claimed SMS compliance gate is absent ($SMS_VERIFIER) — fail closed; a missing verifier can never pass a workflow with SMS nodes."
+elif [ "$SMS_RC" -eq 2 ] && [ "${SMS_TOTAL:-0}" = "0" ]; then
+  record_pass "WF-25" "no_sms_nodes" "n/a — no SMS nodes" "No SMS nodes in this workflow (export exposes no step list; WF-7 owns that)"
+elif [ "$SMS_RC" -ne 0 ] && [ "$SMS_RC" -ne 1 ]; then
+  record_fail "WF-25" "sms_verifier_could_not_read_export rc=$SMS_RC" "sms_eligibility.py verify-saved exit 0" "The SMS compliance verifier could not read this export (exit $SMS_RC); SMS rules are unproven. Fail closed."
+elif [ "$SMS_OK" = "MALFORMED" ] || { [ "$SMS_RC" -eq 0 ] && [ "$SMS_OK" != "OK" ]; } || { [ "$SMS_RC" -eq 1 ] && [ "$SMS_OK" = "OK" ]; }; then
+  record_fail "WF-25" "sms_verifier_report_malformed rc=$SMS_RC" "consistent sms_eligibility.py verify-saved report" "The SMS compliance verifier report is malformed or contradicts its exit status; fail closed."
+elif [ "$SMS_NODES" -eq 0 ]; then
+  record_pass "WF-25" "no_sms_nodes" "n/a — no SMS nodes" "No SMS nodes in this workflow"
+elif [ "$SMS_RC" -eq 0 ]; then
+  record_pass "WF-25" "all_${SMS_NODES}_sms_nodes_covered category=$SMS_CAT" "consent + suppression + contact cap + quiet hours + deadline saved natively" "sms_eligibility.py verify-saved: every $SMS_CAT rule is a saved native condition."
+else
+  record_fail "WF-25" "missing=$SMS_MISSING prose_only=$SMS_PROSE category=$SMS_CAT" "every SMS rule saved as a native condition (not prose)" "SMS compliance rule(s) missing as saved native conditions: $SMS_MISSING (prose only: $SMS_PROSE). STOP, quiet hours and the rest must be if/else, wait or time-window conditions in the saved workflow, never copy or a note. DO NOT publish or send."
+fi
+# WF-16 (Stop-on-Response + time window) is mechanical when the same verifier ran over SMS nodes.
+if [ "$SMS_NODES" != "0" ] && { [ "$SMS_RC" -eq 0 ] || [ "$SMS_RC" -eq 1 ]; } && [ "$SMS_OK" != "MALFORMED" ]; then
+  if [ "$SMS_SUPP" = "1" ] && [ "$SMS_QH" = "1" ]; then
+    record_pass "WF-16" "stop_condition=saved time_window=saved" "STOP/suppression stop condition and 08:00-21:00 recipient-local window saved natively" "From sms_eligibility.py verify-saved (suppression + quiet_hours rules)."
+  else
+    record_fail "WF-16" "stop_condition=$([ "$SMS_SUPP" = "1" ] && echo saved || echo MISSING) time_window=$([ "$SMS_QH" = "1" ] && echo saved || echo MISSING)" "STOP/suppression stop condition and quiet-hours window saved natively" "A reply or opt-out would not stop the sequence, or texts could send outside the recipient-local window. From sms_eligibility.py verify-saved."
+  fi
 fi
 
 # ── WF-23: Graph validator; WF-15 derives from same report ────────────────────
@@ -530,8 +719,8 @@ elif len(failures)==0 and verdict=="FAIL": contradiction="fail_without_failure"
 elif len(failures)>0 and verdict=="UNVERIFIED": contradiction="unverified_with_failures"
 elif len(failures)==0 and verdict=="PASS" and isinstance(unverified,int) and not isinstance(unverified,bool) and unverified>0: contradiction="pass_with_unverified"
 elif isinstance(orphans,int) and not isinstance(orphans,bool) and orphans>=0 and orphans!=count_kind("ORPHAN"): contradiction="orphans_mismatch"
-values={"parse":"ok","verdict":verdict,"nodes":nodes,"edges":edges,"root":root,"failures":len(failures),"orphans":orphans,"branches":branches,"dangling":count_kind("DANGLING"),"unwired":count_kind("UNWIRED_BRANCH"),"cross":count_kind("CROSS_BRANCH"),"cycle":count_kind("CYCLE"),"unverified":unverified,"kinds":",".join(kinds) or "none","missing":",".join(missing) or "none","contradiction":contradiction}
-print(" ".join("%s=%s"%(k,values[k]) for k in ("parse","verdict","nodes","edges","root","failures","orphans","branches","dangling","unwired","cross","cycle","unverified","kinds","missing","contradiction")))') || GRAPH_META_RC=$?
+values={"parse":"ok","verdict":verdict,"nodes":nodes,"edges":edges,"root":root,"failures":len(failures),"orphans":orphans,"branches":branches,"dangling":count_kind("DANGLING"),"unwired":count_kind("UNWIRED_BRANCH"),"cross":count_kind("CROSS_BRANCH"),"cycle":count_kind("CYCLE"),"unverified":unverified,"kinds":",".join(kinds) or "none","missing":",".join(missing) or "none","contradiction":contradiction,"format":"advanced-canvas" if d.get("format")=="advanced-canvas" else "stock"}
+print(" ".join("%s=%s"%(k,values[k]) for k in ("parse","verdict","nodes","edges","root","failures","orphans","branches","dangling","unwired","cross","cycle","unverified","kinds","missing","contradiction","format")))') || GRAPH_META_RC=$?
 
 GRAPH_PARSE=""
 GRAPH_VERDICT=""
@@ -549,6 +738,7 @@ GRAPH_UNVERIFIED_COUNT=""
 GRAPH_KINDS=""
 GRAPH_MISSING=""
 GRAPH_CONTRADICTION=""
+GRAPH_FORMAT=""
 for tok in $GRAPH_META; do
   case "$tok" in
     parse=*) GRAPH_PARSE="${tok#parse=}" ;;
@@ -567,6 +757,7 @@ for tok in $GRAPH_META; do
     kinds=*) GRAPH_KINDS="${tok#kinds=}" ;;
     missing=*) GRAPH_MISSING="${tok#missing=}" ;;
     contradiction=*) GRAPH_CONTRADICTION="${tok#contradiction=}" ;;
+    format=*) GRAPH_FORMAT="${tok#format=}" ;;
   esac
 done
 
@@ -584,6 +775,10 @@ elif [ "$GRAPH_MISSING" != "none" ] || [ -z "$GRAPH_VERDICT" ] || [ -z "$GRAPH_N
 elif [ "$GRAPH_CONTRADICTION" != "none" ]; then
   record_fail "WF-23" "validator_report_contradiction $GRAPH_CONTRADICTION" "consistent graph validator report" "Graph validator report contradicts itself: $GRAPH_CONTRADICTION; counts=$GRAPH_COUNTS; failures=$GRAPH_FAILURES; verdict=$GRAPH_VERDICT."
   record_fail "WF-15" "validator_report_contradiction $GRAPH_CONTRADICTION" "consistent graph validator report" "Graph validator report contradicts itself: $GRAPH_CONTRADICTION; counts=$GRAPH_COUNTS; failures=$GRAPH_FAILURES; verdict=$GRAPH_VERDICT."
+elif [ "$GRAPH_KINDS" = "ADVANCED_CANVAS_UNSUPPORTED" ]; then
+  UNSUPPORTED_NOTE="Not supported yet: this If/Else shape (an empty branch, or three or more branches) cannot be read by this checker. That does not show the workflow is broken; check it by hand. It does not pass."
+  record_fail "WF-23" "if_else_shape_not_supported_yet" "a graph this checker can read" "$UNSUPPORTED_NOTE"
+  record_fail "WF-15" "if_else_shape_not_supported_yet" "a graph this checker can read" "$UNSUPPORTED_NOTE"
 elif [ "$GRAPH_FAILURES" -gt 0 ]; then
   record_fail "WF-23" "$GRAPH_COUNTS" "no structural failures (exit 0)" "Graph validator FAILED: $GRAPH_KINDS over $GRAPH_NODES nodes / $GRAPH_EDGES edges."
   record_fail "WF-15" "$GRAPH_COUNTS / failures=$GRAPH_FAILURES ($GRAPH_KINDS)" "0 orphans / 0 dangling / 0 unwired branches / 0 cross-branch violations" "Delivery chain is NOT fully linked: $GRAPH_KINDS. Do not ship this workflow."
@@ -604,9 +799,13 @@ SNAPSHOT_FOUND=0
 if [ -d "$SNAPSHOT_DIR" ]; then
   WF_SNAPSHOT_DIR="$SNAPSHOT_DIR"
   # Search for any snapshot file containing the workflow id in its path
-  if find "$SNAPSHOT_DIR" -name "*.json" 2>/dev/null | grep -q "$WORKFLOW_ID" 2>/dev/null; then
+  # Capture the listing first and grep the variable: grep -q quits at its first match, and a finder
+  # still writing into a pipe then dies of SIGPIPE, which pipefail turns into "no snapshot".
+  SNAP_LIST=$(find "$SNAPSHOT_DIR" -name "*.json" 2>/dev/null || true)
+  SNAP_LIST_BY_DIR=$(find "$SNAPSHOT_DIR" -path "*/$WORKFLOW_ID/*" -name "*.json" 2>/dev/null || true)
+  if grep -q "$WORKFLOW_ID" <<<"$SNAP_LIST" 2>/dev/null; then
     SNAPSHOT_FOUND=1
-  elif find "$SNAPSHOT_DIR" -path "*/$WORKFLOW_ID/*" -name "*.json" 2>/dev/null | head -1 | grep -q .; then
+  elif grep -q . <<<"$SNAP_LIST_BY_DIR"; then
     SNAPSHOT_FOUND=1
   fi
 fi
@@ -642,8 +841,8 @@ except Exception:
   print('MALFORMED 0 unreport_unparseable'); raise SystemExit
 if not isinstance(d,dict):
   print('MALFORMED 0 report_not_an_object'); raise SystemExit
-# A field that is absent must never default to the passing value: `referenced`
-# silently becoming 0 is how a report that proved nothing reads as a clean pass.
+# A field that is absent must never default to the passing value: the referenced
+# count silently becoming 0 is how a report that proved nothing reads as a clean pass.
 ref=d.get('referenced')
 if isinstance(ref,bool) or not isinstance(ref,int) or ref<0:
   print('MALFORMED 0 referenced_missing_or_invalid'); raise SystemExit
@@ -676,7 +875,8 @@ fi
 # ── WF-24: Trigger entrance link ──────────────────────────────────────────────
 # The trigger's targetActionId must equal the root node id. A trigger that is
 # not linked to the first node renders as a floating card above a graph it does
-# not enter; the graph hash cannot see it.
+# not enter; the graph hash cannot see it. Exception (DEFAULT_ROOT): the Advanced
+# Builder stores a target only for a Go-To override.
 # Read live post-build export (post-write readback); no second independent readback exists in this script.
 TRIGGER_LINK=$(printf '%s' "$EXPORT_OUT" | python3 -c "
 import json, sys
@@ -782,7 +982,35 @@ if not triggers or root is None:
 targets = [(path, str(node[key]).strip())
            for path, node in triggers for key in TARGETS
            if isinstance(node.get(key), str) and node[key].strip()]
-if not targets:
+
+def has_target_key(obj):
+    if isinstance(obj, dict):
+        return any(k in TARGETS or has_target_key(v) for k, v in obj.items())
+    return isinstance(obj, list) and any(has_target_key(v) for v in obj)
+
+own = data.get('id') or data.get('_id')
+
+def refused(t):
+    return (bool(t.get('deleted')) or ('workflow_id' in t and t['workflow_id'] != own)
+            or ('belongs_to' in t and t['belongs_to'] != 'workflow'))
+
+# With no target, the record itself is the only proof the trigger enters here.
+def proven(t):
+    return bool(own and t.get('id') and t.get('type')
+                and t.get('workflow_id') == own and t.get('belongs_to') == 'workflow'
+                and t.get('deleted') is False and isinstance(t.get('active'), bool))
+
+if any(refused(t) for _, t in triggers):
+    print('REFUSED none %s %s trigger_record_refused' % (root, triggers[0][0]))
+    sys.exit(0)
+
+# The Advanced Builder saves no entry target unless a Go-To override is set;
+# the trigger then enters at the first step.
+graph_format = sys.argv[2] if len(sys.argv) > 2 else ''
+if (graph_format == 'advanced-canvas' and len(triggers) == 1
+        and not has_target_key(triggers[0][1]) and proven(triggers[0][1])):
+    print('DEFAULT_ROOT none %s %s none' % (root, triggers[0][0]))
+elif not targets:
     print('ABSENT none %s %s trigger_evidence_absent' %
           (root or 'none', triggers[0][0]))
     sys.exit(0)
@@ -799,14 +1027,17 @@ else:
     state = 'LINKED' if target == root else 'MISMATCH'
     reason = 'none' if state == 'LINKED' else 'trigger_target_mismatch'
     print('%s %s %s %s %s' % (state, target, root, path, reason))
-" "$GRAPH_ROOT" 2>/dev/null || echo "UNVERIFIED none none none trigger_evidence_unparseable")
+" "$GRAPH_ROOT" "$GRAPH_FORMAT" 2>/dev/null || echo "UNVERIFIED none none none trigger_evidence_unparseable")
 read -r TRIGGER_STATE TRIGGER_TARGET TRIGGER_ROOT TRIGGER_PATH TRIGGER_REASON <<< "$TRIGGER_LINK"
 if [ "$TRIGGER_STATE" = "LINKED" ] && [ "$TRIGGER_ROOT" != "none" ] && [ "$TRIGGER_TARGET" = "$TRIGGER_ROOT" ]; then
   record_pass "WF-24" "targetActionId=$TRIGGER_TARGET root=$TRIGGER_ROOT trigger=$TRIGGER_PATH" "trigger link equals root node id" "Trigger entrance linked to the root node."
+elif [ "$TRIGGER_STATE" = "DEFAULT_ROOT" ]; then
+  record_pass "WF-24" "targetActionId=absent root=$TRIGGER_ROOT entry=default_root" "trigger link equals root node id" "Advanced Builder workflow with one trigger and no Go-To override: it enters at the first step."
 else
   case "$TRIGGER_STATE" in
     MISMATCH) TRIGGER_REASON="trigger_target_mismatch" ;;
     AMBIGUOUS) TRIGGER_REASON="trigger_target_conflict" ;;
+    REFUSED) TRIGGER_REASON="trigger_record_refused" ;;
     ROOT_DISAGREE) TRIGGER_REASON="root_disagrees_with_validator" ;;
     UNVERIFIED) TRIGGER_REASON="trigger_evidence_unparseable" ;;
     *) TRIGGER_REASON="trigger_evidence_absent" ;;
@@ -821,12 +1052,96 @@ fi
 record_human "WF-1"  "Workflow name must be verified against plan/outline by QC agent reading export output"
 record_human "WF-2"  "Tags must be verified by QC agent: check each tag in export against plan, GET-verify in GHL"
 record_human "WF-8"  "If/Else conditions (fields, operators, AND/OR logic) require QC agent review of export output"
-record_human "WF-9"  "Wait timing requires QC review: duration/event mode, source, Set event start time before dependent waits, offsets, timezone, past-due and re-entry; see references/workflow-timing.md"
+# WF-9 (S44-11): a launch build is compared MECHANICALLY against the compiled schedule
+# (absolute send dates compile to wait-until-date steps; a duration wait where a date was
+# compiled sends relative to enrollment, not on the date). Non-launch builds stay human review.
+if [ "$LAUNCH_MODE" -eq 1 ]; then
+  if [ -z "$LAUNCH_SCHEDULE" ] || [ ! -f "$LAUNCH_SCHEDULE" ]; then
+    record_fail "WF-9" "no_compiled_schedule" "export wait nodes equal the compiled launch schedule" "Launch build but no readable --launch-schedule file (${LAUNCH_SCHEDULE:-none}); wait timing is unproven. Fail-closed."
+  else
+    WF9_RESULT=$(python3 -I - "$TMP" "$LAUNCH_SCHEDULE" <<'WF9PY' 2>/dev/null || echo "FAIL|wf9_comparison_error"
+import json, sys
+from collections import Counter
+from datetime import datetime, timezone
+UNIT = {"minute": "minutes", "minutes": "minutes", "hour": "hours", "hours": "hours", "day": "days", "days": "days"}
+def iso(v):
+    try:
+        dt = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ") if dt.tzinfo else None
+def first_date(o):
+    if isinstance(o, str):
+        return iso(o)
+    for v in (o.values() if isinstance(o, dict) else o if isinstance(o, list) else []):
+        r = first_date(v)
+        if r:
+            return r
+    return None
+def delay(v, u):
+    return "delay %s %s" % (int(v), UNIT.get(str(u).lower(), str(u).lower()))
+try:
+    export = json.load(open(sys.argv[1], encoding="utf-8"))
+    sched = json.load(open(sys.argv[2], encoding="utf-8"))
+    sched = sched.get("waits") if isinstance(sched, dict) else sched
+    want = []
+    for w in sched:
+        if w.get("kind") == "until_date":
+            d = iso(w.get("until"))
+            if not d:
+                raise ValueError("schedule date has no UTC offset")
+            want.append("until " + d)
+        else:
+            want.append(delay(w["value"], w["unit"]))
+except Exception as e:
+    print("FAIL|schedule_or_export_unreadable (%s)" % type(e).__name__); sys.exit(0)
+seen, got = set(), []
+def walk(o):
+    if isinstance(o, dict):
+        if str(o.get("type", "")).lower() == "wait" and id(o) not in seen:
+            seen.add(id(o))
+            a = o.get("attributes") if isinstance(o.get("attributes"), dict) else {}
+            sa = a.get("startAfter")
+            if isinstance(sa, dict) and "value" in sa and "type" in sa:
+                try:
+                    got.append(delay(sa["value"], sa["type"]))
+                except (TypeError, ValueError):
+                    got.append("unreadable")
+            else:
+                d = first_date(a)
+                got.append("until " + d if d else "unreadable")
+        for v in o.values():
+            walk(v)
+    elif isinstance(o, list):
+        for v in o:
+            walk(v)
+walk(export)
+if not want:
+    print("FAIL|compiled_schedule_has_no_waits"); sys.exit(0)
+miss, extra = Counter(want) - Counter(got), Counter(got) - Counter(want)
+if miss or extra:
+    print("FAIL|expected %d waits, export has %d; missing=%s extra=%s" % (
+        len(want), len(got), sorted(miss.elements())[:5] or "none", sorted(extra.elements())[:5] or "none"))
+else:
+    print("PASS|%d waits match" % len(want))
+WF9PY
+)
+    WF9_STATE="${WF9_RESULT%%|*}"; WF9_DETAIL="${WF9_RESULT#*|}"
+    if [ "$WF9_STATE" = "PASS" ]; then
+      record_pass "WF-9" "$WF9_DETAIL" "export wait nodes equal the compiled launch schedule" "Compared against $LAUNCH_SCHEDULE (dates compared as UTC instants)."
+    else
+      record_fail "WF-9" "$WF9_DETAIL" "export wait nodes equal the compiled launch schedule" "Wait timing differs from the compiled schedule: a date-anchored send built as a duration wait fires relative to enrollment, not on the date."
+    fi
+  fi
+else
+  record_human "WF-9"  "Wait timing requires QC review: duration/event mode, source, Set event start time before dependent waits, offsets, timezone, past-due and re-entry; see references/workflow-timing.md"
+fi
 record_human "WF-10" "Custom fields (data type + exact name) require QC agent review of export output"
 record_human "WF-11" "Custom values (non-empty + exact name) require QC agent review of export output"
 record_human "WF-13" "Email From Name/From Email require QC agent review of export output"
 record_human "WF-14" "Webhook URL/method/headers require QC agent review of export output"
-record_human "WF-16" "Advanced settings (Stop-on-Response, time window, timezone) require QC agent review"
+# WF-16 stays human review unless WF-25 already measured it from the saved SMS conditions.
+[ -n "${ITEM_STATUS[WF-16]:-}" ] || record_human "WF-16" "Advanced settings (Stop-on-Response, time window, timezone) require QC agent review"
 record_human "WF-17" "Edge case decisions require QC agent review against plan"
 record_human "WF-20" "Hallucination detection (WF-20) requires QC agent to reconcile all build-agent claims against export"
 
@@ -880,7 +1195,7 @@ print(re.sub(r"[^A-Za-z0-9._-]","",v))' "$HANDOFF_FILE" 2>/dev/null || true)
           _trc=0
         else
           _trc=$?
-          if printf '%s' "$TRINITY_OUT" | grep -qiE 'unknown option|unrecognized option|illegal option|invalid option|usage:'; then
+          if grep -qiE 'unknown option|unrecognized option|illegal option|invalid option|usage:' <<< "$TRINITY_OUT"; then
             SCOPE_NOTE=" (fallback: qc-trinity-registry.sh rejected --slug)"
             if TRINITY_OUT=$(bash "$_TRINITY" 2>&1); then
               _trc=0
@@ -960,7 +1275,7 @@ else D3=1; fi
 
 # D6 Deliverability integrity — WF-12 is mechanical; WF-13/2/10/11 need human.
 # Machine FLOOR from WF-12: empty-on-LIVE => 1, key-present(empty draft / non-empty) => 5 floor.
-if [ "$(_wf WF-12)" = "FAIL" ] || [ "$(_wf WF-22)" = "FAIL" ]; then D6=1
+if [ "$(_wf WF-12)" = "FAIL" ] || [ "$(_wf WF-22)" = "FAIL" ] || [ "$(_wf WF-25)" = "FAIL" ]; then D6=1
 else D6=5; fi   # floor; QC sub-agent raises to 10 once senders + deps GET-verified
 D6_HUMAN=1
 
@@ -1012,15 +1327,157 @@ for d in "D1:$D1" "D2:$D2" "D3:$D3" "D4:$D4" "D5:$D5" "D6:$D6" "D7:$D7" "D8:$D8"
   if [ "$v" -lt "$LOWEST_VAL" ]; then LOWEST_VAL="$v"; LOWEST_DIM="${d%%:*}"; fi
 done
 
+# ── EXIT GATES (S44-24): signed PLAN MODE answers, QC independence, graded human items ──
+# These never touch PASS_COUNT/FAIL_COUNT (the mechanical result) — they only decide whether
+# this run may exit 0. Before this gate the script exited 0 with PLAN MODE answers unrecorded
+# and 11+ human-review items ungraded, so a builder could run it itself and report "passed QC".
+PLAN_GATE="FAIL"
+PLAN_GATE_REASON=""
+PLAN_APPROVAL_ID="none"
+PLAN_BUILD_MODEL="none"
+QC_MODEL_SAFE="none"
+QC_SESSION_ID="none"
+APPROVAL_VERIFIER="$SCRIPT_DIR/../shared-utils/signature_launch_contract/approval_record.py"
+# S44-46: the QC model is no longer a typed string. --qc-session names a Command Center-signed
+# session record ({approval_id, plan_hash, qc_model, session_id}); the verifier (kind qc_session,
+# action qc_model:<model>, object qc_session:<id>, bound to the PLAN MODE file's plan_hash) is the only
+# thing that makes a model name true, and the signed name must differ from the plan's build_model.
+PLAN_GATE_RAW=$(python3 -I - "$PLAN_MODE_FILE" "$PUBLISH_INTENT" "$RE_ENTRY_DECISION" "$APPROVAL_VERIFIER" "$QC_SESSION_FILE" <<'PLANPY' 2>/dev/null || echo "FAIL|plan_gate_error|none|none|none|none"
+import importlib.util, json, os, re, sys
+path, publish, reentry, vpath, spath = sys.argv[1:6]
+MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+-]{1,80}$")
+SESSION_RE = re.compile(r"^[A-Za-z0-9._:@+-]{1,80}$")
+def out(status, reason, aid="none", bm="none", qm="none", sid="none"):
+    print("|".join([status, reason.replace("|", "/").replace("\n", " ")[:300], aid, bm, qm, sid])); sys.exit(0)
+def load(p):
+    try:
+        return json.load(open(p, encoding="utf-8"))
+    except Exception:
+        return None
+def norm_hash(v):
+    v = str(v).strip().lower()
+    return v[7:] if v.startswith("sha256:") else v
+if not path or not os.path.isfile(path):
+    out("FAIL", "plan_mode_file_absent: no signed PLAN MODE run file (%s); the client's publish/re-entry answers were never recorded by the approval flow" % (path or "no --plan-mode-file"))
+d = load(path)
+if d is None:
+    out("FAIL", "plan_mode_file_unreadable")
+if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and d[k].strip() for k in ("approval_id", "plan_hash", "publish_intent", "re_entry")):
+    out("FAIL", "plan_mode_file_malformed: need approval_id, plan_hash, publish_intent, re_entry")
+bm = str(d.get("build_model") or "").strip()
+if d["publish_intent"].strip().upper() != publish:
+    out("FAIL", "publish_intent_differs: signed PLAN MODE file says %s, --publish-intent says %s" % (d["publish_intent"].strip().upper(), publish))
+if d["re_entry"].strip().upper() != reentry:
+    out("FAIL", "re_entry_differs: signed PLAN MODE file says %s, --re-entry says %s" % (d["re_entry"].strip().upper(), reentry))
+if not bm:
+    out("FAIL", "plan_mode_build_model_missing: the PLAN MODE file must name the build model; QC independence cannot be proven without it", d["approval_id"])
+if not os.path.isfile(vpath):
+    out("FAIL", "approval_verifier_missing: shared-utils/signature_launch_contract/approval_record.py not found; an unverifiable file is never a signature", d["approval_id"], bm)
+try:
+    spec = importlib.util.spec_from_file_location("approval_record", vpath)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    account = mod.box_account()
+    mod.verify(d["approval_id"], "launch_plan_build", d["plan_hash"], ["publish:" + publish, "reentry:" + reentry],
+               request={"location_id": account})
+except Exception as e:  # ApprovalRefused (has .code) or ApprovalUnavailable: both fail closed
+    out("FAIL", "approval_not_verified %s %s" % (getattr(e, "code", type(e).__name__), str(e)[:120]), d["approval_id"], bm)
+if not spath or not os.path.isfile(spath):
+    out("FAIL", "qc_session_absent: no QC session record (%s); pass --qc-session <Command Center-signed record naming the QC model and session id>" % (spath or "no --qc-session"), d["approval_id"], bm)
+q = load(spath)
+if not isinstance(q, dict) or not all(isinstance(q.get(k), str) and q[k].strip() for k in ("approval_id", "plan_hash", "qc_model", "session_id")):
+    out("FAIL", "qc_session_malformed: need approval_id, plan_hash, qc_model, session_id", d["approval_id"], bm)
+qm, sid = q["qc_model"].strip(), q["session_id"].strip()
+if not MODEL_RE.match(qm) or not SESSION_RE.match(sid):
+    out("FAIL", "qc_session_malformed: qc_model/session_id contain characters outside the safe set", d["approval_id"], bm)
+if norm_hash(q["plan_hash"]) != norm_hash(d["plan_hash"]):
+    out("FAIL", "qc_session_plan_mismatch: the QC session is bound to a different plan than the PLAN MODE file", d["approval_id"], bm)
+if q["approval_id"].strip() == d["approval_id"].strip():
+    out("FAIL", "qc_session_reuses_plan_approval: the QC session must be its own Command Center record, not the build approval", d["approval_id"], bm)
+try:
+    mod.verify(q["approval_id"].strip(), "qc_session", q["plan_hash"], None, test_only=False,
+               request={"location_id": account, "action": "qc_model:" + qm, "object_key": "qc_session:" + sid})
+except Exception as e:  # unverifiable or self-written record: fail closed, the model name is NOT trusted
+    out("FAIL", "qc_session_not_verified %s %s" % (getattr(e, "code", type(e).__name__), str(e)[:120]), d["approval_id"], bm)
+if qm.lower() == bm.lower():
+    out("FAIL", "qc_not_independent: the signed QC model equals the build model; QC must run on a different model", d["approval_id"], bm, qm, sid)
+out("PASS", "signed PLAN MODE answers and QC session verified", d["approval_id"], bm, qm, sid)
+PLANPY
+)
+IFS='|' read -r PLAN_GATE PLAN_GATE_REASON PLAN_APPROVAL_ID PLAN_BUILD_MODEL QC_MODEL_SAFE QC_SESSION_ID <<< "$PLAN_GATE_RAW"
+if [ "$PLAN_GATE" != "PASS" ]; then QC_MODEL_SAFE="none"; QC_SESSION_ID="none"; fi
+[ "$PLAN_GATE" = "PASS" ] || PLAN_GATE="FAIL"
+
+# Human-review items: each must carry an explicit PASS/FAIL grade (with observed text) from the
+# QC sub-agent. Ungraded = not a pass. Grades for another workflow id count as no grades.
+PENDING_HUMAN=()
+for _i in WF-3 WF-4 WF-5 WF-6 WF-7 WF-12 WF-22 WF-25 WF-15 WF-18 WF-21 WF-23 WF-24 WF-19 WF-1 WF-2 WF-8 WF-9 WF-10 WF-11 WF-13 WF-14 WF-16 WF-17 WF-20; do
+  [ "${ITEM_STATUS[$_i]:-}" = "REQUIRES_HUMAN_REVIEW" ] && PENDING_HUMAN+=("$_i")
+done
+UNGRADED_ITEMS=()
+HUMAN_FAIL_COUNT=0
+GRADE_ROWS=""
+if [ "${#PENDING_HUMAN[@]}" -gt 0 ]; then
+  GRADE_ROWS=$(python3 -I - "$GRADES_FILE" "$WORKFLOW_ID" "${PENDING_HUMAN[@]}" <<'GRADEPY' 2>/dev/null || true
+import json, sys
+path, wid, items = sys.argv[1], sys.argv[2], sys.argv[3:]
+g = {}
+try:
+    d = json.load(open(path, encoding="utf-8"))
+    if isinstance(d, dict) and d.get("workflow_id") == wid and isinstance(d.get("grades"), dict):
+        g = d["grades"]
+except Exception:
+    pass
+clean = lambda v: " ".join(str(v).replace('"', "'").replace("\\", "/").split())[:200]
+for i in items:
+    r = g.get(i) if isinstance(g.get(i), dict) else {}
+    grade, obs = str(r.get("grade", "")).strip().upper(), clean(r.get("observed", ""))
+    print("\t".join(["G", i, grade, obs]) if grade in ("PASS", "FAIL") and obs else "\t".join(["U", i, "", ""]))
+GRADEPY
+)
+  _seen=" "
+  while IFS=$'\t' read -r _k _item _grade _obs; do
+    [ -n "$_k" ] || continue
+    _seen="$_seen$_item "
+    if [ "$_k" = "G" ]; then
+      ITEM_STATUS["$_item"]="HUMAN_$_grade"
+      ITEM_OBSERVED["$_item"]="$_obs"
+      ITEM_EXPECTED["$_item"]="QC sub-agent grade"
+      ITEM_NOTES["$_item"]="Graded by QC sub-agent ($QC_MODEL_SAFE)"
+      [ "$_grade" = "FAIL" ] && HUMAN_FAIL_COUNT=$((HUMAN_FAIL_COUNT + 1))
+    else
+      UNGRADED_ITEMS+=("$_item")
+    fi
+  done <<< "$GRADE_ROWS"
+  # A grader that printed nothing (crash, missing python) must not read as "nothing pending".
+  for _i in "${PENDING_HUMAN[@]}"; do
+    case "$_seen" in *" $_i "*) ;; *) UNGRADED_ITEMS+=("$_i") ;; esac
+  done
+fi
+UNGRADED_COUNT="${#UNGRADED_ITEMS[@]}"
+UNGRADED_LIST="${UNGRADED_ITEMS[*]:-}"
+UNGRADED_LIST="${UNGRADED_LIST// /,}"
+EXIT_GATE="PASS"
+if [ "$PLAN_GATE" != "PASS" ] || [ "$HUMAN_FAIL_COUNT" -gt 0 ]; then EXIT_GATE="FAIL"
+elif [ "$UNGRADED_COUNT" -gt 0 ]; then EXIT_GATE="UNGRADED"; fi
+
 # ── Output ─────────────────────────────────────────────────────────────────────
 # WF-19 is a MECHANICAL item on a --conversational build (trinity hard gate) and a
 # human-review item otherwise — place it in the right display bucket accordingly.
 if [ "$CONVERSATIONAL" -eq 1 ]; then
-  MECHANICAL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-15" "WF-18" "WF-19" "WF-21" "WF-23" "WF-24")
+  MECHANICAL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-15" "WF-18" "WF-19" "WF-21" "WF-23" "WF-24" "WF-25")
   HUMAN_ITEMS=("WF-1" "WF-2" "WF-8" "WF-9" "WF-10" "WF-11" "WF-13" "WF-14" "WF-16" "WF-17" "WF-20")
 else
-  MECHANICAL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-15" "WF-18" "WF-21" "WF-23" "WF-24")
+  MECHANICAL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-15" "WF-18" "WF-21" "WF-23" "WF-24" "WF-25")
   HUMAN_ITEMS=("WF-1" "WF-2" "WF-8" "WF-9" "WF-10" "WF-11" "WF-13" "WF-14" "WF-16" "WF-17" "WF-19" "WF-20")
+fi
+if [ "$LAUNCH_MODE" -eq 1 ]; then
+  MECHANICAL_ITEMS+=("WF-9")
+  _h=(); for _i in "${HUMAN_ITEMS[@]}"; do [ "$_i" = "WF-9" ] || _h+=("$_i"); done; HUMAN_ITEMS=("${_h[@]}")
+fi
+# WF-16 is a mechanical item when WF-25 measured it from the saved SMS conditions.
+if [ "${ITEM_STATUS[WF-16]:-}" = "PASS" ] || [ "${ITEM_STATUS[WF-16]:-}" = "FAIL" ]; then
+  MECHANICAL_ITEMS+=("WF-16")
+  _h=(); for _i in "${HUMAN_ITEMS[@]}"; do [ "$_i" = "WF-16" ] || _h+=("$_i"); done; HUMAN_ITEMS=("${_h[@]}")
 fi
 
 if [ "$JSON_MODE" -eq 1 ]; then
@@ -1032,8 +1489,12 @@ if [ "$JSON_MODE" -eq 1 ]; then
   echo "  \"mechanical_pass\": $PASS_COUNT,"
   echo "  \"mechanical_fail\": $FAIL_COUNT,"
   echo "  \"overall_mechanical\": \"$([ "$FAIL_COUNT" -eq 0 ] && echo PASS || echo FAIL)\","
+  echo "  \"qc_model\": \"$QC_MODEL_SAFE\","
+  echo "  \"exit_gate\": \"$EXIT_GATE\","
+  echo "  \"plan_mode_gate\": {\"status\": \"$PLAN_GATE\", \"approval_id\": \"$PLAN_APPROVAL_ID\", \"reason\": \"$(printf '%s' "$PLAN_GATE_REASON" | sed 's/"/\\"/g')\"},"
+  echo "  \"ungraded_items\": \"$UNGRADED_LIST\","
   echo "  \"items\": {"
-  ALL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-15" "WF-18" "WF-21" "WF-23" "WF-24" \
+  ALL_ITEMS=("WF-3" "WF-4" "WF-5" "WF-6" "WF-7" "WF-12" "WF-22" "WF-25" "WF-15" "WF-18" "WF-21" "WF-23" "WF-24" \
              "WF-1" "WF-2" "WF-8" "WF-9" "WF-10" "WF-11" "WF-13" "WF-14" "WF-16" "WF-17" "WF-19" "WF-20")
   FIRST=1
   for item in "${ALL_ITEMS[@]}"; do
@@ -1092,7 +1553,12 @@ else
   echo "── Items requiring QC agent review (not machine-assertable) ──"
   for item in "${HUMAN_ITEMS[@]}"; do
     NOTES="${ITEM_NOTES[$item]:-}"
-    printf "  %-6s REQUIRES_HUMAN_REVIEW | %s\n" "$item" "$NOTES"
+    STATUS="${ITEM_STATUS[$item]:-REQUIRES_HUMAN_REVIEW}"
+    if [ "$STATUS" = "REQUIRES_HUMAN_REVIEW" ]; then
+      printf "  %-6s UNGRADED REQUIRES_HUMAN_REVIEW | %s\n" "$item" "$NOTES"
+    else
+      printf "  %-6s %s | observed: %s\n" "$item" "$STATUS" "${ITEM_OBSERVED[$item]:-n/a}"
+    fi
   done
   echo ""
   echo "═══════════════════════════════════════════════════════════"
@@ -1104,6 +1570,7 @@ else
   else
     echo "  Mechanical QC PASSED — QC agent must still review human-review items above."
   fi
+  echo "  Exit gate: $EXIT_GATE | PLAN MODE: $PLAN_GATE ($PLAN_GATE_REASON) | QC model: $QC_MODEL_SAFE | ungraded: ${UNGRADED_COUNT}${UNGRADED_LIST:+ ($UNGRADED_LIST)}"
   echo ""
   # Weighted quality rubric (SUPERSET overlay — computed AFTER WF-1..21, never instead of)
   echo "── Weighted quality rubric (references/workflow-quality-rubric.md) ──"
@@ -1193,9 +1660,9 @@ fi
 # ── Append to build-events ledger ─────────────────────────────────────────────
 mkdir -p "$(dirname "$BUILD_EVENTS_LEDGER")" 2>/dev/null || true
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date +"%Y-%m-%dT%H:%M:%SZ")
-VERDICT="$([ "$FAIL_COUNT" -eq 0 ] && [ "$FAB_RC" -eq 0 ] && echo PASS || echo FAIL)"
+VERDICT="$([ "$FAIL_COUNT" -eq 0 ] && [ "$FAB_RC" -eq 0 ] && [ "$EXIT_GATE" = "PASS" ] && echo PASS || echo FAIL)"
 cat >> "$BUILD_EVENTS_LEDGER" 2>/dev/null << LEDGER_EOF
-{"event":"qc_run","timestamp":"${TIMESTAMP}","workflow_id":"${WORKFLOW_ID}","publish_intent":"${PUBLISH_INTENT}","re_entry":"${RE_ENTRY_DECISION}","mechanical_pass":${PASS_COUNT},"mechanical_fail":${FAIL_COUNT},"verdict":"${VERDICT}","conversational":${CONVERSATIONAL},"fab_mode":${FAB_MODE},"fab_score":"${FAB_SCORE}","fab_status":"${FAB_STATUS}","rubric_weighted_floor":${RUBRIC_FLOOR},"rubric_weighted_ceiling":${RUBRIC_CEILING},"rubric_ship_threshold":8.5,"rubric_needs_human_grading":${RUBRIC_NEEDS_HUMAN},"rubric_lowest_dimension":"${LOWEST_DIM}"}
+{"event":"qc_run","timestamp":"${TIMESTAMP}","workflow_id":"${WORKFLOW_ID}","publish_intent":"${PUBLISH_INTENT}","re_entry":"${RE_ENTRY_DECISION}","mechanical_pass":${PASS_COUNT},"mechanical_fail":${FAIL_COUNT},"verdict":"${VERDICT}","conversational":${CONVERSATIONAL},"fab_mode":${FAB_MODE},"fab_score":"${FAB_SCORE}","fab_status":"${FAB_STATUS}","rubric_weighted_floor":${RUBRIC_FLOOR},"rubric_weighted_ceiling":${RUBRIC_CEILING},"rubric_ship_threshold":8.5,"rubric_needs_human_grading":${RUBRIC_NEEDS_HUMAN},"rubric_lowest_dimension":"${LOWEST_DIM}","qc_model":"${QC_MODEL_SAFE}","qc_session_id":"${QC_SESSION_ID//[^A-Za-z0-9._:@+-]/}","build_model":"${PLAN_BUILD_MODEL//[^A-Za-z0-9._:\/@+-]/}","plan_mode_gate":"${PLAN_GATE}","plan_approval_id":"${PLAN_APPROVAL_ID//[^A-Za-z0-9_-]/}","ungraded_items":"${UNGRADED_LIST}","human_grade_fail":${HUMAN_FAIL_COUNT},"exit_gate":"${EXIT_GATE}","launch":${LAUNCH_MODE}}
 LEDGER_EOF
 
 [ "$FAIL_COUNT" -gt 0 ] && exit 1
@@ -1220,6 +1687,18 @@ fi
 # — so this is a hard, no-false-positive FAIL. (When --fab ran, the FAB overlay above
 # is the authoritative >= 8.5 proof; this ceiling gate is the floor-side backstop for
 # the mechanical-only path that previously ignored the rubric entirely.)
+if [ "$PLAN_GATE" != "PASS" ]; then
+  echo "PER-BUILD QC FAILED — PLAN MODE gate: ${PLAN_GATE_REASON}. Exit 0 needs the approval-flow-signed PLAN MODE run file matching --publish-intent/--re-entry, and an approval-flow-signed --qc-session record naming a QC model different from the build model." >&2
+  exit 1
+fi
+if [ "$HUMAN_FAIL_COUNT" -gt 0 ]; then
+  echo "PER-BUILD QC FAILED — $HUMAN_FAIL_COUNT human-review item(s) graded FAIL by the QC sub-agent. Fix and re-run QC." >&2
+  exit 1
+fi
+if [ "$UNGRADED_COUNT" -gt 0 ]; then
+  echo "PER-BUILD QC UNGRADED — $UNGRADED_COUNT human-review item(s) have no PASS/FAIL grade ($UNGRADED_LIST). Ungraded is not a pass: grade each in --grades and re-run." >&2
+  exit 2
+fi
 if [ "$RUBRIC_CEILING_X100" -lt 850 ]; then
   echo "PER-BUILD QC FAILED — weighted rubric ceiling ${RUBRIC_CEILING}/10 is below the 8.5 ship threshold; even perfect human grading of the ungraded dimensions cannot reach ship quality. Lowest dimension: ${LOWEST_DIM}. Fix it and re-run."
   exit 1
