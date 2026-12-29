@@ -302,8 +302,8 @@ def test_u41_a1_the_parity_test_passes_from_both_sides_on_a_clean_install(onboar
     assert here.returncode == 0 and here.stdout.startswith("SKIP: install.sh/update-skills.sh"), here
 
 
-def test_the_switch_ships_off_here_too():
-    assert json.loads((SKILL / "references" / "engine-settings.json").read_text())["engine_enabled"] is False
+def test_the_switch_ships_on_here_too():
+    assert json.loads((SKILL / "references" / "engine-settings.json").read_text())["engine_enabled"] is True
 
 
 # ── the two commands, on two small copies: no onboarding needed ────────────

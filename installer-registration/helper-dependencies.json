@@ -3,7 +3,7 @@
   "unit": "W3-03-U5",
   "source": "directive section 2.4 and section 5.3; helper identities directive section 5.1",
   "generatedBy": "installer-registration/helper-deps.py repin",
-  "generatedAt": "2026-12-29T01:45:06Z",
+  "generatedAt": "2026-12-29T12:04:14Z",
   "hash": {
     "algorithm": "sha256",
     "tree": "sha256 over the sorted lines '<file_sha256>  <relative/path>' for every regular file under the helper root (posix relative paths), skipping __pycache__/, *.pyc, *.bak-*, *.log, .DS_Store \u2014 the same exclusions the repository .gitignore enforces",
@@ -252,14 +252,14 @@
       "role": "Callback relay (webhook-primary result path for paid generations)",
       "kind": "skill",
       "required": true,
-      "version": "v2.1.8",
+      "version": "v2.1.9",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/46-kie-callback-relay",
       "installPath": "skills/46-kie-callback-relay",
       "fileCount": 13,
-      "sizeBytes": 215789,
-      "treeSha256": "1686a53c63782f5602601588662ea7f69736198637b648b001a03c60d2d7b0e9",
-      "skillMdSha256": "937706eb1c7772cf6b0f0cadf5fc42be18e7424cbd7c7e2f894a38756b57fdfc"
+      "sizeBytes": 218066,
+      "treeSha256": "06499fab51ed0ba6cd02b25813a5d8c83afc129f223cee36260fcf0cabdbe85a",
+      "skillMdSha256": "75f845bb0a114e63d6a8b1927a1df36f15d2a560b74dbad9992e5077baece6c4"
     },
     {
       "id": "07",
@@ -284,13 +284,13 @@
       "role": "The shared launch runtime (client_intake, signature_launch, signature_launch_contract) plus the KIE key resolver, prompt rule 12 enforcer, declared gate list and its test; merged into the installed shared-utils tree, never swapped in for it",
       "kind": "files",
       "required": true,
-      "version": "sha256:6cf26b3ef03a",
+      "version": "sha256:4f47a4835147",
       "sourceRepo": "https://github.com/trevorotts1/openclaw-onboarding",
       "sourcePath": "openclaw-onboarding/shared-utils",
       "installPath": "skills/shared-utils",
       "fileCount": 304,
-      "sizeBytes": 3300404,
-      "treeSha256": "6cf26b3ef03a9e063c2f545d73c7f84004c5ed5e2eb984e4c75e48a5b0325bca",
+      "sizeBytes": 3301360,
+      "treeSha256": "4f47a4835147d0f8962384edf6f73ca839e4b0d64ee5270fe449c9bdf29d9f7c",
       "skillMdSha256": null,
       "files": [
         {
@@ -401,7 +401,7 @@
         {
           "path": "fab_qc.py",
           "sourcePath": "shared-utils/fab_qc.py",
-          "sha256": "03ecf89c1448ab9201472d428f0c86a0dec77370cb00dd319f4546ffa1883f20"
+          "sha256": "7d900f648c03c99de1b2b5aa3fa29d566fda6536fef93cc10ed9a1ba6670bc8c"
         },
         {
           "path": "ghl/__init__.py",
@@ -501,7 +501,7 @@
         {
           "path": "kie_prompt_gates.json",
           "sourcePath": "shared-utils/kie_prompt_gates.json",
-          "sha256": "d0ed1c62b79497b2edc1b9da8f839905060064120c79a607f18d602589257863"
+          "sha256": "a100f75db9c685f7c150af6fb59c201f8f04553f25563e31ff566aa1eeeab000"
         },
         {
           "path": "llm_score.py",

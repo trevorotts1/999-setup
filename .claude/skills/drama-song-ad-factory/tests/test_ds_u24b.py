@@ -106,6 +106,17 @@ WALK = [
     ("CHECKPOINTS", "recommended"),
     ("BUDGET", "$25"),
 ]
+#: 999: with the Drama Studio switch ON (onboarding #5106) the new chat asks the
+#: 16-question card in mini-app/ui/questions.json, not the old 10-screen card.
+#: The replies are the card's own: "recommended" takes the marked pick; the three
+#: text questions are answered by word; the two-part deliverables screen gets the limit.
+WALK_16 = {
+    "offer": "Sweet Details Cookie-Decorating Class, https://example.com/class",
+    "link": "https://example.com/class",
+    "audience": "Moms who want to start a small business from home.",
+    "deliverables": "$25",              # the spending limit part of the two-part screen
+    "shape": "2",                        # wide: the shortest path, 16 questions, no "Where will it run?"
+}
 #: U09's worked example (03, section 2), and a TV drama the fakes finish alone.
 MUSIC = {"video": "music", "length_s": 60, "longest_clip_s": 45, "takes_per_clip": 1,
          "takes_per_request": 2, "characters": 2, "places": 2, "products": 1, "see": []}
@@ -735,17 +746,30 @@ def test_u24b_a6_r_err_6_quickstart_fits_two_pages_and_runs_a_fake_order(
 
     first = _call(skill, home, _agent_args(templates, "card", run_dir))
     assert first.returncode == 0, (first.returncode, first.stdout, first.stderr)
-    match = re.search(r"Question \d+ of \d+ - (.+)", first.stdout)
-    assert match and match.group(1).strip() == WALK[0][0], first.stdout.splitlines()[:1]
+    assert first.stdout.startswith("Question 1 of 16 - What kind of video?"), first.stdout.splitlines()[:1]
 
+    # Walk the 16-question card that ships with the switch on: each screen is
+    # answered as the card asks (the map above for words, "recommended" for a
+    # marked pick), and every screen is the one the card's own file names.
+    card = json.loads((skill / "mini-app" / "ui" / "questions.json").read_text(encoding="utf-8"))["questions"]
+    titles = [q["title"] for q in card if not q.get("extra")]
+    session = run_dir / "control" / "intake-session.json"
     out = first.stdout
-    for n, (label, reply) in enumerate(WALK, 1):
-        seen = re.search(r"Question \d+ of \d+ - (.+)", out)
-        assert seen and seen.group(1).strip() == label, (n, out.splitlines()[:1])
+    n = 0
+    for _ in range(40):
+        pending = json.loads(session.read_text(encoding="utf-8"))["pending"]["id"]
+        if pending == "recap":
+            break
+        if ":" not in pending:
+            n += 1
+            seen = re.search(r"Question \d+ of 16 - (.+)", out)
+            assert seen and seen.group(1).strip() == titles[n - 1], (n, pending, out.splitlines()[:1])
         step = _call(skill, home, _agent_args(templates, "answer", run_dir,
-                                              reply=reply, msg_id="q-%02d" % n))
-        assert step.returncode == 0, (label, step.returncode, step.stdout, step.stderr)
+                                              reply=WALK_16.get(pending, "recommended"),
+                                              msg_id="q-%02d" % (n + 1)))
+        assert step.returncode == 0, (pending, step.returncode, step.stdout, step.stderr)
         out = step.stdout
+    assert n == 16, n
     assert out.startswith("Here is what you picked:"), out.splitlines()[:1]
     done = _call(skill, home, _agent_args(templates, "answer", run_dir,
                                           reply="yes", msg_id="q-confirm"))
