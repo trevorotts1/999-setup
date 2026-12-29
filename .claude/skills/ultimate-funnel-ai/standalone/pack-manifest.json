@@ -361,7 +361,7 @@
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "08dc3ec823af098276bcb2b53f146b4b4c6b4f06f694ee678d8c33400bb3cae5"
+   "tree": "dbdddfa46d7853b943ef07fcd115a5c5fa58d456f0ed334a37be1232516a1538"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
