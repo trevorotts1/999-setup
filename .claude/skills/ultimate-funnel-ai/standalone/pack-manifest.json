@@ -401,7 +401,7 @@
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "9440876878ee38e0ca53d39ca52fcd38b847250a6a390e379997b190e688267e"
+   "tree": "db22524a4e449e59e5bb2534a5436ec8ed019760c327cdce09d801bccc2842c6"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,7 +409,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "7683dba8543e3c0ac678f5478d767810954bc75485040f8f48df3146a6213607"
+   "tree": "fd90195d5490bad7159a111af00e3c6e8e98a73f0ceb26924920637c534b7fe9"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
