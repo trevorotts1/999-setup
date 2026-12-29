@@ -397,11 +397,11 @@
   },
   "07-kie-setup": {
    "path": "installer-registration/helpers/07-kie-setup",
-   "tree": "8f026ec7109f3d6c5f902afc1dcbf4326f4aa144d16872cb58f74d37c4513dd3"
+   "tree": "b1223842786087d4b1c4563aeb638defcde117a65afde8bf8f739aff57c3c6d2"
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "8bd97a7605e6ef2f356d5a27468d0db20104399612272567ff466e456f14c247"
+   "tree": "32af21a0f90811ffbaeb8932407a561ef110ce960541b3211898ad7799749f40"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,11 +409,11 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "fd90195d5490bad7159a111af00e3c6e8e98a73f0ceb26924920637c534b7fe9"
+   "tree": "797ec1de6ac3755011783b064512ea10f6348897ae7a2fe774e2d385edbbbb08"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
-   "tree": "95324f6e8e2d8ac0d46c57b37232a0b1763d495642cdb8fbf4b127acb840168b"
+   "tree": "e98916745716f9246e8ce931ec5e9e8e12f075adbc6a5e56dc7922b0aa3254f9"
   }
  }
 }
