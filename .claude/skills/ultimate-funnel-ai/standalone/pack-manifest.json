@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "a2f40728c1ac0053307f06f4451d1ed4fe3d3e2f",
+  "commit": "e023014a626271c3fd3e29074c1b7b64724bce89",
   "parts": [
    "ufa",
    "kits",
