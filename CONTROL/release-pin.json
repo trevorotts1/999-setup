@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-29-6457991",
-  "tested_at": "2026-12-29T19:13:36Z",
-  "tested_commit": "64579913ac0b72d2901dcaa0139f3e4259829bec",
+  "pin_id": "n999-2026-12-29-b69df2a",
+  "tested_at": "2026-12-29T20:18:51Z",
+  "tested_commit": "b69df2ac65766bb95e570546dabe4963b8f9c510",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.236",
-      "digest": "sha256:8c78f965d9a21fe4d32ea97bda264c9266a714e7bb7538a2872e423275131f0c"
+      "digest": "sha256:8336b2f6e4e1d9d4e4a50f5edb903ede99d80676aab61b739331525d327a7ce1"
     },
     "drama-studio": {
       "version": "2.7.50",
@@ -74,8 +74,8 @@
       "digest": "sha256:5b8acf9721097be6c0b17d3d54f6dc50a1dfd5b6b62874d55edfc1942b26dd49"
     },
     "convert-and-flow-operator": {
-      "version": "v2.1.63",
-      "digest": "sha256:033cd67162c81323e6f28ad16ce923beb04a89c173d672616aa27c69660fad21"
+      "version": "v2.1.64",
+      "digest": "sha256:b77d9072a9a509024c6ff0688f4903326b0e6b4b6fefad87e8232d0c4712614b"
     },
     "signature-funnel": {
       "version": "2.1.78",
@@ -98,12 +98,12 @@
       "digest": "sha256:c18719ed99e570841e40ccfdf547285b3c73e0bf5cc5466d36ee26547c991c0e"
     },
     "signature-presentation": {
-      "version": "v2.1.20",
-      "digest": "sha256:4476026f8a4edfe01fdb7ed25c1afa2637deb37603e154dfca866c2e0b4505dd"
+      "version": "v2.1.21",
+      "digest": "sha256:d4206176ecae8f0d87fdb5541f6c061363534c4e78d4b59c5e232b068892493c"
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:3f56127d2f0deb7aa1627ae37703187d70f2370234bee4294f28486390f3be30"
+      "digest": "sha256:ab6dd7f44d23810ae37bfce6cd7ab85ac9e003a20f22d2345d5fb2d00417a337"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
