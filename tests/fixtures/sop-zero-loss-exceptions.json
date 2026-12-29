@@ -178,7 +178,7 @@
     {
       "path": ".claude/skills/signature-presentation/00-START-HERE.md",
       "line_sha256": "6d0197bb9a086c95fb7cd48048f4e386628615a894493e8c5da6211388576297",
-      "reason": "P4-PROMPT roster row reworded by onboarding #5078 (KDOCS); same retired 9,000-character wording; not in onboarding's SOP-LINE-EXCEPTIONS.json; approved by the XMAS lead on the board 2026-12-28 9:22 PM Eastern"
+      "reason": "P4-PROMPT roster row reworded by onboarding #5078 (KDOCS); same retired 9,000-character wording; not in onboarding's SOP-LINE-EXCEPTIONS.json; approved by the XMAS lead on the board 2026-12-28 9:16 PM Eastern"
     },
     {
       "path": ".claude/skills/signature-presentation/scripts/INFOGRAPHIC-PROMPT-TEMPLATE.md",
