@@ -169,7 +169,7 @@
     ],
     "convert-and-flow-operator": [
       {
-        "version": "v2.1.63",
+        "version": "v2.1.64",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/convert-and-flow-operator",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.20",
+        "version": "v2.1.21",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",

@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "e7db4271d0b1f81013c0be4d8c7e83f70dd42cbd",
+  "commit": "aeb0549fdcecda1f1acfa9a2f1431ac3bd4759bd",
   "parts": [
    "ufa",
    "kits",
@@ -361,7 +361,7 @@
   },
   "convert-and-flow-operator": {
    "path": ".claude/skills/convert-and-flow-operator",
-   "tree": "033cd67162c81323e6f28ad16ce923beb04a89c173d672616aa27c69660fad21"
+   "tree": "b77d9072a9a509024c6ff0688f4903326b0e6b4b6fefad87e8232d0c4712614b"
   },
   "blackceo-signature-page": {
    "path": ".claude/skills/blackceo-signature-page",
@@ -397,11 +397,11 @@
   },
   "07-kie-setup": {
    "path": "installer-registration/helpers/07-kie-setup",
-   "tree": "8f026ec7109f3d6c5f902afc1dcbf4326f4aa144d16872cb58f74d37c4513dd3"
+   "tree": "b1223842786087d4b1c4563aeb638defcde117a65afde8bf8f739aff57c3c6d2"
   },
   "46-kie-callback-relay": {
    "path": "installer-registration/helpers/46-kie-callback-relay",
-   "tree": "8bd97a7605e6ef2f356d5a27468d0db20104399612272567ff466e456f14c247"
+   "tree": "32af21a0f90811ffbaeb8932407a561ef110ce960541b3211898ad7799749f40"
   },
   "66-kie-image": {
    "path": "installer-registration/helpers/66-kie-image",
@@ -409,7 +409,7 @@
   },
   "74-kie-live-adapter": {
    "path": "installer-registration/helpers/74-kie-live-adapter",
-   "tree": "fd90195d5490bad7159a111af00e3c6e8e98a73f0ceb26924920637c534b7fe9"
+   "tree": "797ec1de6ac3755011783b064512ea10f6348897ae7a2fe774e2d385edbbbb08"
   },
   "shared-utils": {
    "path": "installer-registration/helpers/shared-utils",
