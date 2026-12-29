@@ -1,8 +1,10 @@
 """The update hides the logins inside workflow copies saved before copies were redacted.
 
 Every value here is invented, and the program runs from a copy of the engine in a throwaway home,
-so no real saved copy is ever read.
+so no real saved copy is ever read. Run from the 999 repo root:
+    python3 -m pytest .claude/skills/nine-router-setup/tests/test_hide_old_snapshots.py
 """
+import importlib.util
 import json
 import os
 import shutil
@@ -12,10 +14,21 @@ from pathlib import Path
 
 import pytest
 
-from cli_anything.gohighlevel.utils import hide_old_snapshots as hide
-from cli_anything.gohighlevel.utils.snapshot_manager import redact_secrets
+SKILLS = Path(__file__).resolve().parents[2]
+ENGINE = SKILLS / "convert-and-flow-operator" / "tools" / "engine"
+PROGRAM = SKILLS / "nine-router-setup" / "scripts" / "hide_old_snapshots.py"
 
-ENGINE = Path(__file__).resolve().parents[1]
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+hide = _load("hide_old_snapshots", PROGRAM)
+redact_secrets = _load("snapshot_manager", ENGINE / "cli_anything/gohighlevel/utils/snapshot_manager.py").redact_secrets
 SECRETS = ("fake-bearer-value-alpha", "fake-header-key-value-bravo", "fake-plain-login-charlie")
 OLD = {"id": "WF001", "name": "Synthetic – café", "version": 3, "ratio": 0.1, "none": None, "workflowData": {
     "templates": [{"id": "s1", "name": "Guard", "type": "custom_webhook", "attributes": {
@@ -47,6 +60,9 @@ def clear_text(folder):
 def home(tmp_path):
     shutil.copytree(ENGINE / "cli_anything", engine(tmp_path / "home/.claude/skills/convert-and-flow-operator") / "cli_anything",
                     ignore=shutil.ignore_patterns("__pycache__"))
+    skill = tmp_path / "home/.claude/skills/nine-router-setup"
+    (skill / "scripts").mkdir(parents=True)
+    shutil.copy2(PROGRAM, skill / "scripts" / PROGRAM.name)
     return tmp_path / "home"
 
 
@@ -55,7 +71,7 @@ def engine(skill):
 
 
 def run(home, *args, **env):
-    program = engine(home / ".claude/skills/convert-and-flow-operator") / "cli_anything/gohighlevel/utils/hide_old_snapshots.py"
+    program = home / ".claude/skills/nine-router-setup/scripts" / PROGRAM.name
     done = subprocess.run([sys.executable, "-I", "-B", str(program), *args], capture_output=True, text=True,
                           env={"HOME": str(home), "PATH": os.environ["PATH"], **env})
     said = done.stdout + done.stderr
@@ -104,6 +120,7 @@ def test_every_place_a_999_engine_saves_to_is_covered(home, tmp_path):
     (home / ".claude-nine/settings.json").write_text("not json")
     save(home / "Library/Application Support/BlackCEO/999/ultimate-funnel-ai/workspace/runs/client/run/.caf")
     assert len(clear_text(tmp_path)) == 8
+    # also the copy of the skill the program runs beside (its own parent)
     code, said = run(home, CAF_DATA_DIR=str(tmp_path / "from-env"), CLAUDE_CONFIG_DIR=str(tmp_path / "own-config"))
     assert code == 0 and "8 had logins hidden now" in said and clear_text(tmp_path) == []
 
@@ -141,10 +158,10 @@ def test_one_failure_is_reported_and_the_other_copies_are_still_hidden(tmp_path,
 def test_a_crash_in_the_middle_leaves_the_copy_whole_and_no_clear_text_behind(tmp_path, moment):
     copy = save(tmp_path)
     whole = copy.read_bytes()
-    code = (f"import os, sys; os.{moment} = lambda *a, **k: os._exit(9)\n"
-            "from cli_anything.gohighlevel.utils import hide_old_snapshots as hide\nhide.hide_all(sys.argv[1:])")
-    done = subprocess.run([sys.executable, "-B", "-c", code, str(tmp_path / "snapshots")], capture_output=True,
-                          env={**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE), os.environ.get("PYTHONPATH", "")])})
+    code = (f"import importlib.util, os, sys; os.{moment} = lambda *a, **k: os._exit(9)\n"
+            "spec = importlib.util.spec_from_file_location('hide', sys.argv[1])\n"
+            "hide = importlib.util.module_from_spec(spec); spec.loader.exec_module(hide)\nhide.hide_all(sys.argv[2:])")
+    done = subprocess.run([sys.executable, "-B", "-c", code, str(PROGRAM), str(tmp_path / "snapshots")], capture_output=True)
     assert done.returncode == 9, done.stderr
     assert copy.read_bytes() == whole and clear_text(tmp_path) == [copy]
     assert len(list(copy.parent.iterdir())) == 2  # the unfinished new text, already without logins

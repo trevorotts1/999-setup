@@ -544,7 +544,7 @@ its own environment or in the `env` block of a Claude `settings.json`. If you se
 Windows, run this once where it is set (add `--check` to count without changing anything):
 
 ```bash
-python3 -I -B <engine>/cli_anything/gohighlevel/utils/hide_old_snapshots.py
+python3 -I -B <skills>/nine-router-setup/scripts/hide_old_snapshots.py
 ```
 
 ---

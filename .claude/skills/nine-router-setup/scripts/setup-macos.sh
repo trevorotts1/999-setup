@@ -531,7 +531,7 @@ link_skills_into_root() {
 # linked or synced, while a stale link still leads to the folder an older copy wrote in. Deletes
 # nothing, prints counts only, and never stops setup: a copy it could not change is reported.
 hide_old_workflow_copies() {
-  local tool="$1/convert-and-flow-operator/tools/engine/cli_anything/gohighlevel/utils/hide_old_snapshots.py"
+  local tool="$1/nine-router-setup/scripts/hide_old_snapshots.py"
   [ -f "$tool" ] || return 0
   python3 -I -B "$tool" ${2:+"$2"} 2>/dev/null \
     || printf '[old workflow copies] WARNING: not finished (rc %s); setup goes on and the next update tries again\n' "$?"

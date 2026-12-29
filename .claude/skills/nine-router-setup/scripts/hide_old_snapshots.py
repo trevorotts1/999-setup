@@ -5,6 +5,9 @@
 nine-router-setup/scripts/setup-macos.sh runs this on every install and update. Each saved copy
 goes through redact_secrets(), the one definition of a secret, and is swapped in place. Nothing is
 deleted and only counts are printed. A login hidden here cannot be restored from the copy.
+
+It looks in the 999 copy of the skill beside this one (../convert-and-flow-operator), and in the
+copies each Claude config root links to.
 """
 from __future__ import annotations
 
@@ -17,11 +20,10 @@ import types
 from collections import Counter
 from pathlib import Path
 
-ENGINE = Path(__file__).resolve().parents[3]
-if __name__ == "__main__":
-    sys.path.insert(0, str(ENGINE))
-    # The engine imports `requests`, which a stock Mac python3 lacks; this program sends nothing.
-    sys.modules["requests"] = types.ModuleType("requests")
+ENGINE = Path(__file__).resolve().parents[2] / "convert-and-flow-operator" / "tools" / "engine"
+sys.path.insert(0, str(ENGINE))
+# The engine package imports `requests`, which a stock Mac python3 lacks; this program sends nothing.
+sys.modules.setdefault("requests", types.ModuleType("requests"))
 
 from cli_anything.gohighlevel.utils.snapshot_manager import redact_secrets  # noqa: E402
 
@@ -38,7 +40,7 @@ def _override(config_root: Path):
         return None
 
 
-def snapshot_folders(home: Path, env) -> list[Path]:
+def snapshot_folders(home: Path, env, self_skill: Path | None = None) -> list[Path]:
     """Every folder on this machine where a 999 copy of the engine saves workflow copies."""
     roots = [home / name for name in (".claude", ".claude-nine", ".codex", ".agents")]
     if env.get("CLAUDE_CONFIG_DIR"):
@@ -48,7 +50,9 @@ def snapshot_folders(home: Path, env) -> list[Path]:
     cache = Path(env.get("XDG_CACHE_HOME") or home / ".cache")
     for moved in (home / ".claude-skill-backups", cache / "sync-nine-skills" / "backups"):
         skills += moved.glob(SKILL + "[.-]*")
-    data = [engine.resolve() / "data" for engine in [ENGINE] + [s / "tools" / "engine" for s in skills]]
+    installed = [s / "tools" / "engine" for s in skills]
+    beside = (self_skill or Path(__file__).resolve().parent.parent).parent / SKILL / "tools" / "engine"
+    data = [e.resolve() / "data" for e in [beside, ENGINE, *installed]]
     data += [Path(value) for value in [env.get("CAF_DATA_DIR", "").strip(), *map(_override, roots)] if value]
     # ultimate-funnel-ai gives each run its own CAF_DATA_DIR.
     funnel = Path(env.get("UFA_OWNER_DATA_DIR")
