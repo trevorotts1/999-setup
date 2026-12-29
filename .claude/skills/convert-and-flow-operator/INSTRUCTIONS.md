@@ -249,8 +249,41 @@ checklist with the client's answer.
 > checklist / QC rubric / export is OPERATOR-LOG language and is never quoted verbatim
 > to the client.
 
-**Only after the gating questions are answered may the agent proceed to TRINITY routing / the
-Per-operation decision rule.**
+**RECORD THE ANSWERS IN A SIGNED RUN FILE (S44-24 — BINDING).** The two answers are not prose.
+They are recorded through the approval flow (the recorded approval of
+the client's own reply on any channel, verified by `shared-utils/signature_launch_contract/approval_record.py`),
+whose record scope carries `publish:<DRAFT|LIVE>` and `reentry:<ONCE|ALLOW-MULTIPLE>`. Ask for it with
+`owner_approval.py request --kind plan_build --re-entry <ONCE|ALLOW-MULTIPLE> --plan-sha256 <plan hash> ...` for the
+account the build runs in: `--re-entry` is what puts both answers (publish is always DRAFT) into the owner's yes, and
+the build and the quality check refuse a yes without them or for another account. Write the
+PLAN MODE run file `plan-mode.json` next to the evidence root:
+
+```json
+{"approval_id": "<id from the approval flow>", "plan_hash": "<hash the client replied with>",
+ "publish_intent": "DRAFT", "re_entry": "ONCE", "build_model": "<model that builds>"}
+```
+
+**GETTING THE OWNER'S YES (BINDING — the owner approves where they already are).** The record is stored in
+Command Center. The owner may approve in any channel they use (Telegram, a desktop or web chat, SMS, WhatsApp, a
+Telegram button, or Command Center); a yes given anywhere is valid, and the agent never sends them to Command Center to approve. Whenever any skill needs an
+approval, run the shared flow, `shared-utils/owner_approval/owner_approval.py`:
+(1) `owner_approval.py request ... --view-url "<label>=<where the content lives>" --deliver telegram` registers a
+pending request and sends the owner ONE message: a plain-English summary, the real content inline, a
+"View it here" link to where it lives (Google Sheet, Doc, PDF or the Command Center preview), the three ways to
+answer and `Code: <first 6 characters of the request id>`; (2) when the owner replies in chat ("approve", "changes: ...") or taps a
+button, run `owner_approval.py chat-decision` with the reference of that real inbound message, and it is
+recorded with approver, channel and time; if it is not accepted, relay the reason plainly and ask again in the same chat (the link is optional); (3) `owner_approval.py wait
+--request-id <id> --shell` until Command Center reports approved (from any of the three places), then export
+`CAF_APPROVAL_ID` and continue without asking again; (4) reminders re-send the same message, never a bare
+"awaiting approval". The agent never mints approval itself; the write gate still fetches and verifies the record.
+
+**Notices to the owner's own contact.** An SMS or email to the owner's own contact id (`CAF_OWNER_CONTACT_ID`, set at
+install) is not a business write and passes the gate without an approval record. Any other recipient still needs approval.
+
+A file the build agent wrote on its own is worthless: `qc-built-workflow.sh` asks the approval
+verifier to confirm the record, so an invented `approval_id` fails. Never guess an answer to make
+the file verify. **Only after the gating questions are answered and the run file exists may the
+agent proceed to TRINITY routing / the Per-operation decision rule.**
 
 ---
 
@@ -405,8 +438,8 @@ relationNumber will fail. Resolve the Firestore id once and reuse it.
 
 - `locations create` requires `--experimental` (it is the internal Firebase API).
   `locations add-user` does NOT require `--experimental` (it is the public PIT path).
-- Approval gate applies to both (same as workflow writes): set `CAF_APPROVAL_TOKEN`,
-  or prefix a `ZHC-`/`ZHC_` name for standing approval. No approval = WRITE REFUSED.
+- Approval gate applies to both (same as workflow writes): `CAF_APPROVAL_ID` must name an owner approval record (from chat, button or Command Center) for exactly this action and plan (an env token or a `ZHC-` name is
+  not approval). No approval = WRITE REFUSED.
 - `locations create`: the location whitelist is SKIPPED (a sub-account being
   created has no id yet); the approval gate still applies. No `GHL_LOCATION_ID`
   is required.
@@ -549,7 +582,12 @@ default model where it differs from the build model.
    subagent-delegation-pattern.md: "Verify the chosen model exists in the client's configured model setup and
    has an API key available"; per MEMORY ollama-cloud-baseurl-trap). If no independent model is
    available, ask the client which model should run QC; never silently QC on the build model
-   itself. RECORD which model QC'd.
+   itself. RECORD which model QC'd through the approval flow: the QC session is a Command Center-signed
+   record `{approval_id, plan_hash, qc_model, session_id}` (kind `qc_session`, `--action qc_model:<model>`,
+   `--object-key qc_session:<session_id>`, bound to the PLAN MODE file's `plan_hash`), passed as `--qc-session <record.json>`
+   at Step 9.3 and written to the build-events ledger. The model name is whatever the signed record says; a
+   typed `--qc-model` string is refused. The script refuses exit 0 when the record is absent, unverified, or
+   names the `build_model` in the signed PLAN MODE run file (which must itself name a build model).
    Recommendation: a high-reasoning model from a different family than the build model, because
    independence is the point of the QC pass.
 
@@ -573,9 +611,36 @@ DONE** until either (a) the Firebase token is restored and the export-based QC r
 (b) an **agent-browser read-back** independently confirms every checklist item against the live
 GHL UI. "No token" never means "skip QC" — it means "not done".
 
-The sub-agent runs `qc-built-workflow.sh <workflow-id>` (in the skill folder) which
-machine-asserts the mechanically-checkable items, returns per-item PASS/FAIL JSON, AND emits the
-weighted quality-rubric floor score (the `rubric` block).
+The sub-agent runs (in the skill folder):
+
+```bash
+./qc-built-workflow.sh <workflow-id> --publish-intent <DRAFT|LIVE> --re-entry <ONCE|ALLOW-MULTIPLE> \
+  --plan-mode-file <plan-mode.json> --qc-session <qc-session.json> --grades <grades.json> --deps <deps.json> --json
+```
+
+which machine-asserts the mechanically-checkable items, returns per-item PASS/FAIL JSON, AND emits
+the weighted quality-rubric floor score (the `rubric` block). **Exit 0 is earned, never default
+(S44-24):** it needs (a) the signed PLAN MODE run file, verified, with `publish_intent`/`re_entry`
+equal to the flags (absent or different = exit 1); (b) a signed QC session record naming a QC model different from the build model;
+(c) a PASS/FAIL grade with observed text for EVERY `REQUIRES_HUMAN_REVIEW` item (WF-1, 2, 8, 9,
+10, 11, 13, 14, 16, 17, 19, 20 on a mechanical build; 11 on a `--conversational` build) in
+`grades.json` = `{"workflow_id": "<id>", "grades": {"WF-1": {"grade": "PASS", "observed": "..."}, ...}}`.
+Any ungraded item exits 2 (UNGRADED, not a pass); a FAIL grade exits 1. The build agent must not
+run this script and report the result as QC; only the independent QC sub-agent's run counts.
+
+**SMS steps (WF-25, WF-16).** When the export has an SMS step, the script runs
+`automation-templates/launch-text/sms_eligibility.py verify-saved` over it: consent, STOP/suppression,
+the aggregate contact cap, quiet hours (08:00-21:00 recipient-local) and the launch deadline must each
+be a SAVED NATIVE condition in the workflow (an if/else, wait or time-window condition). Words in a
+step's name, purpose, copy or note never count, and a missing or prose-only rule FAILs WF-25. WF-16
+(Stop-on-Response and time window) is then measured from the same verifier instead of graded by hand.
+WF-22 stays the email-body check; the SMS item is WF-25 because ids are never renumbered.
+
+**Launch builds (Skill 49/83) — WF-9 is mechanical (S44-11).** Add `--launch-schedule
+<schedule.json>` (the compiled wait schedule: `{"waits": [{"kind": "until_date", "until":
+"2026-11-26T09:00:00-05:00"}, {"kind": "delay", "value": 2, "unit": "days"}]}`). WF-9 then
+compares the export's wait nodes against it (dates as UTC instants); a date send built as a
+duration wait, a missing wait or an extra wait fails WF-9. `--launch` without a schedule fails WF-9.
 
 For EACH checklist item (WF-1..WF-21) the QC sub-agent returns an explicit PASS / FAIL with
 the observed value vs expected value.
@@ -664,8 +729,9 @@ a blocker to declaring the (already-verified) build done to the client.
 Append to the build-events ledger at:
 `<engine>/data/build-events.jsonl`
 
-Each QC run logs: model used, per-item verdicts, pass/fail result, any escalation, workflow id,
-timestamp. This makes a crash/limit mid-QC recoverable (per MEMORY persistent-ledger rule).
+Each QC run logs: model used (`qc_model`, plus the signed file's `build_model`), the PLAN MODE
+gate result and approval id, ungraded items, per-item verdicts, pass/fail result, any escalation,
+workflow id, timestamp. `qc-built-workflow.sh` appends the `qc_run` event itself. This makes a crash/limit mid-QC recoverable (per MEMORY persistent-ledger rule).
 
 ---
 

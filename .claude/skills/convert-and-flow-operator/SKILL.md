@@ -1,7 +1,7 @@
 ---
 name: convert-and-flow-operator
 description: Tier 0 GHL operator — the Convert and Flow CLI (caf/convertandflow/ghl) gives the agent direct CRM access for contacts, opportunities, calendars, conversations, documents, payments, forms, social, locations, and workflow builds via internal API (no MCP overhead). Standard ops run on the PIT alone. Workflow writes additionally require the Firebase refresh token; when absent, falls through to Tier 4 agent-browser as the backstop. Write-safe by default (dry-run, draft-only, location whitelist, approval gate).
-version: v2.1.61
+version: v2.1.63
 ---
 
 > **GHL PIT aliases:** `GOHIGHLEVEL_API_KEY` is the preferred name; 10 additional aliases resolve the same LOCATION PIT. See **`TERMINOLOGY.md`** (repo root) for the canonical alias set and backend-equivalence notes (Convert & Flow / leadconnectorhq.com = one platform).
@@ -66,7 +66,8 @@ uncertain whether the last build succeeded, verify with `caf workflows list` (or
 client's selected QC model, or their configured default where it differs; see INSTRUCTIONS.md
 Step 9.2) passes all checklist items and the filled checklist is handed to the client.
 Sequence: announce to client → spawn the independent QC sub-agent (via sessions_send;
-resolve the model per Step 9.2 and verify it is available first; record which model ran)
+resolve the model per Step 9.2 and verify it is available first; the model that ran is the one
+named in the Command Center-signed `--qc-session` record, never a typed string)
 → QC runs `caf workflows export` +
 `qc-built-workflow.sh <wf-id>` item-by-item → all WF-1..21 PASS → THEN compute the **weighted
 quality rubric** (`references/workflow-quality-rubric.md`, 8 dimensions, ≥ 8.5 to ship) → hand
@@ -89,14 +90,12 @@ specific low dimension. HALLUCINATION FAIL: hard stop + redo on reasoning-model 
    `_matcher/catalog-index.json`). `_links/funnel-to-automation.json` is the canonical funnel→
    automation map. Flexibility = guide-not-rule (honor explicit spec; CREATE_NEW only when nothing fits).
 
-   Launch mode (Skill 49/83): a Black Friday or signature-launch automation build starts from
-   `automation-templates/launch-c/plan_reader.py` and `tools/siglaunch/`, never from the editorial
-   matcher; the plan's automation units carry `build_rail` = this skill's engine and
-   `draft_only` = true. Verify the library size, never hand-edit it:
-
-   ```bash
-   python3 -I -c "import glob;print(len([p for p in glob.glob('.claude/skills/convert-and-flow-operator/automation-templates/*/*.json') if not p.split('/')[-2].startswith('_') and p.split('/')[-1] not in ('automation-build.schema.json','text-sets.json')]))"
-   ```
+3c. **Launch mode (Skill 49/83)** — if the request is a Black Friday or signature-launch
+   automation build ("set up the Black Friday automations"), read the **Launch mode (Skill 49/83)**
+   section below FIRST, then `automation-templates/launch-c/README.md` and
+   `automation-templates/launch-c/plan_reader.py` (the plan reader), and `tools/siglaunch/`
+   (the purchase-event pipeline: normalizer, receiver, processor, provisioning; see
+   `tools/siglaunch/STAGING-NOTES.md`). Do not start from the editorial matcher for a launch.
 4. **references/workflow-build-checklist-template.md** — canonical WF-1..WF-21 checklist
    (instantiate at PLAN MODE Step D; hand to client after QC passes)
 4b. **references/workflow-quality-rubric.md** — 8-dimension weighted quality rubric (SUPERSET
@@ -112,6 +111,132 @@ specific low dimension. HALLUCINATION FAIL: hard stop + redo on reasoning-model 
 8. **CHANGELOG.md** — skill version history
 
 Store only lean references in core files; full runtime docs live in this folder + master-files.
+
+---
+
+## Launch mode (Skill 49/83)
+
+Use this path when the request is a Black Friday or signature-launch automation build. The
+launch plan (Skill 49 `launch_plan.py`, checked by Skill 83) lists automation units with
+`build_rail` = this skill's engine and `draft_only` = true; this skill builds them. Everything
+is DRAFT-ONLY: nothing here publishes a workflow or sends a message, and approval to build is
+not approval to publish or send.
+
+The path, in order: **reader -> build command -> QC -> receipt**.
+
+1. **Reader** — `python3 automation-templates/launch-c/plan_reader.py --launch-plan plan.json
+   --build-plan <skill-50 build-plan.json> [--build-plan ...] --out automation-builds.json`
+   (run from this skill folder; exit 0 ok, 2 usage or invalid input, 3 IO). It emits one
+   `builds[]` entry per launch-plan automation unit, each `state: ready` or `state: blocked`
+   with `blocked_by` naming what is missing. A blocked build is never built; fix the named
+   input (a page URL, a text set, a Skill 50 build plan, the calendar) and re-read. Never
+   upgrade a blocked build by assumption.
+2. **Build command** — only `ready` builds proceed, and the launch document is compiled and
+   built in ONE command:
+
+   ```bash
+   caf --json --experimental workflows build \
+     --from-automation-build automation-builds.json \
+     --journal workflow-build-journal.json \
+     --plan-mode-file plan-mode.json
+   ```
+
+   `--plan-mode-file` is REQUIRED for a real build (not for `--dry-run`). It is the PLAN MODE run
+   file `{approval_id, plan_hash, publish_intent, re_entry, build_model}` (INSTRUCTIONS.md Step
+   0.5); the command verifies it with the approval flow's verifier (kind `launch_plan_build`, scope
+   `publish:<INTENT>` + `reentry:<DECISION>`) BEFORE any client or write exists and otherwise
+   exits 1 with `REFUSED: PLAN MODE record missing or unverified`. A file the build agent wrote
+   itself cannot be confirmed.
+
+   `--from-automation-build` runs `compile_launch_builds()` (document -> campaign dict; it
+   refuses blocked builds, missing required outputs and missing suppression guards, and every
+   workflow it produces is a draft) and then the campaign build under the write lock. `--journal`
+   is REQUIRED on that path: it is the receipt file (unit key, remote id, phase, expected and
+   read-back hash) that makes a re-run safe. `--dry-run` compiles and prints the workflows,
+   their compiler mode, owed browser steps and incomplete channel actions, and writes nothing.
+
+   `automation-builds.json` is NOT a campaign plan, and a Skill 50 plan carrying
+   `_meta.profile` is refused by `--from-plan` (exit 2) with a pointer to this command; both
+   refusals exist so launch guards can never be dropped silently.
+
+   Step compilation is `launch_step_compiler.compile_installable()` — the ONE launch compiler,
+   called by both this command and `compile_launch_builds()`. It installs the buildable
+   template graph (tags, branches, waits, SMS, goals and the short post-sale purchase handler)
+   when every `wait until` token resolves to a real calendar date and every email slot has
+   approved copy; otherwise it installs the approved email/wait sequence and RECORDS why the
+   template graph was skipped (`compile_mode`, `compile_notes`). Guards, absolute-wait ledger
+   rows and the real purchase gate are applied in both modes.
+
+   Still run the compiled work through PLAN MODE (Step 0.5) and the Step 0.7 existence check,
+   and set `CAF_BUILD_JOURNAL` when you use the older `--from-plan <campaign.json>` path.
+3. **QC** — the independent QC sub-agent (a different model than the builder, Step 9) runs the
+   full command below on every built workflow: every WF item PASS or graded PASS, then the quality
+   rubric at 8.5 or better. Any FAIL: fix and re-run. First write the WF-9 wait schedule for the
+   unit (the QC compares the export's waits against it):
+
+   ```bash
+   python3 automation-templates/launch-c/emit_launch_schedule.py \
+     --automation-build automation-builds.json --unit <build id or unit_key> --out schedule.json
+   ./qc-built-workflow.sh <workflow-id> --json --publish-intent DRAFT --re-entry ONCE \
+     --plan-mode-file plan-mode.json --qc-session qc-session.json \
+     --grades grades.json --deps deps.json \
+     --launch --launch-schedule schedule.json [--fab]
+   ```
+
+   Leave out any of `--plan-mode-file`, `--qc-session`, `--grades`, `--deps` or the schedule and the
+   script cannot return 0 (exit 1 for a failed gate, 2 for ungraded items), so a bare
+   `./qc-built-workflow.sh <id>` is never a pass. `--qc-session` is the Command Center-signed record
+   naming the QC model and session (`--qc-model`, a typed string, is refused), and its model must
+   differ from the plan file's `build_model`. `--publish-intent` / `--re-entry` must equal the plan
+   file. A workflow with an SMS step also needs its consent, STOP, contact-cap, quiet-hours and
+   deadline rules saved as native conditions (WF-25; `automation-templates/launch-text/sms_eligibility.py
+   verify-saved`), or QC fails.
+4. **Receipt** — a build is done only when its receipt exists: the compiled unit's required
+   outputs (`workflow_id`, `steps_saved`, `trigger_created`, `readback_verified`) in the build
+   journal, and the filled WF checklist plus rubric score from QC. For a Skill 71 funnel
+   hand-off the executor returns the stage receipt that Skill 71 files at
+   `private/receipts/automation-wiring.json` (see Consumers). No receipt, no "done".
+
+**A refusal is scoped:** an invalid document refuses the
+whole build, while a blocked build, a zero-workflow build, a missing required output, a missing
+suppression guard or an upstream refusal is recorded on `refusals` for that unit and the other
+units still build — a partial campaign is reported with every refusal, never as clean.
+
+**Channel actions are complete only when their copy is bound.** A compiled SMS step whose body
+comes from no approved source stays `copy_pending` (the compiler reports it under
+`channel_actions.sms` and `incomplete_actions`); an email step always carries its approved
+sender/subject/body. A pending SMS is recorded as unavailable and never blocks the email work.
+
+**Settings are applied and read back.** `settings.marketing` is the promotional flag itself
+(never its negation), and a requested Allow Reentry is written as `settings.allowReentry` and
+read back after the save: the build records `declared`/`observed`/`applied` under
+`stats["reentry"]`. An absent native value stays UNKNOWN — it is never normalised to false and
+never reported as applied.
+
+**Browser-required work is executed, not described.** Ledger rows the compiler emits
+(trigger without a verified payload, `wait until date`) are handed to the selected capability
+when one is wired and their observed result is merged into `stats["browser_steps"]`. With none
+wired they are recorded as pending and listed in `incomplete_actions`.
+
+Purchase and entitlement events for a live launch go through `tools/siglaunch/` (normalizer ->
+receiver -> processor -> provisioning), under this skill's own approval and read-back gates.
+The siglaunch receiver is deliberately NOT a production entry (`PRODUCTION_ENTRY_ENABLED =
+False`); the declared Black Friday 2026 purchase path is the native GHL post-sale workflows.
+Repairing a launch goes through the build command above, never by enabling that runner.
+
+**Native products and prices need the owner's recorded approval.** `caf payments create-product` and
+`caf payments create-price` refuse to create anything without a verified approval (`--approval-id`
+and `--plan-sha256`), then read the created record back. `create-price` takes `--amount` in cents.
+
+**Template library size:** 49 template-shaped JSON files in `automation-templates/` (28 editorial
+sequence templates + 21 launch-family build specs). Verify it, never hand-edit it:
+
+```bash
+python3 -I -c "import glob;print(len([p for p in glob.glob('.claude/skills/convert-and-flow-operator/automation-templates/*/*.json') if not p.split('/')[-2].startswith('_') and p.split('/')[-1] not in ('automation-build.schema.json','text-sets.json')]))"
+```
+
+(run from the repo root; prints 49. `_links/funnel-to-automation.json` carries the same figure as
+`automation_template_count`, generated by `_links/_build_link_map.py`.)
 
 ---
 
@@ -137,7 +262,7 @@ commands automatically; operators never need to memorize command syntax.
 - **calendars** — list calendars, get appointments, create/update bookings
 - **conversations** — list, get, send message, read threads
 - **documents** — list, get, send
-- **payments** — list invoices, create invoice, send invoice, list transactions
+- **payments** — list invoices, create invoice, send invoice, list transactions; `create-product` and `create-price` need a verified approval (`--approval-id`, `--plan-sha256`; amount in cents)
 - **forms** — list, get submissions
 - **social** — list accounts, schedule post, get post status
 - **locations** — get location info, list custom fields, list custom values
@@ -161,36 +286,6 @@ for lookups. See `36-ghl-mcp-setup/GHL-LOOKUP-SOP.md` for the full lookup routin
 
 `workflows build`, `workflows patch-email`, `workflows patch-trigger`, `workflows restore`
 require the `GOHIGHLEVEL_FIREBASE_REFRESH_TOKEN`. When that token is:
-
-**Launch builds use one command.** A launch automation document (the launch-c plan reader's
-`automation-builds.json`) is compiled and built with:
-
-```bash
-caf --json --experimental workflows build \
-  --from-automation-build automation-builds.json \
-  --journal workflow-build-journal.json
-```
-
-`--journal` is required on that path (the receipts that make a re-run safe), and `--dry-run`
-compiles and prints the workflows, their compiler mode, owed browser steps, incomplete channel
-actions and purchase identity while writing nothing. `--from-plan` refuses a Skill 50 plan
-carrying `_meta.profile` (exit 2) and strips `_meta` from ordinary plans. Step compilation is
-`launch_step_compiler.compile_installable()` — the one launch compiler — which installs the
-buildable template graph (tags, branches, waits, SMS, goals and the short post-sale purchase
-handler) when every `wait until` token resolves and every email slot has approved copy, and
-otherwise installs the approved email/wait sequence while recording why. `settings.marketing`
-is the promotional flag itself, a requested Allow Reentry is written and read back
-(`stats["reentry"]`), an SMS whose copy no approved source supplies stays `copy_pending` and is
-listed in `incomplete_actions`, and browser-required ledger rows are executed through the
-selected capability or recorded as pending. A refusal is scoped: an invalid document refuses the
-whole build, while a blocked build, a zero-workflow build, a missing required output, a missing
-suppression guard or an upstream refusal is recorded on `refusals` for that unit and the other
-units still build — a partial campaign is reported with every refusal, never as clean.
-
-**Native products and prices are not a safe default.** `caf payments create-product` and
-`caf payments create-price` exist, but on main they are not tied to an approval record and
-`create-price` takes `--amount` in cents. Do not create a product or price for a launch without
-the owner's recorded approval of the plan, and read the created price back before use.
 
 - **present + healthy** — Tier 0 builds/edits the workflow directly via the internal API.
 - **unread / misconfigured** (e.g. the token exists in a store the process did not resolve, or a
@@ -314,7 +409,7 @@ Regenerate both exports after any calendar or pipeline change in GHL.
 ### Skill 71: blackceo-signature-page (automation hand-off producer)
 
 - Skill 71 DOES have a hand-off producer: `blackceo-signature-page/scripts/automation_handoff.py`, loaded and called by `stage_gate.py` at ghl-install-test close (`_automation_handoff_module`, then `check_install_handoff`), when the run's intake records a GHL publish target and a workflow automation scope. It writes `handoff/automation-handoff.json` (ids only: location, funnel, page, form ids, trigger classes) and hash-locks it. When the run carries the launch wiring inputs it also writes `handoff/automation-request.json`, a draft-only envelope (any other deploy mode is refused). Contract: `blackceo-signature-page/references/automation-handoff.md`. The envelope is a run file; the module sends nothing.
-- This skill executes the request under its own gates. The receiving side is `tools/siglaunch/receiver/` (validates the request, drives the governed build, reads back, issues a receipt); the outcome is filed by Skill 71 as the stage receipt `private/receipts/automation-wiring.json`, carrying `build_method` (`caf-cli` or `tier4-browser-backstop`), this skill's QC evidence (`qc-built-workflow.sh` exit code and the filled checklist) and the read-back. A refusal is a receipt too and leaves the stage open.
+- This skill executes the request under its own gates. `tools/siglaunch/receiver/` is NOT a production entry (`PRODUCTION_ENTRY_ENABLED = False`) and executes nothing. The request is built by running the plan reader and then `caf workflows build --from-automation-build` (with `--plan-mode-file`, see Launch mode), and the receipt is the build journal; the outcome is filed by Skill 71 as the stage receipt `private/receipts/automation-wiring.json`, carrying `build_method` (`caf-cli` or `tier4-browser-backstop`), this skill's QC evidence (`qc-built-workflow.sh` exit code and the filled checklist) and the read-back. A refusal is a receipt too and leaves the stage open.
 - Check that file before telling an owner a funnel has no automation hand-off. Skill 71 also consumes presentations page briefs, a different seam.
 
 ### Explicit non-consumers
@@ -332,6 +427,7 @@ Regenerate both exports after any calendar or pipeline change in GHL.
 | `GOHIGHLEVEL_FIREBASE_REFRESH_TOKEN` | Workflow write/edit | canonical; `CAF_FIREBASE_REFRESH_TOKEN` accepted |
 | `GOHIGHLEVEL_ALLOWED_LOCATION_IDS` | Write whitelist | comma-separated; empty = single-location default |
 | `GOHIGHLEVEL_DRAFT_ONLY` | Write safety | `true` = no live publishes without approval |
+| `CAF_OWNER_CONTACT_ID` | Owner notices | the owner's OWN contact id for this location, set at install; one SMS or email to exactly that contact passes the write gate without an approval record (every other recipient still needs approval); unset = no exemption |
 
 The wrapper at `tools/engine/caf` in this skill (`.claude/skills/convert-and-flow-operator/tools/engine/caf`) maps the canonical env names
 to whatever the engine expects at runtime (engine internals untouched).
