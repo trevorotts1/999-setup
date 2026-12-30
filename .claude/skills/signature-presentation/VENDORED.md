@@ -7,7 +7,7 @@ on it. Refresh by re-running the sync from the source commit below.
 
 - Source repo: `trevorotts1/openclaw-onboarding`
 - Source ref: `given on the command line`
-- Source commit: `5faf29721868cb499e3f86b6d0a3ed5795372f0a`
+- Source commit: `bd833b31252962d0e5463feff2a56e892d474454`
 - Source version (S51 `skill-version.txt`): `v2.1.23`
 - Sources copied (byte for byte):
   - `51-signature-presentation/` — the whole S51 tree, at this root

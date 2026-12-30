@@ -430,21 +430,21 @@ def test_at39_this_repository_ships_one_plugin_file_for_the_skill():
 # --- the switch, the refusals, the words ----------------------------------------------------------
 
 def test_build_follows_the_switch_and_the_old_engine_is_found(box):
-    """Unset or old: the packaged wrapper finds this tree's engine and its manifest. new: --start."""
+    """old: the packaged wrapper finds this tree's engine and its manifest. Unset or new: --start."""
     for name in ("build_deck.py", "run_signature_deck.py", "presentation-resolve-scripts.sh"):
         shutil.copy2(SCRIPTS / name, box.skill / "scripts" / name)
     (box.skill / "scripts/presentation-canonical-entry.sh").write_text(
         'echo "OLD ENGINE $PRESENTATION_MANIFEST"\n', encoding="utf-8")
     manifest = "universal-sops/presentation-slide-craft/PIPELINE-MANIFEST.json"
     assert (SKILL / manifest).is_file()
-    for switch in ({}, {"PRESENTATION_ENGINE": "old"}):
-        old = box.front("--build", "--slides", "slides.json", **switch)
-        assert old.returncode == 0, old.stderr
-        assert old.stdout.strip() == f"OLD ENGINE {box.skill.resolve() / manifest}"
+    old = box.front("--build", "--slides", "slides.json", PRESENTATION_ENGINE="old")
+    assert old.returncode == 0, old.stderr
+    assert old.stdout.strip() == f"OLD ENGINE {box.skill.resolve() / manifest}"
     box.claude_nine().new_run()
-    new = box.front("--build", "--run-dir", str(box.run), PRESENTATION_ENGINE="new")
-    assert new.returncode == 0 and "OLD ENGINE" not in new.stdout, new.stderr
-    box.wait(lambda: box.state() == "done")
+    for switch in ({}, {"PRESENTATION_ENGINE": "new"}):
+        new = box.front("--build", "--run-dir", str(box.run), **switch)
+        assert new.returncode == 0 and "OLD ENGINE" not in new.stdout, new.stderr
+        box.wait(lambda: box.state() == "done")
 
 
 def test_start_refuses_in_plain_words_and_starts_nothing(box):
