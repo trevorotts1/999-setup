@@ -1,8 +1,8 @@
 {
   "schema": "blackceo.n999.release-pin/1",
-  "pin_id": "n999-2026-12-30-72f2cd8",
-  "tested_at": "2026-12-30T03:55:05Z",
-  "tested_commit": "72f2cd8537d7b494a8441eb65992c15d93a39a7a",
+  "pin_id": "n999-2026-12-30-d9044f6",
+  "tested_at": "2026-12-30T04:25:15Z",
+  "tested_commit": "d9044f60df260b03807f66482164fcf5fd13561f",
   "pin_env": "NINE_SETUP_REF",
   "channel": "github-main",
   "install_policy": "Main is the install channel today: NINE_SETUP_REF unset means an install takes the moving main branch, and NINE_SETUP_REF=<tag> takes that tag (an unresolvable tag refuses; it never falls back to main). This pin names the tested set a release must carry (tested_commit, per-skill version and digest); it is not an install gate while no release exists. GitHub Releases is the intended channel and is not implemented.",
@@ -47,7 +47,7 @@
     },
     "drama-song-ad-factory": {
       "version": "v2.9.236",
-      "digest": "sha256:1007ec59c49f4299a57de27cb59821628e4c59e3d17f1ced9133626df9f96bc1"
+      "digest": "sha256:d4b8d588f9a54febba7d0a8fe255b0551bcaf2e4b16f27db0ff2b6e793fb1eb5"
     },
     "drama-studio": {
       "version": "2.7.50",
@@ -103,7 +103,7 @@
     },
     "ultimate-funnel-ai": {
       "version": "1.0.0",
-      "digest": "sha256:1fa6b9dcf839179e7b46a736e078f8472550820cf8a34af12cd2b2e9ea716fb5"
+      "digest": "sha256:d7093e554aaf1fa19d973f1e697d1dee238ed2d50dc5987257a7e1b11a2e352a"
     },
     "48-facebook-ad-generator": {
       "version": "v2.0.20",
