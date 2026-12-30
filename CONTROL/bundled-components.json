@@ -178,7 +178,7 @@
     ],
     "signature-funnel": [
       {
-        "version": "2.1.78",
+        "version": "2.1.79",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-funnel",
@@ -223,7 +223,7 @@
     ],
     "signature-presentation": [
       {
-        "version": "v2.1.21",
+        "version": "v2.1.23",
         "platform": "any",
         "installFrom": "repo-tree",
         "repoPath": ".claude/skills/signature-presentation",

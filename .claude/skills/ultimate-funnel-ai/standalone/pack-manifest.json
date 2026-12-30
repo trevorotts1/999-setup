@@ -4,7 +4,7 @@
  "digests": "sha256 of the canonical bytes, installer-registration/bundle_adapter.py",
  "engine": {
   "source": "onboarding, 86-ultimate-funnel-ai",
-  "commit": "2fe2cfb293067dda1fe088b5faab51b138c79794",
+  "commit": "2c085dc1fdec895968c0ff7959a889e28948b5ab",
   "parts": [
    "ufa",
    "kits",
@@ -369,7 +369,7 @@
   },
   "signature-funnel": {
    "path": ".claude/skills/signature-funnel",
-   "tree": "f4062936c5fdd50d89a0d6cbb2991b2c8e9a42d6a479c4ce6ff69be1ccea011f"
+   "tree": "e74a2e404b2a226aada4a25a04a9786e23480c7c14df3726bfba6d362f058f45"
   },
   "email-engine": {
    "path": ".claude/skills/email-engine",
