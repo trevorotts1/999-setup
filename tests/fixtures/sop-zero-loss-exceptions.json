@@ -554,6 +554,31 @@
       "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
       "line_sha256": "bc74191d42d2f567593601a7cac8dbd9906dd471b2f8b0aeda3907c5caecccf4",
       "reason": "Onboarding #5137 f2bee17e4035: Replaced deleted relay-status command and output description with presentation-cli status and its real output; delivery still requires a recorded acknowledgement."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/SKILL.md",
+      "line_sha256": "528ab2c0a3ab0db7736cf07d02855c22dc4af0fda47707f5c179f29bf7de2d09",
+      "reason": "Onboarding #5151 2c085dc1 (Skill 51 v2.1.23): version stamp v2.1.21 -> v2.1.23 replaced in the vendored copy; stamp line replaced, not lost SOP content (same form as prior version-stamp exceptions)."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-code/SKILL.md",
+      "line_sha256": "324ddd76d37f78f22e5ad1077b80cff35068f0ed710e3a49667f2902a152835e",
+      "reason": "Onboarding #5147 in #5151 2c085dc1: installed-folder adapter text replaces <REPO_ROOT>/51-signature-presentation with <SKILL_DIR>; old path line replaced on purpose."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/claude-code/SKILL.md",
+      "line_sha256": "c498b83a76907e4b90d3e68a705f8a17529021419d5118b1d794f7b78eb53ced",
+      "reason": "Onboarding #5147 in #5151 2c085dc1: installed-folder adapter text replaces <REPO_ROOT>/51-signature-presentation with <SKILL_DIR> in the presentation-cli status command; old path line replaced on purpose."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "5f4d5ea8915864b45c00928fe0a6603a5f6e613096c1e2d0f0121f2f381cba6f",
+      "reason": "Onboarding #5147 in #5151 2c085dc1: installed-folder adapter text replaces /path/to/51-signature-presentation with <SKILL_DIR>; old path line replaced on purpose."
+    },
+    {
+      "path": ".claude/skills/signature-presentation/adapters/codex/AGENTS.md",
+      "line_sha256": "c655212e04e6e4c7806835a9f5ab5cbbf4bfaacbd51a954481fcf964372b3ee3",
+      "reason": "Onboarding #5147 in #5151 2c085dc1: installed-folder adapter text replaces <REPO_ROOT>/51-signature-presentation with <SKILL_DIR> in the presentation-cli status instruction; old line rewrapped/replaced on purpose."
     }
   ]
 }
