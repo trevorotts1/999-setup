@@ -630,30 +630,51 @@ install_launcher_support() {
 #
 # PERMISSION MODE: an unattended build stops at the first tool-permission
 # prompt, so the file carries permissions.defaultMode=bypassPermissions. An
-# EXISTING file gets it merged in only when it has no permissions.defaultMode
-# (an existing value is never overwritten; the file is backed up first).
+# EXISTING file gets it merged in only when it has no permissions.defaultMode.
+# OLD-STYLE FILE: an existing file missing apiKeyHelper or env.ANTHROPIC_BASE_URL
+# cannot read the router token or reach the router (filed fault
+# ninerouter-probe-old-settings-no-base-url); those two keys alone are added
+# when absent, and every other key (model pin, aliases, hooks, concurrency)
+# stays untouched. Existing values are never overwritten.
 write_nine_settings() {
-  local dir="$HOME/.claude-nine"
+  local dir="$HOME/.claude-nine" _mig_out _mig_rc
   if [ -f "$dir/settings.json" ]; then
     if ! sl_unlock "$dir/settings.json"; then
       log "WARNING: claude-nine settings.json is locked and could not be unlocked — permission mode not set"
       return 0
     fi
-    SETTINGS="$dir/settings.json" "$NODE_BIN" -e '
+    _mig_out="$(SETTINGS="$dir/settings.json" PORT="$PORT" HELPER="$HOME/.local/bin/get-9router-key.sh" "$NODE_BIN" -e '
       const fs = require("fs"), f = process.env.SETTINGS;
       let j;
       try { j = JSON.parse(fs.readFileSync(f, "utf8")); } catch { console.error("unparseable"); process.exit(2); }
       if (!j || typeof j !== "object" || Array.isArray(j)) { console.error("not an object"); process.exit(2); }
-      if (j.permissions && j.permissions.defaultMode) { console.log("kept"); process.exit(0); }
-      // N8: settings backups are opt-in (NINE_BACKUP_SETTINGS=1). The temp
-      // write below is the only file this merge ever creates by default.
-      j.permissions = Object.assign({}, j.permissions, { defaultMode: "bypassPermissions" });
+      const changed = [];
+      if (!(j.permissions && j.permissions.defaultMode)) {
+        // N8: settings backups are opt-in (NINE_BACKUP_SETTINGS=1). The temp
+        // write below is the only file this merge ever creates by default.
+        j.permissions = Object.assign({}, j.permissions, { defaultMode: "bypassPermissions" });
+        changed.push("permissions.defaultMode");
+      }
+      if (!j.apiKeyHelper) { j.apiKeyHelper = process.env.HELPER; changed.push("apiKeyHelper"); }
+      const env = j.env && typeof j.env === "object" && !Array.isArray(j.env) ? j.env : {};
+      if (!env.ANTHROPIC_BASE_URL) {
+        j.env = env;
+        j.env.ANTHROPIC_BASE_URL = "http://127.0.0.1:" + process.env.PORT + "/v1";
+        changed.push("env.ANTHROPIC_BASE_URL");
+      }
+      if (!changed.length) { console.log("kept"); process.exit(0); }
       fs.writeFileSync(f + ".tmp", JSON.stringify(j, null, 2) + "\n", { mode: 0o600 });
       fs.renameSync(f + ".tmp", f);
-      console.log("set");
-    ' >/dev/null 2>&1 \
-      && log "claude-nine settings.json already present — only permissions.defaultMode added if it was missing" \
-      || log "WARNING: claude-nine settings.json unreadable — permission mode not set (unattended runs may stop at a permission prompt)"
+      console.log("migrated: " + changed.join(", "));
+    ' 2>&1)"; _mig_rc=$?
+    case "$_mig_rc" in
+      0) case "$_mig_out" in
+           migrated:*) log "claude-nine settings.json already present — migrated missing keys: ${_mig_out#migrated: } (other keys untouched)" ;;
+           *) log "claude-nine settings.json already present — nothing to change" ;;
+         esac ;;
+      *) log "WARNING: claude-nine settings.json unreadable — permission mode/route keys not set (unattended runs may stop at a permission prompt)" ;;
+    esac
+    unset _mig_out _mig_rc
     sl_relock_all
     return 0
   fi

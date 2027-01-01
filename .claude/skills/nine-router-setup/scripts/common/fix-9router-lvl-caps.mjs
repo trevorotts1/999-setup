@@ -33,10 +33,16 @@
 //
 // Shape-mismatch refusal (QC D4, N11 round 3): the levels rewrites anchor
 // on exact shipped row strings. When a levels-bearing chunk's mimo/glm-5.2
-// row shape drifts, or the `o=[{pattern:` insert anchor is gone, or a
+// row shape drifts, or the levels insert anchor is gone, or a
 // stamped chunk is missing its ollama rows, the whole package refuses:
 // exit 2 (undetermined), nothing written, no MARK stamp. A marker alone
 // never counts as patched for a levels-bearing chunk.
+//
+// 0.6.5 anchors (filed faults lvl-caps-anchor-gone-065): the levels table
+// moved to `u=[{provider:"antigravity",...` (the `o=[{pattern:` anchor is
+// gone), the caps resolver was split into a helper + two consumers, and the
+// combo branch renamed its aliases. Each shape has its own exact anchor; a
+// missing one still refuses exit 2 and writes nothing.
 //
 // Value verification (QC D4-RESIDUAL, N11 round 4): row identity is not
 // enough - the levels VALUES are compared to the expected sets (ollama
@@ -101,6 +107,21 @@ const E2_NEW = 'let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||
   + 'Number.isFinite(j.maxOutput)&&(e.maxOutput=j.maxOutput),'
   + '"boolean"==typeof j.reasoning&&(e.reasoning=j.reasoning));' + MARK;
 
+// --- Edit 2 (0.6.5 shape): declared wins over synced catalog -----------------
+// 0.6.5 split the resolver into a helper (R/J) returning the declared caps and
+// two consumers that merge them: T/L (catalog caps path: synced limits are
+// applied first, then declared booleans) and S/K (provider caps path). Both
+// gain the declared window/maxOutput/reasoning after the boolean loop; the
+// variable holding the helper result is captured so every copy patches with
+// its own name.
+const E2_065_T = /let ([A-Za-z_$][\w$]*)=([A-Za-z_$][\w$]*)\(d,b,c\);if\(\1\)for\(let a of Object\.keys\(\1\)\)"boolean"==typeof e\[a\]&&\(e\[a\]=!0\);/;
+const E2_065_S = /let ([A-Za-z_$][\w$]*)=([A-Za-z_$][\w$]*)\(b,c,d\);if\(!\1\)return a;for\(let b of Object\.keys\(\1\)\)"boolean"==typeof a\[b\]&&\(a\[b\]=!0\);/;
+function declaredCapsTail(v, target) {
+  return `${v}&&(Number.isFinite(${v}.contextWindow)&&(${target}.contextWindow=${v}.contextWindow),`
+    + `Number.isFinite(${v}.maxOutput)&&(${target}.maxOutput=${v}.maxOutput),`
+    + `"boolean"==typeof ${v}.reasoning&&(${target}.reasoning=${v}.reasoning));`;
+}
+
 // --- Edit 3: levels rows -----------------------------------------------------
 // Insert missing rows at the front of the levels array `o=[{pattern:`.
 // Measured rows (Angela box + operator install): *agnes*/*nemotron* had NO
@@ -108,6 +129,15 @@ const E2_NEW = 'let j=("u"<typeof globalThis?w:globalThis.__9rCustomCapsSource||
 // *glm-5.3* has one (low/high/max) — those are left alone, never duplicated,
 // so the front-insert order cannot shadow them.
 const LVL_ANCHOR = 'o=[{pattern:';
+// 0.6.5 re-serialized the levels table: the array variable was renamed and the
+// first row gained a provider, so `o=[{pattern:` no longer exists. Anchor on the
+// table's first row instead and insert right after its opening bracket.
+const LVL_ANCHOR_065 = '[{provider:"antigravity",pattern:"*gemini-helium*",levels:d.CB}';
+function tableInsertAt(src) {
+  if (count(src, LVL_ANCHOR) === 1) return src.indexOf(LVL_ANCHOR) + 'o=['.length;
+  if (count(src, LVL_ANCHOR_065) === 1) return src.indexOf(LVL_ANCHOR_065) + 1;
+  return -1;
+}
 const LVL_ROWS = '{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},'
   + '{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]},' + MARK;
 
@@ -196,6 +226,7 @@ function rewriteAny(src, re, genericRow, qualifiedRow) {
 // (declared-caps, resolver, combo, caps tables) is unaffected.
 function isLevelsBearing(src) {
   return src.includes(LVL_ANCHOR)
+    || src.includes(LVL_ANCHOR_065)
     || src.includes('pattern:"*mimo*v2.6*",levels:[')
     || src.includes('pattern:"glm-5.2",levels:[');
 }
@@ -264,8 +295,8 @@ function levelsRefusal(src) {
   if (hasGlm && rowLevels(src, OLLAMA_GLM52) === '(no levels array)') reasons.push('ollama *glm-5.2* row has no levels array (value unverifiable)');
   if (!hasMimo || !hasGlm) {
     const wantsInsert = !src.includes('*agnes*') || !src.includes('*nemotron*');
-    if (wantsInsert && count(src, LVL_ANCHOR) !== 1) {
-      reasons.push(`levels insert anchor '${LVL_ANCHOR}' not found exactly once (${count(src, LVL_ANCHOR)}x)`);
+    if (wantsInsert && tableInsertAt(src) === -1) {
+      reasons.push(`levels insert anchor '${LVL_ANCHOR}' (or 0.6.5 table head) not found exactly once (${count(src, LVL_ANCHOR)}x / ${count(src, LVL_ANCHOR_065)}x)`);
     }
   }
   return reasons;
@@ -357,9 +388,8 @@ function patchLevels(src) {
   if (!hasAg) rows += AGNES_NEW + ',';
   if (!hasNe) rows += NEMO_NEW + ',';
   rows += MARK;
-  const i = rowPatched.indexOf(LVL_ANCHOR);
-  if (i === -1) return rowPatched;
-  const at = i + 'o=['.length;
+  const at = tableInsertAt(rowPatched);
+  if (at === -1) return rowPatched;
   return rowPatched.slice(0, at) + rows + rowPatched.slice(at);
 }
 
@@ -380,6 +410,9 @@ function patchLevelsChecked(src) {
 const E4_OLD = 'let a=(0,z.aggregateComboCapabilities)(b.models,q,E);a&&(c.capabilities=a);';
 const E4_NEW = 'let a=(0,z.aggregateComboCapabilities)(b.models,q,E);a&&(c.capabilities=a);'
   + 'for(let __m of b.models||[]){let __e=(0,A.k)(null,__m);if(Array.isArray(__e)&&__e.length){c.thinking_levels=__e;break}}' + MARK;
+// 0.6.5: buildModelsList renamed the aggregate alias (y) and the combos map (u);
+// the thinking-levels export is webpack module 72239 (`<alias>.k(provider, model)`).
+const E4_065_RE = /let a=\(0,([A-Za-z_$][\w$]*)\.aggregateComboCapabilities\)\(b\.models,([A-Za-z_$][\w$]*),([A-Za-z_$][\w$]*)\);a&&\(c\.capabilities=a\);/;
 
 function patchFile(src) {
   let out = src;
@@ -387,6 +420,13 @@ function patchFile(src) {
   if (count(out, E1_OLD) === 1) { out = out.replace(E1_OLD, E1_NEW); hits++; }
   const m2 = out.match(E2_RE);
   if (m2 && count(out, m2[0]) === 1) { out = out.replace(E2_RE, E2_NEW); hits++; }
+  for (const [re, target] of [[E2_065_T, 'e'], [E2_065_S, 'a']]) {
+    const m = out.match(re);
+    if (m && count(out, m[0]) === 1) {
+      out = out.replace(re, (s, v) => s + declaredCapsTail(v, target) + MARK);
+      hits++;
+    }
+  }
   // D4: a levels-bearing chunk whose rows drifted refuses as a whole -
   // no partial write with a MARK stamp over unpatched levels.
   const refusal = levelsRefusal(out);
@@ -399,6 +439,16 @@ function patchFile(src) {
   }
   if (out !== before3) hits++;
   if (count(out, E4_OLD) === 1) { out = out.replace(E4_OLD, E4_NEW); hits++; }
+  else {
+    const m4n = out.match(E4_065_RE);
+    if (m4n && count(out, m4n[0]) === 1) {
+      const lv = (out.match(/\b([A-Za-z_$][\w$]*)=c\(72239\)/) || [])[1];
+      if (!lv) return { error: 'combo thinking-levels anchor found but the levels module alias c(72239) is missing' };
+      out = out.replace(E4_065_RE, (m) => m
+        + `for(let __m of b.models||[]){let __s=String(__m),__i=__s.indexOf("/"),__e=(0,${lv}.k)(__i>0?__s.slice(0,__i):null,__i>0?__s.slice(__i+1):__s);if(Array.isArray(__e)&&__e.length){c.thinking_levels=__e;break}}` + MARK);
+      hits++;
+    }
+  }
   return { out, hits };
 }
 
@@ -716,6 +766,42 @@ function selftest() {
     t(run(['--check', '--pkg', neFix.d, '--quiet']) === 0, 'unstamped nemotron shadow: --check 0 after correction');
   }
   fs.rmSync(neFix.d, { recursive: true, force: true });
+  // 0.6.5 shapes (filed fault lvl-caps-anchor-gone-065): table starts with a
+  // provider row under a renamed array, the resolver is a helper + two
+  // consumers, and the combo branch renamed its aliases.
+  const pkg065 = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-lvl-caps-065-'));
+  const dir065 = path.join(pkg065, CHUNKS_REL);
+  fs.mkdirSync(dir065, { recursive: true });
+  fs.writeFileSync(path.join(dir065, '5349.js'), `let g={};function j(){for(let b of x){let a={};${E1_OLD}}}j();`);
+  fs.writeFileSync(path.join(dir065, '24.js'),
+    'function S(a,b,c,d){let e=R(b,c,d);if(!e)return a;for(let b of Object.keys(e))"boolean"==typeof a[b]&&(a[b]=!0);return a}'
+    + 'function T(a,b,c,d){let e={};let i=R(d,b,c);if(i)for(let a of Object.keys(i))"boolean"==typeof e[a]&&(e[a]=!0);return e}');
+  fs.writeFileSync(path.join(dir065, '1835.js'),
+    'let u=[{provider:"antigravity",pattern:"*gemini-helium*",levels:d.CB},'
+    + '{provider:"opencode",pattern:"*mimo*v2.6*",levels:["none","minimal","low","medium","high","xhigh","max"]},'
+    + '{pattern:"*mimo*v2.6*",levels:["none","low","medium","high","xhigh"]},'
+    + '{provider:"codebuddy-cn",pattern:"glm-5.2",levels:["high","xhigh"]}];function w(){return u.find(a=>!a.provider)}w();');
+  fs.writeFileSync(path.join(dir065, '5891.js'),
+    'let z=c(72239);function n(k,u,D){let s=[];for(let b of k){let c={};let a=(0,y.aggregateComboCapabilities)(b.models,u,D);a&&(c.capabilities=a);s.push(c)}return s}n();');
+  t(run(['--check', '--pkg', pkg065, '--quiet']) === 3, '0.6.5 shapes: --check exits 3 when patch missing');
+  t(run(['--pkg', pkg065, '--quiet']) === 10, '0.6.5 shapes: apply exits 10');
+  const l065 = fs.readFileSync(path.join(dir065, '1835.js'), 'utf8');
+  t(l065.startsWith('let u=[{pattern:"*agnes*",levels:["none","low","medium","high","xhigh","max"]},{pattern:"*nemotron*",levels:["none","low","medium","high","xhigh","max"]}'),
+    '0.6.5 levels rows inserted at the front of the renamed table');
+  t(effectiveRow(l065, 'ollama', 'mimo-v2.6-flash')?.levels === ALL_LEVELS, '0.6.5 effective mimo row gains max');
+  t(l065.includes('{provider:"ollama",pattern:"*glm-5.2*",levels:["high","xhigh"]}'), '0.6.5 ollama glm-5.2 row added');
+  const c24 = fs.readFileSync(path.join(dir065, '24.js'), 'utf8');
+  t(c24.includes('i&&(Number.isFinite(i.contextWindow)&&(e.contextWindow=i.contextWindow)'), '0.6.5 catalog-caps consumer: declared window wins');
+  t(c24.includes('e&&(Number.isFinite(e.contextWindow)&&(a.contextWindow=e.contextWindow)'), '0.6.5 provider-caps consumer: declared window wins');
+  t(fs.readFileSync(path.join(dir065, '5349.js'), 'utf8').includes('Number.isFinite(b.contextWindow)&&(a.contextWindow=b.contextWindow)'), '0.6.5 declared-caps source carries contextWindow');
+  t(fs.readFileSync(path.join(dir065, '5891.js'), 'utf8').includes('(0,z.k)(') && fs.readFileSync(path.join(dir065, '5891.js'), 'utf8').includes('c.thinking_levels=__e'), '0.6.5 combo inherits thinking_levels via module 72239');
+  for (const n of ['5349.js', '24.js', '1835.js', '5891.js']) {
+    try { execFileSync('node', ['--check', path.join(dir065, n)], { stdio: 'pipe' }); t(true, `0.6.5 ${n} parses`); }
+    catch { t(false, `0.6.5 ${n} parses`); }
+  }
+  t(run(['--pkg', pkg065, '--quiet']) === 0, '0.6.5 shapes: second apply is a no-op (0)');
+  t(run(['--check', '--pkg', pkg065, '--quiet']) === 0, '0.6.5 shapes: --check after apply exits 0');
+  fs.rmSync(pkg065, { recursive: true, force: true });
   fs.rmSync(drift, { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(fails ? `selftest FAILED (${fails})` : 'selftest OK');

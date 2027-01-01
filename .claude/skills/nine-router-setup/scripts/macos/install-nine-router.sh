@@ -5,6 +5,11 @@
 # Contract: on success, prints the ABSOLUTE path to a 9router binary that has
 # been PROVEN to execute (real `--version` run, not just a file-exists check)
 # on stdout only. All logging goes to stderr.
+#
+# Version: a fresh or broken install takes VERSION, the first argument or
+# NINE_ROUTER_VERSION — an exact version (0.6.5) or a dist-tag (latest, the
+# default when neither is given). Lets a roll pin the tested 9Router version
+# instead of always taking latest (filed fault lvl-caps-anchor-gone-065).
 set -euo pipefail
 
 NPM_PREFIX="${NINE_ROUTER_NPM_PREFIX:-$HOME/.local/share/999/npm}"
@@ -14,6 +19,9 @@ LOG_DIR="$HOME/Library/Logs/BlackCEO-999"
 log() { printf '[install-nine-router] %s\n' "$*" >&2; }
 
 main() {
+  local VER="${1:-${NINE_ROUTER_VERSION:-latest}}"
+  printf '%s' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$|^[A-Za-z][A-Za-z0-9._-]*$' \
+    || { echo "VERSION must be an exact version (0.6.5) or a dist-tag (latest), got: $VER" >&2; exit 2; }
   # 9Router needs Node 20+ and npm 10+ — the orchestrator guarantees this before
   # calling us (and re-verifies with an absolute path, not bare PATH), but a
   # real-execution double-check here costs nothing.
@@ -60,7 +68,7 @@ main() {
     exit 1
   fi
 
-  log "installing 9router@latest into $NPM_PREFIX"
+  log "installing 9router@$VER into $NPM_PREFIX"
   # >&2: npm's own install summary ("added N packages in Xs") prints to
   # stdout by default. This script's stdout contract is EXACTLY ONE thing —
   # the final resolved binary path — so npm's chatter must never land there;
@@ -68,12 +76,12 @@ main() {
   # captured by the caller). Windows' Install-NineRouter.ps1 already does the
   # PowerShell equivalent of this via `| Out-Host`; this brings macOS to
   # parity with a real, previously-uncaught asymmetry between the two.
-  if npm install -g --prefix "$NPM_PREFIX" 9router@latest >&2; then
+  if npm install -g --prefix "$NPM_PREFIX" "9router@$VER" >&2; then
     log "9router installed."
   else
     # A retry can help with transient registry hiccups.
     log "first install attempt failed; retrying once."
-    npm install -g --prefix "$NPM_PREFIX" 9router@latest >&2
+    npm install -g --prefix "$NPM_PREFIX" "9router@$VER" >&2
   fi
 
   if [ ! -x "$BIN" ]; then

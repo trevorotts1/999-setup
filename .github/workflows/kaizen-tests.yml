@@ -65,6 +65,11 @@ jobs:
           node .claude/skills/nine-router-setup/scripts/common/fix-9router-catalog.mjs --selftest
           node .claude/skills/nine-router-setup/scripts/common/fix-9router-lvl-caps.mjs --selftest
           bash .claude/skills/nine-router-setup/tests/test-ergo-caps-guard.sh
+      - name: 9Router 0.6.5 guard and smoke fixtures (lvl-caps anchors, upgrade probe, launcher refresh, served expectations, PNG fixture)
+        run: |
+          bash .claude/skills/nine-router-setup/tests/test-9router-065-lvl-caps.sh
+          bash .claude/skills/nine-router-setup/tests/test-9router-065-upgrade-guards.sh
+          bash .claude/skills/nine-router-setup/tests/test-9router-065-served-fixtures.sh
 
   windows-tests:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false

@@ -25,3 +25,13 @@ Added for `tests/test-9router-nineguards-fleetfix.sh` (verbatim excerpts, same w
 `cli-kill.js` (`killAllAppProcesses()` with no parameter; nextserver guard), `cachecontrol.js` (the `preserveCacheControl` literal gated on the OPENAI target),
 `transport.js` (transformRequest with the stream_options clause and the extra `(provider, format, credentials)` call; GLM 5.3 part C), `serializer.js` (the applier whose
 call carries the eighth `String(...).startsWith("openai-compatible-")` argument; part D) and `nonstream-reasoning.js` (the string `reasoning` read; part F).
+
+## 0.6.5
+
+Added for `tests/test-9router-065-lvl-caps.sh` and filed fault `lvl-caps-anchor-gone-065` (verbatim module excerpts, same wrapping rule).
+0.6.5 re-serialized the N11 lvl-caps targets: the levels table moved to `u=[{provider:"antigravity",...` (the old `o=[{pattern:` insert anchor is gone)
+and the caps resolver was split into a helper plus two consumers.
+`lvl-caps-1835.js` (module 46714: levels table + resolver, first copy), `lvl-caps-7843.js` (module 72239: second levels copy),
+`lvl-caps-24.js` (module 24: caps resolver S/T and declared-caps helper), `lvl-caps-4334.js` (module 64334: second resolver copy),
+`lvl-caps-3445.js` (functions J, K, L from the large-bundle copy: declared-caps helper and both consumers),
+`lvl-caps-5349.js` (module 65349: installCustomCapsSource, E1) and `lvl-caps-5891.js` (module 2574: buildModelsList combo branch, E4).
