@@ -17,15 +17,19 @@
 #   4. Reads the latest commit: git fetch origin main, then rev-parse origin/main
 #      (and its VERSION, for the result line). BEHIND is decided on COMMITS, not on
 #      VERSION: VERSION has not moved while commits have, so comparing versions said
-#      CURRENT on a checkout many commits old (I-40). Equal HEAD -> CURRENT; a
-#      different HEAD is behind (a diverged checkout is refused, not merged).
-#   5. HEAD == origin/main -> result=CURRENT, exit 0, checkout and skills not written.
-#      HEAD != origin/main -> fast-forward the checkout to origin/main, then run
-#      setup-macos.sh --skills-only (the existing skills-only refresh path, with no
-#      other flag). That path never changes 9Router settings, tokens, models,
-#      providers or the claude-nine launcher. If it fails, the checkout is put back
-#      to the commit it was on, so the next run is still "behind" and retries.
-#      Both ways then clean up after old Drama Studio installs (clean_drama_studio below).
+#      CURRENT on a checkout many commits old (I-40).
+#   5. HEAD == origin/main, or origin/main is already an ancestor of HEAD (local
+#      commits on top, or a previous run's merge commit) -> result=CURRENT, exit 0,
+#      checkout and skills not written. HEAD behind -> fast-forward. A DIVERGED
+#      checkout (local commits + new upstream commits) is merged with origin/main,
+#      preserving every local commit — never reset --hard and never discarded; a
+#      merge with conflicts is aborted and reported rc 68 with nothing changed.
+#      Then run setup-macos.sh --skills-only (the existing skills-only refresh path,
+#      with no other flag). That path never changes 9Router settings, tokens,
+#      models, providers or the claude-nine launcher. If it fails, the checkout is
+#      put back to the commit it was on (local commits kept), so the next run still
+#      retries. Both ways then clean up after old Drama Studio installs
+#      (clean_drama_studio below).
 #   6. Last stdout line is always one machine-readable result line:
 #        AUTO-UPDATE-999 result=<CURRENT|UPDATED|BEHIND|DEFERRED|REFUSED|FAILED> before=v<x.y.z> after=v<x.y.z> latest=v<x.y.z> rc=<n> reason=<text>
 #      The v-prefixed versions are what the beacon's versions["999"] before/after carry.
@@ -202,20 +206,39 @@ clean_drama_studio() {
 
 # 5. Compare COMMITS, never versions: VERSION can stand still across many commits
 # (I-40), so a version compare answers CURRENT on a checkout that is commits behind.
-# Any HEAD other than origin/main is behind; a diverged checkout then fails at the
-# fast-forward below (rc 68) instead of updating or being reported CURRENT.
+# Order matters: equal -> CURRENT; origin/main already contained in HEAD (local
+# commits on top or a previous merge commit) -> CURRENT; otherwise behind/diverged.
 if [ "$HEAD_COMMIT" = "$LATEST_COMMIT" ]; then
   AFTER="$BEFORE"
   [ "$CHECK" = 1 ] || clean_drama_studio
   result CURRENT 0 "installed HEAD ${HEAD_COMMIT:0:7} equals latest $LATEST ($LATEST_COMMIT); nothing changed$DS_NOTE"
+fi
+if git -C "$CHECKOUT" merge-base --is-ancestor "$LATEST_COMMIT" HEAD 2>/dev/null; then
+  AFTER="$BEFORE"
+  [ "$CHECK" = 1 ] || clean_drama_studio
+  result CURRENT 0 "installed HEAD ${HEAD_COMMIT:0:7} already contains latest $LATEST ($LATEST_COMMIT); local commits kept, nothing changed$DS_NOTE"
 fi
 if [ "$CHECK" = 1 ]; then
   result BEHIND 0 "installed $BEFORE is behind latest $LATEST; --check changed nothing"
 fi
 
 OLD_HEAD="$(git -C "$CHECKOUT" rev-parse HEAD)"
-git -C "$CHECKOUT" merge --ff-only --quiet "$ORIGIN_REF" </dev/null >/dev/null 2>&1 \
-  || result FAILED 68 "could not fast-forward the checkout to $ORIGIN_REF (local changes or a diverged branch); nothing was changed"
+HOW="fast-forwarded to $ORIGIN_REF"
+if ! git -C "$CHECKOUT" merge --ff-only --quiet "$ORIGIN_REF" </dev/null >/dev/null 2>&1; then
+  # Not fast-forwardable. If HEAD is an ancestor of origin/main the refusal is
+  # local working-tree state (same rc 68 as before). Otherwise the checkout is
+  # diverged: merge origin/main in, preserving every local commit — never reset.
+  if git -C "$CHECKOUT" merge-base --is-ancestor "$HEAD_COMMIT" "$LATEST_COMMIT" 2>/dev/null; then
+    result FAILED 68 "could not fast-forward the checkout to $ORIGIN_REF (local changes); nothing was changed"
+  fi
+  if git -C "$CHECKOUT" -c user.name="999 auto-update" -c user.email="999-auto-update@localhost" \
+       merge --no-edit --quiet "$ORIGIN_REF" </dev/null >/dev/null 2>&1; then
+    HOW="merged $ORIGIN_REF into the diverged checkout, local commits kept"
+  else
+    git -C "$CHECKOUT" merge --abort </dev/null >/dev/null 2>&1 || true
+    result FAILED 68 "could not merge $ORIGIN_REF into the diverged checkout (conflicts); merge aborted, local commits kept, nothing was changed"
+  fi
+fi
 
 SETUP="$CHECKOUT/.claude/skills/nine-router-setup/scripts/setup-macos.sh"
 if [ ! -f "$SETUP" ]; then
@@ -232,4 +255,4 @@ fi
 
 clean_drama_studio
 AFTER="v$(read_ver "$CHECKOUT/VERSION")"
-result UPDATED 0 "updated $BEFORE -> $AFTER by the skills-only refresh; 9Router settings, tokens, models and launcher untouched$DS_NOTE"
+result UPDATED 0 "updated $BEFORE -> $AFTER by the skills-only refresh ($HOW); 9Router settings, tokens, models and launcher untouched$DS_NOTE"

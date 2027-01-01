@@ -33,7 +33,7 @@
 
 import { execFileSync } from "node:child_process";
 import { NineRouterClient, DEFAULT_INITIAL_PASSWORD } from "./nine-router-api.mjs";
-import { ensureKvModel, LEVELS, levelsFor, levelsMatch } from "./ensure-reasoning.mjs";
+import { ensureKvModel, LEVELS, levelsFor, levelsMatch, declaredWindow, declaredLevels } from "./ensure-reasoning.mjs";
 import { isKnownModel, unrecognizedModelWarning } from "./model-id.mjs";
 
 const BASE = process.env.NINEROUTER_BASE || "http://127.0.0.1:20128";
@@ -894,7 +894,15 @@ async function main() {
       const provider = id.split("/")[0];
       if ((provider === "agnes" && !agnesKey) || (provider === "ollama" && !ollamaKey) || (provider === "openrouter" && !openrouterKey)) continue;
       const m = byId.get(id);
-      if (!m) { report.served[id] = "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"; continue; }
+      const declWin = declaredWindow(id);
+      if (!m) {
+        // A repo-configured model (kv customModels window) must be listed; a
+        // provider-catalog model (Ollama/OpenRouter) may be absent on some plans.
+        report.served[id] = declWin !== undefined
+          ? "not-listed (served listing has no such id — shape/id drift, not a kv verdict)"
+          : "absent from live /v1/models (provider catalog model; reported, not a failure)";
+        continue;
+      }
       const got = servedWindow(m);
       const rsn = servedReasoning(m);
       // N11 round 2 (QC D1): served LEVELS, when reported, must equal the
@@ -906,10 +914,19 @@ async function main() {
       // several live surfaces carry caps.reasoning without any levels
       // array, and failing those would break every clean install.
       // Wrong levels fail loudly; absent levels are named, never hidden.
+      // Exact comparison applies only where THIS repo configures the value
+      // (declared windows and declared level sets); provider-catalog windows
+      // and level sets vary by plan/version and are reported as served.
       const lv = servedLevels(m);
       const wantLv = levelsFor(id);
-      const lvBad = lv !== null && !levelsMatch(lv, wantLv);
-      report.served[id] = `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}; reasoning=${rsn === null ? "unreported" : rsn}; levels=${lv === null ? "unreported" : `[${lv.join(",")}]`} (want [${wantLv.join(",")}])${lvBad ? " MISMATCH" : ""}`;
+      const winPart = declWin !== undefined
+        ? `window=${got === null ? "unreported" : got} (want ${want})${got === want ? " ok" : " MISMATCH"}`
+        : `window=${got === null ? "unreported" : got} (provider catalog; served)${got !== null && got > 0 ? " ok" : " MISMATCH"}`;
+      let lvPart;
+      if (lv === null) lvPart = "unreported";
+      else if (declaredLevels(id)) lvPart = `[${lv.join(",")}] (want [${wantLv.join(",")}])${levelsMatch(lv, wantLv) ? "" : " MISMATCH"}`;
+      else lvPart = `[${lv.join(",")}] (provider catalog; served)${Array.isArray(lv) && lv.length > 0 && lv.every((x) => typeof x === "string") ? "" : " MISMATCH"}`;
+      report.served[id] = `${winPart}; reasoning=${rsn === null ? "unreported" : rsn}; levels=${lvPart}`;
     }
     // N6 (QC round 3): machine-readable counts so setup completion reports
     // can surface MISMATCH/not-listed verdicts without re-parsing strings.

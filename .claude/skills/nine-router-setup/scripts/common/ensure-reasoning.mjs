@@ -148,6 +148,41 @@ export function windowCandidates(modelId) {
   return out;
 }
 
+// --- Served-listing expectation policy ---------------------------------------
+// Exact window/level equality is a valid gate only for values THIS repo
+// configures: the kv customModels windows it writes (declared windows below)
+// and the level sets in LEVELS_BY_MODEL plus the *agnes*/*nemotron* rows the
+// lvl-caps patch forces. Everything else in the /v1/models watch list is the
+// provider's live catalog (Ollama and OpenRouter catalogs differ by plan and
+// version); those are reported as served, never compared to a stale snapshot.
+// Filed faults: test-nine-router-served-windows-stale and the 0.6.5 served-route test fault.
+export const DECLARED_WINDOWS = Object.freeze({
+  'agnes/agnes-2.5-flash': 256000,
+  'agnes/agnes-2.5-pro': 256000,
+});
+
+// Expected window when the repo configures it, else undefined (provider catalog).
+export function declaredWindow(id) {
+  return DECLARED_WINDOWS[String(id || '')];
+}
+
+// True when levelsFor(id) comes from a repo-declared set (explicit
+// LEVELS_BY_MODEL row for that provider, or the agnes/nemotron families the
+// lvl-caps table rows own) rather than the generic five-level default.
+export function declaredLevels(id) {
+  const raw = String(id || '');
+  const bare = raw.split('/').pop();
+  const prov = raw.includes('/') ? raw.split('/')[0] : '';
+  if (bare.includes('agnes') || bare.includes('nemotron')) return true;
+  let cur = bare;
+  for (;;) {
+    if (prov ? LEVELS_BY_MODEL[`${prov}/${cur}`] : LEVELS_BY_MODEL[cur]) return true;
+    if (!cur.includes(':')) break;
+    cur = cur.slice(0, cur.lastIndexOf(':'));
+  }
+  return false;
+}
+
 // Models whose 9Router catalog entries must carry reasoning + the five levels.
 // Mirrors fix-9router-catalog.mjs FIX keys (contextWindow/maxOutput live there).
 export const CATALOG_MODELS = Object.freeze(['deepseek-flash']);
@@ -481,6 +516,10 @@ function selftest() {
   assert(levelsMatch(['low', 'medium', 'high', 'xhigh'], ['low', 'medium', 'high', 'xhigh', 'max']) === false, 'mimo shipped no-max mismatches until chunk patch adds max (N11 r2)');
   assert(levelsMatch(['thinking'], ['high', 'xhigh']) === false, 'zai thinking-only surface mismatches (N11 r2)');
   assert(levelsMatch(null, [...LEVELS]) === false, 'unreported levels never claim a match (N11 r2)');
+  // Served-expectation policy: exact only where the repo configures the value.
+  assert(declaredWindow('agnes/agnes-2.5-flash') === 256000 && declaredWindow('ollama/gemma4:31b') === undefined, 'declared windows: agnes only, provider catalog models reported');
+  assert(declaredLevels('ollama/glm-5.3-flash') && declaredLevels('ollama/glm-5.3-flash:cloud') && declaredLevels('ollama/mimo-v2.6-flash:cloud') && declaredLevels('agnes/agnes-2.5-flash') && declaredLevels('openrouter/nvidia/nemotron-3.5-super-vl:free'), 'declared levels: explicit table rows, suffixes, agnes/nemotron');
+  assert(!declaredLevels('ollama/kimi-k2.6') && !declaredLevels('ollama/gemma4:31b') && !declaredLevels('ollama/deepseek-v4.1-flash'), 'declared levels: provider-only models stay informational');
   console.log('SELFTEST OK');
   process.exit(0);
 }
@@ -490,4 +529,4 @@ if (isMain) {
   if (process.argv.includes('--selftest')) selftest();
   main().catch((e) => { console.error(`ensure-reasoning failed: ${e.message}`); process.exit(1); });
 }
-export default { LEVELS, LEVELS_BY_MODEL, levelsFor, servedEfforts, levelsMatch, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning };
+export default { LEVELS, LEVELS_BY_MODEL, levelsFor, servedEfforts, levelsMatch, REAL_WINDOWS, windowCandidates, ensureKvModel, ensureCatalogEntry, mergeReasoning, DECLARED_WINDOWS, declaredWindow, declaredLevels };

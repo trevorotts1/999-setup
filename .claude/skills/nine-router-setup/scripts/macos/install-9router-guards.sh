@@ -38,6 +38,9 @@
 # itself is unchanged), so a tool reads the verdict from it instead of parsing `npm ls`:
 #     9ROUTER-RESULT rc=<exit code> from=<version before> to=<version on disk at exit>
 # (a version that could not be read is empty). Headless+unreadable key: routed probe skipped, line ends routed=not-run:key-unreadable-headless. Reader regex: ^9ROUTER-RESULT rc=([0-9]+) from=(\S*) to=(\S*)( routed=\S+)?$
+# Routed probe model: an explicit --model combo, never the bare box default — NINEROUTER_UPGRADE_PROBE_MODEL, else
+# the settings.json model pin, else opus-chain. Old-style settings.json (env present, no ANTHROPIC_BASE_URL, no
+# apiKeyHelper): a failed probe is the skip case, line ends routed=not-run:settings-old-style-no-routing.
 #
 # Never touches keys, providers, combos, models or the database. Guards keep the
 # pristine text in memory for rollback and write a sibling `<file>.pre-*` /
@@ -99,7 +102,7 @@ while [ $# -gt 0 ]; do
     --no-restart) RESTART=0 ;;
     --root) [ -z "${2:-}" ] || { ROOT="$2"; ROOT_OPT="--root"; }; shift ;;
     --upgrade) UPGRADE=1; case "${2:-}" in ""|--*) ;; *) VER="$2"; shift ;; esac ;;
-    -h|--help) sed -n 2,45p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,48p "$0"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) SEL+=("$1") ;;
   esac; shift
@@ -530,11 +533,65 @@ if toks:
        && ! cmp -s "$up_repo_helper" "$up_installed_helper"; then
       install -m 755 "$up_repo_helper" "$up_installed_helper" 2>/dev/null || true
     fi
+    # Refresh a stale installed claude-nine launcher and its library from the repo copy,
+    # like the helper above: an old launcher reading the token from the login Keychain
+    # only fails headless (rc 36 "Keychain token missing") although the file-first helper
+    # is present, and the guard then rolled a good 0.6.5 back to 0.5.112 (filed fault
+    # ninerouter-guard-stale-launcher-keychain). Only differing regular files are replaced.
+    up_cli="$(command -v claude-nine 2>/dev/null || true)"
+    if [ -z "$up_cli" ] && [ -x "$HOME/.local/bin/claude-nine" ]; then up_cli="$HOME/.local/bin/claude-nine"; fi
+    up_repo_launcher="$HERE/../../../../../launchers/macos/claude-nine"
+    up_repo_lib="$HERE/../../../../../launchers/macos/claude-code-lib.sh"
+    if [ -n "$up_cli" ] && [ -f "$up_cli" ] && [ -f "$up_repo_launcher" ] && ! cmp -s "$up_repo_launcher" "$up_cli"; then
+      install -m 755 "$up_repo_launcher" "$up_cli" 2>/dev/null \
+        && echo "[guards] refreshed stale claude-nine launcher from the repo copy: $up_cli" >&2 || true
+    fi
+    if [ -n "$up_cli" ] && [ -f "$up_repo_lib" ] && [ -d "$(dirname "$up_cli")" ]; then
+      up_lib="$(dirname "$up_cli")/claude-code-lib.sh"
+      if { [ -f "$up_lib" ] && ! cmp -s "$up_repo_lib" "$up_lib"; } || [ ! -e "$up_lib" ]; then
+        install -m 755 "$up_repo_lib" "$up_lib" 2>/dev/null \
+          && echo "[guards] refreshed claude-code-lib.sh from the repo copy: $up_lib" >&2 || true
+      fi
+    fi
+    # Old-style settings (an env object with no ANTHROPIC_BASE_URL and no apiKeyHelper):
+    # the new launcher then exports no router base URL and the probe cannot authenticate
+    # (filed fault ninerouter-probe-old-settings-no-base-url). Detected so a probe
+    # failure caused by it is the headless skip case, never a rollback.
+    up_settings_oldstyle=0
+    if [ -f "$up_nine_settings" ]; then
+      if /usr/bin/python3 -c '
+import json, sys
+try:
+    j = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit(1)
+env = j.get("env") if isinstance(j, dict) else None
+if not isinstance(j, dict) or not isinstance(env, dict) or not env:
+    raise SystemExit(1)
+has_base = bool(str(env.get("ANTHROPIC_BASE_URL") or "").strip())
+has_helper = bool(str(j.get("apiKeyHelper") or "").strip())
+raise SystemExit(0 if (not has_base and not has_helper) else 1)
+' "$up_nine_settings" 2>/dev/null; then up_settings_oldstyle=1; fi
+    fi
+    # The probe must not depend on the box default route: settings with no model pin and
+    # no MODEL alias env send Claude Code's default model id (claude-opus-5-5) to the
+    # router, which 9Router does not serve although routing works (filed fault
+    # ninerouter-guard-bare-probe-no-model-pin). Probe an explicit box combo:
+    # NINEROUTER_UPGRADE_PROBE_MODEL, else the settings model pin, else opus-chain.
+    up_probe_model="${NINEROUTER_UPGRADE_PROBE_MODEL:-}"
+    if [ -z "$up_probe_model" ] && [ -f "$up_nine_settings" ]; then
+      up_probe_model="$(/usr/bin/python3 -c '
+import json, sys
+try:
+    v = json.load(open(sys.argv[1])).get("model")
+except Exception:
+    v = ""
+print(v.strip() if isinstance(v, str) else "")
+' "$up_nine_settings" 2>/dev/null || true)"
+    fi
+    [ -n "$up_probe_model" ] || up_probe_model="opus-chain"
     if [ "$up_key_unreadable" = 0 ]; then
-      # Resolve the launcher instead of assuming one path: it may live on PATH or in ~/.local/bin.
-      # agent-pull-fix: R13 — narrow -x check would roll back a good upgrade on a box where it differs.
-      up_cli="$(command -v claude-nine 2>/dev/null || true)"
-      if [ -z "$up_cli" ] && [ -x "$HOME/.local/bin/claude-nine" ]; then up_cli="$HOME/.local/bin/claude-nine"; fi
+      # The launcher resolved (and refreshed) above: it may live on PATH or in ~/.local/bin.
       if [ -z "$up_cli" ]; then
         up_fail="routed claude-nine request (binary not found)"
       else
@@ -542,12 +599,20 @@ if toks:
         # request is killed (macOS has no timeout(1)). A passing reply is never echoed; a failed one reaches the
         # log only as its exit code and the masked end of the reply (reply_tail).
         up_out="$(perl -e 'alarm shift; exec @ARGV' "${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}" \
-                   "$up_cli" -p "Reply with exactly: routing works" 2>&1)"
+                   "$up_cli" --model "$up_probe_model" -p "Reply with exactly: routing works" 2>&1)"
         up_rc=$?
         if [ "$up_rc" -eq 142 ]; then
           up_fail="routed claude-nine request (timed out after ${NINEROUTER_UPGRADE_PROBE_TIMEOUT:-120}s)"
         elif [ "$up_rc" -ne 0 ] || ! printf '%s' "$up_out" | grep -q "routing works"; then
           up_fail="routed claude-nine request (no expected reply)"
+        fi
+        if [ -n "$up_fail" ] && [ "$up_settings_oldstyle" = 1 ]; then
+          # The exact cause is the old settings shape, not the upgrade: skip like the
+          # headless key case and log what is missing.
+          up_fail=""
+          UP_ROUTED="not-run:settings-old-style-no-routing"
+          up_out=""
+          echo "[guards] routed probe skipped: $up_nine_settings has env but no ANTHROPIC_BASE_URL and no apiKeyHelper (old-style settings); run setup-macos.sh to migrate them" >&2
         fi
         if [ -n "$up_fail" ]; then
           up_out="$(printf '%s' "$up_out" | reply_tail)" || up_out="(not shown: it could not be masked)"
@@ -562,7 +627,13 @@ if toks:
 
   if [ -z "$up_fail" ]; then
     if [ -n "$UP_ROUTED" ]; then
-      echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health; routed request not run: key unreadable headless)"
+      case "$UP_ROUTED" in
+        *settings-old-style*) _why="old-style settings.json has no routing config (ANTHROPIC_BASE_URL / apiKeyHelper)" ;;
+        *key-unreadable-headless) _why="key unreadable headless" ;;
+        *) _why="$UP_ROUTED" ;;
+      esac
+      echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health; routed request not run: $_why)"
+      unset _why
     else
       echo "[guards] upgrade verified: 9router ${UP_FROM:-unknown} -> ${UP_TO:-$VER} (patches, health, routed request)"
     fi

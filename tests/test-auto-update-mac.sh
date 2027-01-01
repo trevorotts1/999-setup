@@ -165,12 +165,29 @@ check "refresh failure: checkout put back to the old commit and lock released" "
 run "$B"
 check "after a failure the next run is still behind and retries to UPDATED" "$([ "$RC" = 0 ] && has "$LAST" 'result=UPDATED' 'before=v1.12.1' 'after=v1.13.0' && echo 0 || echo 1)" "$OUT"
 
-# ---- 11. diverged checkout: fast-forward refused, nothing changed ----
-B="$(newbox diverged)"; publish 1.14.0
-git -C "$B/999-setup" reset -q --hard HEAD 2>/dev/null
+# ---- 11. diverged checkout: origin/main merged in, local commits preserved (never discarded) ----
+B="$(newbox diverged)"
 echo local > "$B/999-setup/local.txt"; git -C "$B/999-setup" add -A; git -C "$B/999-setup" commit -q -m "local only"
+H0="$(headof "$B")"; publish 1.14.0; H1="$(git -C "$ORIGIN" rev-parse main)"
+run "$B"
+check "diverged checkout: merged with origin/main -> UPDATED, rc 0" "$([ "$RC" = 0 ] && has "$LAST" 'result=UPDATED' 'before=v1.13.0' 'after=v1.14.0' 'merged origin/main into the diverged checkout' && echo 0 || echo 1)" "$OUT"
+check "diverged checkout: local commit kept, local file present, merge has two parents, stub ran once" "$([ -f "$B/999-setup/local.txt" ] && [ "$(cat "$B/999-setup/local.txt")" = local ] && git -C "$B/999-setup" merge-base --is-ancestor "$H0" HEAD && git -C "$B/999-setup" merge-base --is-ancestor "$H1" HEAD && [ "$(git -C "$B/999-setup" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" = 3 ] && [ "$(stubruns "$B")" = 1 ] && echo 0 || echo 1)" "$OUT"
+HM="$(headof "$B")"; run "$B"
+check "after the merge the next run is CURRENT (no repeated refresh), HEAD unchanged" "$([ "$RC" = 0 ] && [ "$(headof "$B")" = "$HM" ] && [ "$(stubruns "$B")" = 1 ] && has "$LAST" 'result=CURRENT' 'local commits kept' && echo 0 || echo 1)" "$OUT"
+
+# ---- 11b. diverged checkout with a conflict: merge aborted, local commits kept, nothing changed ----
+B="$(newbox conflict)"
+echo "9.9.9" > "$B/999-setup/VERSION"; echo local > "$B/999-setup/local.txt"
+git -C "$B/999-setup" add -A; git -C "$B/999-setup" commit -q -m "local version change"
+H0="$(headof "$B")"; publish 1.15.0; run "$B"
+check "conflicting diverged checkout: rc 68 result=FAILED, merge aborted, local commit and clean tree kept, stub not run" \
+  "$([ "$RC" = 68 ] && [ "$(headof "$B")" = "$H0" ] && [ -z "$(git -C "$B/999-setup" status --porcelain)" ] && [ "$(cat "$B/999-setup/local.txt")" = local ] && [ "$(stubruns "$B")" = 0 ] && has "$LAST" 'result=FAILED' 'merge aborted' 'local commits kept' && echo 0 || echo 1)" "$OUT"
+
+# ---- 11c. local commit ahead of origin/main (no upstream movement): CURRENT, nothing touched ----
+B="$(newbox diverged-ahead)"
+echo local > "$B/999-setup/local.txt"; git -C "$B/999-setup" add -A; git -C "$B/999-setup" commit -q -m "local only ahead"
 H0="$(headof "$B")"; run "$B"
-check "diverged checkout: rc 68 result=FAILED, HEAD unchanged, stub not run" "$([ "$RC" = 68 ] && [ "$(headof "$B")" = "$H0" ] && [ "$(stubruns "$B")" = 0 ] && has "$LAST" 'result=FAILED' && echo 0 || echo 1)" "$OUT"
+check "local commit ahead of origin/main: CURRENT, HEAD unchanged, stub not run" "$([ "$RC" = 0 ] && [ "$(headof "$B")" = "$H0" ] && [ "$(stubruns "$B")" = 0 ] && has "$LAST" 'result=CURRENT' 'local commits kept' && echo 0 || echo 1)" "$OUT"
 
 # ---- 12. clear failures: no checkout, unreadable VERSION, fetch failure, bad usage ----
 OUT="$(HOME="$ROOT/emptyhome" bash "$SCRIPT" --checkout "$ROOT/nowhere" 2>&1)"; RC=$?
